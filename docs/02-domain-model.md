@@ -41,12 +41,15 @@ Kept minimal, in `Shared\Domain`:
 
 - `AggregateRoot`: the base class of every aggregate. It records domain events and releases them
 - `DomainEvent`: the interface of every domain event, with one read-only property, `occurredAt`
-- `Uuid`-based identifier base class (UUID v7)
-- `Email`: normalised to lower case, validated
-- `Money`: integer amount in minor units plus ISO 4217 currency; immutable; arithmetic and comparison only within one currency
+- `Identifier`: the base class of every identifier. Built from a string, accepts only a UUID v7; identifiers of two different classes are never equal
+- `Email`: trimmed and normalised to lower case, validated; ASCII only, no quoted local part
+- `Money`: integer amount in minor units plus a `Currency`; immutable; arithmetic and comparison only within one currency. The amount may be zero or negative: an aggregate that needs a positive value checks it
+- `Currency`: enum of the active ISO 4217 currencies, without funds, precious metals and other special codes
 - `SalesRepId`: identifier of a sales representative
-- `Clock`: interface for the current time
+- `Clock`: interface for the current time, in UTC
 - Failure types, in `Shared\Domain\Failure`: the base exceptions that every domain exception extends, each carrying a stable code (see [error handling](03-architecture.md#error-handling))
+
+The reasoning behind the value objects is in [ADR 0019](adr/0019-value-objects-of-the-shared-kernel.md).
 
 How an aggregate records events:
 
@@ -66,6 +69,15 @@ The failure types:
 | `InvalidValue` | A value that was given breaks a rule: an estimated value of zero, an empty reason |
 
 All three extend `Failure`, which carries the stable code as `failureCode`: lower-case words joined by hyphens, such as `lead-not-qualified`. A failure is built through a named constructor of the concrete exception.
+
+The value objects of the shared kernel raise these, all of them an `InvalidValue`:
+
+| Exception | Code | Raised when |
+| --- | --- | --- |
+| `InvalidIdentifier` | `invalid-identifier` | The string is not a UUID v7 |
+| `InvalidEmail` | `invalid-email` | The string is not an email address that `Email` accepts |
+| `UnknownCurrency` | `unknown-currency` | The code is not in `Currency` |
+| `CurrencyMismatch` | `currency-mismatch` | Two currencies meet in one operation on `Money` |
 
 ## Leads context
 

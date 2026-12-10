@@ -10,7 +10,7 @@ A small CRM REST API that takes a sales lead from first contact to a won or lost
 
 ## Status
 
-Early implementation. The design is complete; milestones M1 and M1b are done. In place are the Docker environment, the Symfony skeleton with Doctrine, the quality tooling, the three buses with their middleware, the transactional outbox with its relay and RabbitMQ, Redis, Elasticsearch, observability, and a health endpoint that reports every backing service. No module exists yet; the rest follows the [roadmap](docs/08-roadmap.md).
+Early implementation. The design is complete; milestones M1, M1b and M2 are done. In place are the Docker environment, the Symfony skeleton with Doctrine, the quality tooling, the three buses with their middleware, the transactional outbox with its relay and RabbitMQ, Redis, Elasticsearch, observability, a health endpoint that reports every backing service, and the shared kernel with its value objects. No module exists yet; the rest follows the [roadmap](docs/08-roadmap.md).
 
 ## Getting started
 
