@@ -14,7 +14,8 @@ services:
     App\Shared\UserInterface\:
         resource: '../UserInterface/'
 
-    # The interfaces are in Shared\Application, outside the resource above, so they are not aliased by themselves.
+    # The interfaces are in Shared\Domain and Shared\Application, outside the resource above, so they are not aliased by themselves.
+    App\Shared\Domain\Clock: '@App\Shared\Infrastructure\Clock\SymfonyClock'
     App\Shared\Application\CommandBus: '@App\Shared\Infrastructure\Bus\MessengerCommandBus'
     App\Shared\Application\QueryBus: '@App\Shared\Infrastructure\Bus\MessengerQueryBus'
     App\Shared\Application\EventBus: '@App\Shared\Infrastructure\Bus\MessengerEventBus'
