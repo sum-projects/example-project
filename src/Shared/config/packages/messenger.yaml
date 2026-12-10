@@ -1,0 +1,117 @@
+# The buses, the outbox, the relay and the broker topology that belong to no module. A consuming
+# module declares its own queue as a transport in its own config/packages/messenger.yaml. Nothing
+# here creates a table or a queue by itself: tables come from migrations and the topology from
+# shared:messaging:setup.
+framework:
+    messenger:
+        # What a worker receives is dispatched on the bus of the integration events, because the
+        # wire format names no bus.
+        default_bus: event.bus
+
+        # Every transport fails to the same place, and a transport that is not consumed does not mind.
+        failure_transport: failed
+
+        serializer:
+            # The wire format of ADR 0013 is the default, so that a module's transport cannot forget
+            # it and fall back to PHP serialization. Only `failed` keeps Messenger's own.
+            default_serializer: App\Shared\Infrastructure\Messaging\IntegrationEventSerializer
+
+        # The middleware sit between Messenger's default middleware and the handler, in this order.
+        buses:
+            command.bus:
+                default_middleware:
+                    allow_no_handlers: false
+                middleware:
+                    - shared.tracing.command_bus
+                    - App\Shared\Infrastructure\Bus\Middleware\ValidationMiddleware
+                    - App\Shared\Infrastructure\Bus\Middleware\TransactionMiddleware
+                    - App\Shared\Infrastructure\Bus\Middleware\DomainEventDispatchMiddleware
+            query.bus:
+                default_middleware:
+                    allow_no_handlers: false
+                middleware:
+                    - shared.tracing.query_bus
+                    - App\Shared\Infrastructure\Bus\Middleware\ValidationMiddleware
+                    - App\Shared\Infrastructure\Bus\Middleware\ReadOnlyTransactionMiddleware
+            event.bus:
+                # Messenger's own middleware are listed here, in the order of the installed version
+                # (see FrameworkExtension::registerMessengerConfiguration), minus one:
+                # reject_redelivered_message_middleware. It rejects a redelivered AMQP message before
+                # the listeners that store a retry or a failure have run, and with no dead-letter
+                # exchange a rejected message is gone. A redelivered message is handled again instead;
+                # consumers are idempotent (I4).
+                # The lock component that deduplicate_middleware needs is not installed.
+                default_middleware: false
+                middleware:
+                    - add_default_stamps_middleware
+                    - add_bus_name_stamp_middleware
+                    - dispatch_after_current_bus
+                    - decode_failed_message_middleware
+                    - failed_message_processing_middleware
+                    - shared.tracing.event_bus
+                    - App\Shared\Infrastructure\Messaging\OutboxRelayMiddleware
+                    - App\Shared\Infrastructure\Messaging\UnhandledConsumedEventMiddleware
+                    - { id: send_message, arguments: [true] }
+                    # A domain event, and an integration event that is stored in the outbox, may have no handler.
+                    - { id: handle_message, arguments: { index_1: true } }
+
+        transports:
+            # Integration events from the commit until the relay has published them.
+            outbox:
+                dsn: 'doctrine://default'
+                options:
+                    table_name: shared.outbox
+                    queue_name: outbox
+                    auto_setup: false
+                    # A relay that is killed while it holds a row leaves the row claimed. Messenger gives it
+                    # back after this many seconds, an hour by default, which would hold the event that long.
+                    redeliver_timeout: 60
+                retry_strategy:
+                    # Three retries for an error of the relay itself. A broker that cannot be reached is
+                    # retried without limit and with the same pause, which doubles up to this maximum.
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 2
+                    max_delay: 60000
+
+            # The way out to the consumers: publishes to the exchange and has no queue of its own,
+            # because a queue bound to everything would collect every event for ever.
+            events:
+                dsn: '%env(RABBITMQ_URL)%'
+                options:
+                    exchange:
+                        name: crm.events
+                        type: topic
+                    queues: {}
+                    auto_setup: false
+                    delay:
+                        exchange_name: crm.delays
+                    # The relay removes a row only after the broker confirmed the message, and gives up
+                    # on an unreachable broker quickly so that it can try again.
+                    confirm_timeout: 5
+                    connect_timeout: 3
+
+            # Messages that exhausted their retries, with the error that stopped them. It keeps
+            # Messenger's serialization because it has to preserve everything Messenger knows.
+            failed:
+                dsn: 'doctrine://default'
+                serializer: messenger.transport.native_php_serializer
+                # A message retried from here is not retried again by Messenger's strategy of this
+                # transport (three retries by default): that would spread the same failure over
+                # several rows and over time, and leave the last of them to be deleted by the worker.
+                # Every failed retry goes the one way FailedMessageKeeper handles: a new row.
+                retry_strategy:
+                    max_retries: 0
+                options:
+                    table_name: shared.failed_message
+                    queue_name: failed
+                    auto_setup: false
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                # Tests use a virtual host of their own, as they use a database of their own.
+                events:
+                    options:
+                        vhost: app_test
