@@ -25,27 +25,59 @@ return static function (ContainerConfigurator $container): void {
     $sharedKernel = ['SharedDomain', 'SharedApplication'];
     // Vendor code, for the layers that may use it at all.
     $vendor = ['Vendor', 'ValidatorConstraints'];
+    // The clients of the backing services (ADR 0018). Only a module's Infrastructure outside Acl
+    // and Shared\Infrastructure may name them; every other layer goes through a port or an adapter.
+    $clients = ['Doctrine', 'Elasticsearch', 'Redis', 'RabbitMq', 'Messenger'];
 
     $layers = [
         $layer('SharedDomain', $in('App', 'Shared', 'Domain')),
         $layer('SharedApplication', $in('App', 'Shared', 'Application')),
-        $layer('SharedInfrastructure', $in('App', 'Shared', 'Infrastructure')),
+        // Telemetry is carved out of Shared\Infrastructure: it alone may name the OpenTelemetry API
+        // and SDK, which keeps the ambient, static span context in one place (ADR 0016).
+        [
+            'name' => 'SharedInfrastructure',
+            'collectors' => [[
+                'type' => 'bool',
+                'must' => [$classes($in('App', 'Shared', 'Infrastructure'))],
+                'must_not' => [$classes($in('App', 'Shared', 'Infrastructure', 'Telemetry'))],
+            ]],
+        ],
+        $layer('SharedTelemetry', $in('App', 'Shared', 'Infrastructure', 'Telemetry')),
         $layer('SharedUserInterface', $in('App', 'Shared', 'UserInterface')),
         $layer('Delivery', $in('App', 'Delivery')),
-        // Doctrine is persistence, which only Infrastructure may touch. Symfony's
-        // bridge to it counts as Doctrine.
-        $layer('Doctrine', "#^(Doctrine|Symfony{$sep}Bridge{$sep}Doctrine){$sep}#"),
+        // PostgreSQL. Symfony's bridge to Doctrine counts as Doctrine. The classes of the extension
+        // are claimed by name, because Deptrac treats an extension's classes as PHP itself and PHP's
+        // classes belong to no layer. The Symfony classes that store in the database through PDO or
+        // DBAL without being in a Doctrine namespace are listed one by one.
+        $layer('Doctrine', "#^(Doctrine|Symfony{$sep}Bridge{$sep}Doctrine|Pdo){$sep}|^(PDO|PDOStatement|PDOException|PDORow)$|^Symfony{$sep}Component{$sep}Cache{$sep}Adapter{$sep}(PdoAdapter|DoctrineDbalAdapter)$|^Symfony{$sep}Component{$sep}HttpFoundation{$sep}Session{$sep}Storage{$sep}Handler{$sep}PdoSessionHandler$#"),
+        // The client and its transport, and the log handlers that write to an index.
+        $layer('Elasticsearch', "#^Elastic{$sep}|^Monolog{$sep}Handler{$sep}(ElasticsearchHandler|ElasticaHandler)$|^Symfony{$sep}Bridge{$sep}Monolog{$sep}Handler{$sep}ElasticsearchLogstashHandler$#"),
+        // ext-redis, every class of a Symfony component whose name starts with Redis (the cache
+        // adapters, their proxies, the session handler), the log handlers that write to Redis, and
+        // the base class of the cache adapters, whose createConnection() hands out a Redis client.
+        $layer('Redis', "#^(Redis|RedisArray|RedisCluster|RedisSentinel|RedisException|RedisClusterException)$|^Symfony{$sep}Component{$sep}(.+{$sep})?Redis[^{$sep}]*$|^Monolog{$sep}Handler{$sep}(RedisHandler|RedisPubSubHandler)$|^Symfony{$sep}Component{$sep}Cache{$sep}Adapter{$sep}AbstractAdapter$#"),
+        // ext-amqp, and the log handler that publishes through it.
+        $layer('RabbitMq', "#^AMQP[^{$sep}]*$|^Monolog{$sep}Handler{$sep}AmqpHandler$#"),
+        // The buses and their transports, the bridges included.
+        $layer('Messenger', $in('Symfony', 'Component', 'Messenger')),
+        $layer('OpenTelemetry', $in('OpenTelemetry')),
         // The one vendor namespace Contracts and Application may use: constraints
         // declared as attributes on commands and queries (ADR 0009).
         $layer('ValidatorConstraints', $in('Symfony', 'Component', 'Validator', 'Constraints')),
-        // Every other class-like outside App\ that is not a PHP internal class. PHP
-        // internals belong to no layer, so they stay allowed everywhere.
+        // Every other class-like outside App\ that is not a PHP internal class and that no layer
+        // above claims. PHP internals belong to no layer, so they stay allowed everywhere.
         [
             'name' => 'Vendor',
             'collectors' => [[
                 'type' => 'bool',
-                'must' => [$classes("#^(?!App{$sep}|Doctrine{$sep}|Symfony{$sep}Bridge{$sep}Doctrine{$sep}|Symfony{$sep}Component{$sep}Validator{$sep}Constraints{$sep})#")],
-                'must_not' => [['type' => 'php_internal', 'value' => '.*']],
+                'must' => [$classes("#^(?!App{$sep})#")],
+                'must_not' => [
+                    ['type' => 'php_internal', 'value' => '.*'],
+                    $classes("#^(Doctrine|Symfony{$sep}Bridge{$sep}Doctrine|Elastic|OpenTelemetry|Symfony{$sep}Component{$sep}(Messenger|Validator{$sep}Constraints)){$sep}#"),
+                    $classes("#^Symfony{$sep}Component{$sep}(.+{$sep})?Redis[^{$sep}]*$#"),
+                    $classes("#^Symfony{$sep}Component{$sep}Cache{$sep}Adapter{$sep}(PdoAdapter|DoctrineDbalAdapter|AbstractAdapter)$|^Symfony{$sep}Component{$sep}HttpFoundation{$sep}Session{$sep}Storage{$sep}Handler{$sep}PdoSessionHandler$#"),
+                    $classes("#^Monolog{$sep}Handler{$sep}(ElasticsearchHandler|ElasticaHandler|RedisHandler|RedisPubSubHandler|AmqpHandler)$|^Symfony{$sep}Bridge{$sep}Monolog{$sep}Handler{$sep}ElasticsearchLogstashHandler$#"),
+                ],
             ]],
         ],
     ];
@@ -53,7 +85,8 @@ return static function (ContainerConfigurator $container): void {
     $rules = [
         'SharedDomain' => [],
         'SharedApplication' => ['SharedDomain'],
-        'SharedInfrastructure' => [...$sharedKernel, ...$vendor, 'Doctrine'],
+        'SharedInfrastructure' => [...$sharedKernel, 'SharedTelemetry', ...$vendor, ...$clients],
+        'SharedTelemetry' => [...$sharedKernel, 'SharedInfrastructure', ...$vendor, ...$clients, 'OpenTelemetry'],
         'SharedUserInterface' => [...$sharedKernel, 'SharedInfrastructure', ...$vendor],
         // Of a module, the delivery layer sees only the use cases it exposes.
         'Delivery' => [...$each($modules, 'ContractsUseCase'), ...$sharedKernel, ...$vendor],
@@ -99,7 +132,7 @@ return static function (ContainerConfigurator $container): void {
             ...$sharedKernel,
             'SharedInfrastructure',
             ...$vendor,
-            'Doctrine',
+            ...$clients,
         ];
         $rules[$module.'InfrastructureAcl'] = [
             $module.'Domain',
