@@ -1,0 +1,158 @@
+// The only collector. It receives traces from the application, derives span metrics
+// from them, scrapes the metrics of the stack and tails the logs of its containers.
+
+// ---- Traces -------------------------------------------------------------------
+
+otelcol.receiver.otlp "application" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [
+      otelcol.exporter.otlp.tempo.input,
+      otelcol.connector.spanmetrics.application.input,
+    ]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}
+
+// Rate, errors and duration per span name: per route, command, query and consumer.
+otelcol.connector.spanmetrics "application" {
+  histogram {
+    unit = "s"
+
+    explicit {
+      buckets = ["5ms", "10ms", "25ms", "50ms", "100ms", "250ms", "500ms", "1s", "2.5s", "5s", "10s"]
+    }
+  }
+
+  metrics_flush_interval = "15s"
+
+  output {
+    metrics = [otelcol.exporter.prometheus.span_metrics.input]
+  }
+}
+
+otelcol.exporter.prometheus "span_metrics" {
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+// ---- Metrics ------------------------------------------------------------------
+
+prometheus.remote_write "prometheus" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}
+
+// Caddy and FrankenPHP, on the listener of the php service that is not published.
+prometheus.scrape "php" {
+  targets    = [{"__address__" = "php:9180", "job" = "php"}]
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.scrape "rabbitmq" {
+  targets    = [{"__address__" = "rabbitmq:15692", "job" = "rabbitmq"}]
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+prometheus.exporter.postgres "database" {
+  data_source_names = [sys.env("POSTGRES_EXPORTER_DSN")]
+}
+
+prometheus.scrape "postgres" {
+  targets    = prometheus.exporter.postgres.database.targets
+  job_name   = "postgres"
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+}
+
+// ---- Logs ---------------------------------------------------------------------
+
+// The Docker socket is mounted read-only into this container only.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  // Only the containers of this Compose project, labelled with the name of their service.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = sys.env("COMPOSE_PROJECT")
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(.+)"
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["service"]
+    regex         = ""
+    action        = "drop"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.logs.receiver]
+}
+
+loki.process "logs" {
+  // A container that has run for days replays all of its history when the collector
+  // starts, which Loki would reject as too old anyway.
+  stage.drop {
+    older_than          = "30m"
+    drop_counter_reason = "too old"
+  }
+
+  // Monolog writes level_name and the trace id under extra; Caddy writes level.
+  // Lines that are not JSON pass through with the level "unknown".
+  stage.json {
+    expressions = {
+      level      = "level",
+      level_name = "level_name",
+      trace_id   = "extra.trace_id",
+    }
+  }
+
+  stage.template {
+    source   = "level"
+    template = `{{ if .level_name }}{{ ToLower .level_name }}{{ else if .level }}{{ if eq (ToLower .level) "warn" }}warning{{ else }}{{ ToLower .level }}{{ end }}{{ else }}unknown{{ end }}`
+  }
+
+  stage.labels {
+    values = {
+      level = "",
+    }
+  }
+
+  // High cardinality: queryable, but never a label.
+  stage.structured_metadata {
+    values = {
+      trace_id = "",
+    }
+  }
+
+  forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

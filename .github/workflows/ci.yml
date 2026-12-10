@@ -25,6 +25,9 @@ jobs:
       - name: Start the stack
         run: make up
 
+      - name: Validate the Compose definition
+        run: make compose-check
+
       - name: Install dependencies
         run: make install
 

@@ -3,11 +3,22 @@
 	{$CADDY_GLOBAL_OPTIONS}
 
 	frankenphp
+
+	# Caddy's own logs and the access log below are one JSON object per line.
+	log {
+		format json
+	}
+
+	# Collects request and FrankenPHP thread metrics. They are served on the
+	# listener at the end of this file, not on the admin API.
+	metrics
 }
 
 {$SERVER_NAME:localhost} {
 	root /app/public
 	encode zstd br gzip
+
+	log
 
 	# Requests that do not match a file in public/ go to the front controller.
 	@phpRoute {
@@ -23,4 +34,11 @@
 	file_server {
 		hide *.php
 	}
+}
+
+# Prometheus metrics for the collector. The port is reachable inside the Compose
+# network only and is never published. The admin API stays on localhost because
+# the image HEALTHCHECK uses it.
+http://:9180 {
+	metrics /metrics
 }

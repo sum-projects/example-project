@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up down logs sh install migrate migration test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional infection audit qa
+.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional infection audit qa
 
 MAKEFLAGS += --no-print-directory
 PHP := docker compose exec php
@@ -13,8 +13,17 @@ help: ## List available targets
 up: ## Build and start the stack, wait until healthy
 	docker compose up --detach --build --wait
 
-down: ## Stop and remove the stack
-	docker compose down --remove-orphans
+# Telemetry export is off unless the stack is started here. The variable reaches the
+# php service through compose.yaml.
+up-observability: ## Start the stack with the observability profile and trace export on
+	OTEL_SDK_DISABLED=false docker compose --profile observability up --detach --build --wait
+
+compose-check: ## Validate the Compose definition, observability profile included
+	docker compose --profile observability config --quiet
+
+# The profile is named so that its services are stopped and removed as well.
+down: ## Stop and remove the stack, observability services included
+	docker compose --profile observability down --remove-orphans
 
 logs: ## Follow the logs
 	docker compose logs --follow
@@ -39,6 +48,9 @@ migration: ## Generate a migration for one module from its mapping changes (MODU
 	@test -d '$(MODULE_MIGRATIONS)' || { echo 'No migrations directory: $(MODULE_MIGRATIONS)'; exit 1; }
 	$(PHP) bin/console doctrine:migrations:diff --namespace='App\$(MODULE)\Infrastructure\Persistence\Migrations' --filter-expression='~^$(MODULE_SCHEMA)\.~'
 	$(PHP) vendor/bin/php-cs-fixer fix $(MODULE_MIGRATIONS) --quiet
+
+messaging-setup: ## Declare the exchanges, queues and bindings on RabbitMQ (safe to repeat)
+	$(PHP) bin/console shared:messaging:setup
 
 cs: ## Check code style (PHP-CS-Fixer dry run)
 	$(PHP) vendor/bin/php-cs-fixer check --diff --show-progress=none
@@ -75,13 +87,8 @@ test-functional: test-db ## Run the functional suite
 test-db:
 	$(PHP) bin/console doctrine:migrations:migrate --env=test --no-interaction --allow-no-migration --quiet
 
-# The src/ path filter matches every source file, so it changes nothing once code
-# exists. It is here because Infection fails on an empty source set unless a
-# filter is active. Remove it, and ignoreMsiWithNoMutations in infection.json5,
-# with the first Domain or Application class that has logic to mutate, so an
-# empty mutation run fails again.
 infection: ## Run mutation testing on Domain and Application
-	docker compose exec -e XDEBUG_MODE=coverage php vendor/bin/infection --threads=max --no-progress --show-mutations --with-uncovered src/
+	docker compose exec -e XDEBUG_MODE=coverage php vendor/bin/infection --threads=max --no-progress --show-mutations --with-uncovered
 
 audit: ## Audit Composer dependencies for known vulnerabilities
 	$(PHP) composer audit

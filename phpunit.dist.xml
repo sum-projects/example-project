@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <!-- https://docs.phpunit.de/en/13.4/configuration.html -->
-<!-- failOnEmptyTestSuite is off only until every suite has a test; see docs/06-quality-standards.md. -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          colors="true"
@@ -10,7 +9,6 @@
          failOnRisky="true"
          failOnSkipped="true"
          failOnIncomplete="true"
-         failOnEmptyTestSuite="false"
          failOnWarning="true"
          failOnNotice="true"
          failOnDeprecation="true"
@@ -23,6 +21,9 @@
         <ini name="error_reporting" value="-1" />
         <server name="APP_ENV" value="test" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
+        <!-- Tests never need a telemetry backend, whatever the container's environment says. Symfony reads
+             $_ENV before $_SERVER, so this must be an <env> element; only <env> has a force attribute. -->
+        <env name="OTEL_SDK_DISABLED" value="true" force="true" />
     </php>
 
     <testsuites>

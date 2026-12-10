@@ -1,13 +1,25 @@
+# What every container that runs the application is told about its surroundings.
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=17&charset=utf8
+  RABBITMQ_URL: amqp://app:!ChangeMe!@rabbitmq:5672/app
+  REDIS_URL: redis://redis:6379
+  ELASTICSEARCH_URL: http://elasticsearch:9200
+  OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+
 services:
   php:
-    build:
+    build: &app-build
       context: .
+    # The application reaches the other backing services lazily and reports them on
+    # /health, so it starts with the database alone.
     depends_on:
       database:
         condition: service_healthy
     environment:
+      <<: *app-environment
       SERVER_NAME: ${SERVER_NAME:-localhost}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=17&charset=utf8
+      OTEL_SERVICE_NAME: crm-api
     volumes:
       - caddy_data:/data
       - caddy_config:/config
@@ -15,6 +27,51 @@ services:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
       - "${HTTP3_PORT:-443}:443/udp"
+
+  # Moves the integration events from the outbox to RabbitMQ. It is started by `make up`
+  # before the dependencies are installed on a fresh clone, so it waits for them.
+  relay:
+    build: *app-build
+    # The image's check probes Caddy, which this container does not run.
+    healthcheck:
+      disable: true
+    # PID 1 is the shell until the worker replaces it; an init process hands SIGTERM on, so that a
+    # stop is prompt while the relay waits and graceful while it consumes.
+    init: true
+    # A worker that has run for an hour, or has outgrown its memory, ends itself and is started again.
+    restart: always
+    depends_on:
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      <<: *app-environment
+      OTEL_SERVICE_NAME: crm-relay
+      # Its own cache: the one in the shared source tree is rebuilt under it by the quality gate.
+      APP_CACHE_DIR: /tmp/relay/cache
+    command:
+      - bash
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        # On a fresh clone the container starts before `make install` and `make migrate`. It says why it
+        # waits, once for each reason, so that a build that never becomes ready shows up in the logs.
+        last=
+        while :; do
+          if [ ! -f vendor/autoload_runtime.php ]; then
+            reason='the dependencies are not installed (make install)'
+          elif out=$$(bin/console doctrine:migrations:up-to-date --no-interaction 2>&1); then
+            break
+          else
+            # The console prints "In File.php line N:", a blank line, then the message, which is the line that helps.
+            reason="the application is not ready: $$(printf '%s' "$$out" | grep -v '^{' | awk '/^ +[[:alpha:]]/ { sub(/^ +/, ""); print; exit } !f && /[[:alpha:]]/ { f = $$0 } END { if (NR && !found) print f }' | head -1 | cut -c1-300)"
+          fi
+          if [ "$$reason" != "$$last" ]; then echo "relay: waiting, $$reason"; last=$$reason; fi
+          sleep 2 & wait $$!
+        done
+        bin/console shared:messaging:setup --no-interaction || exit 1
+        exec bin/console messenger:consume outbox --time-limit=3600 --memory-limit=128M
 
   database:
     image: postgres:17-alpine
@@ -32,7 +89,126 @@ services:
       - database_data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
 
+  rabbitmq:
+    image: rabbitmq:4.4.0-management-alpine
+    # The node name derives from the hostname, and the data in the volume belongs
+    # to that node name.
+    hostname: rabbitmq
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-app.conf:ro
+      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # A cache and nothing else: nothing is written to disk and the least recently
+  # used keys are evicted at the memory limit.
+  redis:
+    image: redis:8.10.3-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      # A development machine's disk is often fuller than the 85 percent at which
+      # Elasticsearch stops placing shards, which leaves the cluster red.
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health?timeout=1s | grep -vq '\"status\":\"red\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  # ---- Profile "observability": make up-observability -------------------------
+  # Development only. Nothing here keeps data: no service has a volume, so everything is gone when the containers are removed.
+
+  alloy:
+    profiles: [observability]
+    image: grafana/alloy:v1.22.0
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/tmp/alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+    environment:
+      # The Docker socket shows every container on the host; only this project's are collected.
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
+      POSTGRES_EXPORTER_DSN: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?sslmode=disable
+    volumes:
+      - ./docker/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # Lets the collector read the logs of every container. It is also access to
+      # the Docker daemon, so this profile is never a template for a deployment.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - tempo
+      - prometheus
+      - loki
+
+  tempo:
+    profiles: [observability]
+    image: grafana/tempo:3.1.1
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./docker/observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+    # Writable for the image's unprivileged user, and not kept.
+    tmpfs:
+      - /var/tempo:mode=1777
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2h
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./docker/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    # The image declares /prometheus as a volume, which would become an anonymous one.
+    tmpfs:
+      - /prometheus:mode=1777
+
+  loki:
+    profiles: [observability]
+    image: grafana/loki:3.7.10
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./docker/observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:13.3.1
+    environment:
+      # Anonymous administrator access: a development convenience, never a deployment setting.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./docker/observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./docker/observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./docker/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
 volumes:
+  rabbitmq_data:
   caddy_data:
   caddy_config:
   database_data:

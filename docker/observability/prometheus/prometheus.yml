@@ -1,0 +1,5 @@
+# Alloy scrapes every source and writes the samples here with remote write, so
+# Prometheus scrapes nothing itself.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s

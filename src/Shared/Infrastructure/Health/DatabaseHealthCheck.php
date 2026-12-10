@@ -6,7 +6,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DbalException;
 use Psr\Log\LoggerInterface;
 
-final readonly class DatabaseHealthCheck
+final readonly class DatabaseHealthCheck implements HealthCheck
 {
     public function __construct(
         private Connection $connection,
@@ -14,6 +14,19 @@ final readonly class DatabaseHealthCheck
     ) {
     }
 
+    #[\Override]
+    public function name(): string
+    {
+        return 'database';
+    }
+
+    #[\Override]
+    public function isRequired(): bool
+    {
+        return true;
+    }
+
+    #[\Override]
     public function check(): HealthStatus
     {
         try {

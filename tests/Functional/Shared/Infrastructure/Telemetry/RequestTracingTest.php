@@ -1,0 +1,205 @@
+<?php declare(strict_types=1);
+
+namespace App\Tests\Functional\Shared\Infrastructure\Telemetry;
+
+use App\Shared\Infrastructure\Telemetry\ActiveSpan;
+use App\Shared\Infrastructure\Telemetry\Http\RequestTracingSubscriber;
+use App\Tests\Support\Telemetry\RecordedSpans;
+use App\Tests\Support\Telemetry\SpanRecorder;
+use OpenTelemetry\API\Trace\SpanKind;
+use OpenTelemetry\API\Trace\StatusCode;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\KernelEvents;
+
+final class RequestTracingTest extends WebTestCase
+{
+    private const string TRACE_ID = '0af7651916cd43dd8448eb211c80319c';
+    private const string PARENT_SPAN_ID = 'b7ad6b7169203331';
+
+    public function test_a_request_gives_a_server_span_named_by_method_and_route(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->tracedClient($recorder, static fn (): Response => new Response('done'));
+
+        $client->request('GET', '/traced');
+
+        $spans = $recorder->spans();
+        self::assertCount(1, $spans);
+        self::assertSame('GET traced_route', $spans[0]->getName());
+        self::assertSame(SpanKind::KIND_SERVER, $spans[0]->getKind());
+        self::assertSame('GET', $spans[0]->getAttributes()->get('http.request.method'));
+        self::assertSame('/traced', $spans[0]->getAttributes()->get('url.path'));
+        self::assertSame(200, $spans[0]->getAttributes()->get('http.response.status_code'));
+        self::assertSame(StatusCode::STATUS_UNSET, $spans[0]->getStatus()->getCode());
+    }
+
+    public function test_a_request_without_traceparent_starts_a_new_trace(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->tracedClient($recorder, static fn (): Response => new Response('done'));
+
+        $client->request('GET', '/traced');
+
+        $span = $recorder->spans()[0];
+        self::assertContains($span->getParentSpanId(), ['', '0000000000000000']);
+        self::assertNotSame(self::TRACE_ID, $span->getTraceId());
+    }
+
+    public function test_a_request_with_a_traceparent_continues_the_trace_of_the_caller(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->tracedClient($recorder, static fn (): Response => new Response('done'));
+
+        $client->request('GET', '/traced', server: [
+            'HTTP_TRACEPARENT' => sprintf('00-%s-%s-01', self::TRACE_ID, self::PARENT_SPAN_ID),
+        ]);
+
+        $span = $recorder->spans()[0];
+        self::assertSame(self::TRACE_ID, $span->getTraceId());
+        self::assertSame(self::PARENT_SPAN_ID, $span->getParentSpanId());
+    }
+
+    public function test_the_server_span_is_active_while_the_request_is_handled_and_detached_afterwards(): void
+    {
+        $recorder = SpanRecorder::create();
+        $activeInside = null;
+        $client = $this->tracedClient($recorder, static function () use (&$activeInside): Response {
+            $activeInside = ActiveSpan::context()?->getSpanId();
+
+            return new Response('done');
+        });
+
+        $client->request('GET', '/traced');
+
+        self::assertSame($recorder->spans()[0]->getSpanId(), $activeInside);
+        self::assertNull(ActiveSpan::context());
+    }
+
+    public function test_a_failing_request_sets_the_error_status_of_the_server_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->tracedClient($recorder, static function (): never {
+            throw new \RuntimeException('The controller failed.');
+        });
+
+        $client->request('GET', '/traced');
+
+        self::assertResponseStatusCodeSame(500);
+        $span = $recorder->spans()[0];
+        self::assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
+        self::assertSame(500, $span->getAttributes()->get('http.response.status_code'));
+        self::assertSame('exception', $span->getEvents()[0]->getName());
+        self::assertSame(\RuntimeException::class, $span->getEvents()[0]->getAttributes()->get('exception.type'));
+        self::assertStringNotContainsString('The controller failed.', RecordedSpans::everythingIn($span));
+        self::assertNull(ActiveSpan::context());
+    }
+
+    public function test_a_request_that_ends_in_a_404_by_an_exception_is_no_error_of_the_server_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->tracedClient($recorder, static function (): never {
+            throw new NotFoundHttpException('No customer 4711.');
+        });
+
+        $client->request('GET', '/traced');
+
+        self::assertResponseStatusCodeSame(404);
+        $span = $recorder->spans()[0];
+        self::assertSame(404, $span->getAttributes()->get('http.response.status_code'));
+        self::assertSame(StatusCode::STATUS_UNSET, $span->getStatus()->getCode());
+        self::assertNull($span->getAttributes()->get('error.type'));
+        self::assertStringNotContainsString('No customer 4711.', RecordedSpans::everythingIn($span));
+    }
+
+    public function test_a_client_error_does_not_set_the_error_status_of_the_server_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->tracedClient($recorder, static fn (): Response => new Response('missing', Response::HTTP_NOT_FOUND));
+
+        $client->request('GET', '/traced');
+
+        $span = $recorder->spans()[0];
+        self::assertSame(404, $span->getAttributes()->get('http.response.status_code'));
+        self::assertSame(StatusCode::STATUS_UNSET, $span->getStatus()->getCode());
+    }
+
+    public function test_the_health_endpoint_gives_no_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = self::createClient();
+        $this->subscribe($client, $recorder);
+
+        $client->request('GET', '/health');
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame([], $recorder->spans());
+    }
+
+    public function test_a_request_is_served_when_telemetry_is_off_and_no_collector_runs(): void
+    {
+        $client = self::createClient();
+
+        $client->request('GET', '/health');
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertNull(ActiveSpan::context());
+    }
+
+    /**
+     * Routes the request to a controller of the test, since the application has no route besides
+     * the health endpoint, which is not traced.
+     *
+     * @param callable(): Response $controller
+     */
+    private function tracedClient(SpanRecorder $recorder, callable $controller): KernelBrowser
+    {
+        $client = self::createClient();
+        $this->subscribe($client, $recorder);
+
+        // The router listener leaves a request alone that already has a controller.
+        $this->dispatcher($client)->addListener(
+            KernelEvents::REQUEST,
+            static function (RequestEvent $event) use ($controller): void {
+                // The error page of a failing request is a sub-request that keeps its own controller.
+                if (!$event->isMainRequest()) {
+                    return;
+                }
+
+                $event->getRequest()->attributes->set('_route', 'traced_route');
+                $event->getRequest()->attributes->set('_controller', $controller);
+            },
+            64,
+        );
+
+        return $client;
+    }
+
+    private function subscribe(KernelBrowser $client, SpanRecorder $recorder): void
+    {
+        $subscriber = new RequestTracingSubscriber($recorder->tracer());
+        $dispatcher = $this->dispatcher($client);
+        // The application's own subscriber works with a tracer that does nothing; two of them would nest scopes.
+        foreach ([KernelEvents::REQUEST, KernelEvents::EXCEPTION, KernelEvents::RESPONSE] as $eventName) {
+            foreach ($dispatcher->getListeners($eventName) as $listener) {
+                if (\is_array($listener) && $listener[0] instanceof RequestTracingSubscriber) {
+                    $dispatcher->removeListener($eventName, $listener);
+                }
+            }
+        }
+        $dispatcher->addListener(KernelEvents::REQUEST, $subscriber->onRequest(...), 4096);
+        $dispatcher->addListener(KernelEvents::EXCEPTION, $subscriber->onException(...), 4096);
+        $dispatcher->addListener(KernelEvents::RESPONSE, $subscriber->onResponse(...), -4096);
+    }
+
+    private function dispatcher(KernelBrowser $client): EventDispatcherInterface
+    {
+        $dispatcher = $client->getContainer()->get('event_dispatcher');
+
+        return $dispatcher;
+    }
+}

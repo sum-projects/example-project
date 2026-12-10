@@ -2,7 +2,7 @@
 
 namespace App\Shared\UserInterface\Http;
 
-use App\Shared\Infrastructure\Health\DatabaseHealthCheck;
+use App\Shared\Infrastructure\Health\HealthCheck;
 use App\Shared\Infrastructure\Health\HealthStatus;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -10,21 +10,40 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final readonly class HealthController
 {
-    public function __construct(private DatabaseHealthCheck $databaseHealthCheck)
+    /**
+     * @param list<HealthCheck> $checks in the order they are reported
+     */
+    public function __construct(private array $checks)
     {
     }
 
     #[Route('/health', name: 'health', methods: ['GET'])]
     public function __invoke(): JsonResponse
     {
-        $database = $this->databaseHealthCheck->check();
+        $results = [];
+        $requiredFailed = false;
+        $optionalFailed = false;
+
+        foreach ($this->checks as $check) {
+            $status = $check->check();
+            $results[$check->name()] = $status->value;
+
+            if (HealthStatus::Fail === $status) {
+                $requiredFailed = $requiredFailed || $check->isRequired();
+                $optionalFailed = $optionalFailed || !$check->isRequired();
+            }
+        }
 
         return new JsonResponse(
             [
-                'status' => $database->value,
-                'checks' => ['database' => $database->value],
+                'status' => match (true) {
+                    $requiredFailed => 'fail',
+                    $optionalFailed => 'degraded',
+                    default => 'ok',
+                },
+                'checks' => $results,
             ],
-            HealthStatus::Ok === $database ? Response::HTTP_OK : Response::HTTP_SERVICE_UNAVAILABLE,
+            $requiredFailed ? Response::HTTP_SERVICE_UNAVAILABLE : Response::HTTP_OK,
             ['Cache-Control' => 'no-store'],
         );
     }
