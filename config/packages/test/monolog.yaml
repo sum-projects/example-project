@@ -1,0 +1,6 @@
+# The tests read what the application logged: a handler that keeps the records in memory.
+monolog:
+    handlers:
+        captured:
+            type: service
+            id: App\Tests\Support\Logging\CapturedLogs

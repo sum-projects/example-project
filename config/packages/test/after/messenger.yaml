@@ -1,0 +1,7 @@
+# Read after the configuration of the modules and of Shared (see config/services_test.yaml).
+framework:
+    messenger:
+        transports:
+            # The pauses of the relay, shortened for the same reason as those of the fixture consumer.
+            outbox:
+                retry_strategy: { max_retries: 3, delay: 50, multiplier: 1 }

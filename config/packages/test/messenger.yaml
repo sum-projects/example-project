@@ -1,0 +1,20 @@
+# The transport of the fixture consumer. It is named like the module that would own the queue, and
+# the fixture handlers of integration events sit in the namespace App\Tests, so they hear this transport.
+framework:
+    messenger:
+        transports:
+            tests:
+                dsn: '%env(RABBITMQ_URL)%'
+                # Shorter than a module's, so that a test of exhausted retries does not wait for seconds.
+                retry_strategy: { max_retries: 3, delay: 100, multiplier: 1 }
+                options:
+                    vhost: app_test
+                    exchange: { name: crm.events, type: topic }
+                    queues:
+                        crm.tests:
+                            binding_keys: [tests.note_written.v1, tests.note_stats.v1]
+                            arguments: { x-queue-type: quorum, x-delivery-limit: -1 }
+                    delay: { exchange_name: crm.delays }
+                    # The retry copy of a failing consumer is confirmed by the broker before the original is acknowledged.
+                    confirm_timeout: 5
+                    auto_setup: false

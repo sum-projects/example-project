@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+# Test-only wiring (ADR 0017): the fixtures of the shared kernel's tests, which join the buses
+# through the same marker interfaces as a module's handlers, and the recording tracer.
+# What the application's own configuration defines after config/packages/test/ has been read is
+# overridden here, which is read after it.
+imports:
+    - { resource: packages/test/after/messenger.yaml }
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\Tests\Fixture\:
+        resource: '../tests/Fixture/'
+        # The aggregate and the events it records are built by the tests and by the handlers, never injected.
+        exclude: '../tests/Fixture/Domain/'
+
+    # Nothing in the application depends on the buses until a module does, so the container would
+    # remove them. The tests reach them through these.
+    App\Shared\Application\CommandBus:
+        alias: App\Shared\Infrastructure\Bus\MessengerCommandBus
+        public: true
+    App\Shared\Application\QueryBus:
+        alias: App\Shared\Infrastructure\Bus\MessengerQueryBus
+        public: true
+    App\Shared\Application\EventBus:
+        alias: App\Shared\Infrastructure\Bus\MessengerEventBus
+        public: true
+
+    # The bus a worker dispatches on and the transport of the failed messages, as a test needs them.
+    tests.event_bus:
+        alias: event.bus
+        public: true
+    tests.command_bus:
+        alias: command.bus
+        public: true
+    tests.failed_transport:
+        alias: messenger.transport.failed
+        public: true
+
+    # Telemetry is off in the test environment. A test that turns it on gets a real SDK tracer
+    # whose spans stay in memory, and reads them from this service.
+    App\Tests\Support\Telemetry\RecordedSpans:
+        public: true
+
+    App\Tests\Support\Telemetry\RecordingTracerProviderFactory: ~
+
+    OpenTelemetry\API\Trace\TracerProviderInterface:
+        factory: ['@App\Tests\Support\Telemetry\RecordingTracerProviderFactory', 'create']
+        arguments:
+            $disabled: '%env(bool:OTEL_SDK_DISABLED)%'
+            # Spans are exported when the flusher asks, as in production, when a test sets this.
+            $batched: '%env(bool:default::TESTS_BATCHED_SPANS)%'
+
+    # The relay publishes through this sender, which is the real one until a test makes it fail with an
+    # error that is no failure of the broker: the broker has none that the relay would not call one.
+    App\Tests\Support\Messaging\SwitchableEventsSender:
+        arguments:
+            $events: '@messenger.transport.events'
+            $failing: '%env(bool:default::TESTS_RELAY_FAILS)%'
+
+    App\Shared\Infrastructure\Messaging\OutboxRelayMiddleware:
+        arguments:
+            $events: '@App\Tests\Support\Messaging\SwitchableEventsSender'
+
+    # A database driver whose BEGIN fails on demand, with an error that says nothing about a lost connection.
+    App\Tests\Support\Database\BeginFailureSwitch:
+        public: true
+
+    App\Tests\Support\Database\FailingBeginMiddleware: ~
+
+    # Notes in what order the worker handled a message and the spans were exported.
+    App\Tests\Support\Telemetry\WorkerOrderSpy: ~
+
+    # What the application logged, for the tests that look at it.
+    App\Tests\Support\Logging\CapturedLogs:
+        public: true
