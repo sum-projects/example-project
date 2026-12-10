@@ -3,6 +3,9 @@ parameters:
     paths:
         - src
         - tests
+    # Declares Psr18NetworkException next to the client, where the autoloader does not find it.
+    scanFiles:
+        - vendor/symfony/http-client/Psr18Client.php
     tmpDir: var/phpstan
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml

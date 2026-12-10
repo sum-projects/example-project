@@ -12,6 +12,7 @@ use Elastic\Transport\Exception\NoNodeAvailableException;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\Psr18NetworkException;
 
 final class ElasticsearchTracingTest extends TestCase
 {
@@ -75,7 +76,7 @@ final class ElasticsearchTracingTest extends TestCase
         $span = $recorder->spansBelow('request')[0];
         self::assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
         self::assertSame('exception', $span->getEvents()[0]->getName());
-        self::assertSame('Symfony\Component\HttpClient\Psr18NetworkException', $span->getEvents()[0]->getAttributes()->get('exception.type'));
+        self::assertSame(Psr18NetworkException::class, $span->getEvents()[0]->getAttributes()->get('exception.type'));
         self::assertSame('', $span->getStatus()->getDescription());
         // What the exception says about the failure stays in the log.
         self::assertStringNotContainsString('refused', RecordedSpans::everythingIn($span));
