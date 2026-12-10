@@ -20,6 +20,7 @@
 | [0016](0016-observability-with-opentelemetry.md) | Observability with OpenTelemetry, instrumented by hand, and a Grafana stack on demand | Accepted |
 | [0017](0017-test-only-wiring-in-the-application-configuration.md) | Test-only wiring lives in the application's test configuration | Accepted |
 | [0018](0018-only-infrastructure-names-backing-service-clients.md) | Only Infrastructure names the clients of the backing services | Accepted; tightens the dependency rules under L2 with the user's approval |
+| [0019](0019-value-objects-of-the-shared-kernel.md) | Value objects of the shared kernel | Accepted |
 
 ## When to write one
 

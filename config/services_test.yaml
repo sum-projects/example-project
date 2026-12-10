@@ -17,8 +17,11 @@ services:
         # The aggregate and the events it records are built by the tests and by the handlers, never injected.
         exclude: '../tests/Fixture/Domain/'
 
-    # Nothing in the application depends on the buses until a module does, so the container would
+    # Nothing in the application depends on the buses and the clock until a module does, so the container would
     # remove them. The tests reach them through these.
+    App\Shared\Domain\Clock:
+        alias: App\Shared\Infrastructure\Clock\SymfonyClock
+        public: true
     App\Shared\Application\CommandBus:
         alias: App\Shared\Infrastructure\Bus\MessengerCommandBus
         public: true

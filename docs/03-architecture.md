@@ -48,7 +48,8 @@ src/
       Messaging/             outbox relay, wire format and names of integration events
       Persistence/           Migrations/ for the tables of the shared schema
       Telemetry/             tracing and log correlation
-      Health/ Elasticsearch/ health checks, the search client; later the clock
+      Health/ Elasticsearch/ health checks, the search client
+      Clock/                 the implementation of the Clock port
     UserInterface/           technical entry points that belong to no module: Http/ (health), Cli/ (broker topology)
     config/
 tests/
@@ -387,7 +388,7 @@ The failure types ([ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md
 | `ValidationFailed` | `Shared\Application\Failure` | An `InvalidValue` raised by the bus: the command or query breaks a constraint. Code `validation-failed`; carries the list of violations, each a `Violation` with `property` and `message` | 422, with the violations |
 | `ConcurrentModification` | `Shared\Application\Failure` | A `Conflict` raised by the bus: the optimistic lock of an aggregate failed. Code `concurrent-modification` | 409 |
 
-The first four are abstract, and a module's exception extends one of the three categories. The last two are concrete and belong to the buses. An exception that is not a `Failure` is an unexpected error.
+The first four are abstract, and a module's exception extends one of the three categories. The last two are concrete and belong to the buses. The value objects of the shared kernel raise concrete `InvalidValue` failures of their own, listed in the [domain model](02-domain-model.md#shared-kernel). An exception that is not a `Failure` is an unexpected error.
 
 ## Validation
 

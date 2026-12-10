@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Showcase CRM REST API (lead-to-deal pipeline): Symfony, CQRS, DDD, Docker, built as a modular monolith and developed with a team of Claude Code subagents.
 
-**Milestones M1 and M1b are done:** the Docker environment with PostgreSQL, RabbitMQ, Redis and Elasticsearch, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling, `/health`, the three buses, the outbox with its relay, and observability exist. The rest of the shared kernel (identifiers, `Money`, `Email`, `Clock`), the modules and the delivery layer do not yet. `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
+**Milestones M1, M1b and M2 are done:** the Docker environment with PostgreSQL, RabbitMQ, Redis and Elasticsearch, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling, `/health`, the three buses, the outbox with its relay, observability, and the shared kernel (`Identifier`, `Money`, `Email`, `SalesRepId`, `Clock`) exist. The modules and the delivery layer do not yet. `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
 
 ## Language
 
