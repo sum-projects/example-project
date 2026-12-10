@@ -6,7 +6,7 @@
 | 02 | [Domain model](02-domain-model.md) | Ubiquitous language, bounded contexts, aggregates, invariants, events |
 | 03 | [Architecture](03-architecture.md) | The binding architecture rules: modules and layers, contracts, entry points, CQRS, communication between modules, persistence |
 | 04 | [API](04-api.md) | Conventions, endpoints, error format |
-| 05 | [Infrastructure](05-infrastructure.md) | Docker stack, Makefile contract, persistence, messaging |
+| 05 | [Infrastructure](05-infrastructure.md) | Docker stack, Makefile contract, persistence, messaging, platform services, observability |
 | 06 | [Quality standards](06-quality-standards.md) | Coding rules, testing strategy, quality gate |
 | 07 | [Agent workflow](07-agent-workflow.md) | Subagents, model routing, delegation rules |
 | 08 | [Roadmap](08-roadmap.md) | Implementation milestones |

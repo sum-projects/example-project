@@ -20,8 +20,8 @@ The question when routing a task is: how expensive is a subtle mistake here, and
 | `architect` | fable | `docs/` only | Domain modelling, cross-module design, ADRs, resolving conflicts between docs and code |
 | `domain-developer` | opus | `src/*/Domain`, `src/*/Application`, `src/*/Contracts`, `src/Shared/Domain`, `src/Shared/Application`, their unit tests | Aggregates, value objects, events, commands, queries, handlers, facades and contract DTOs |
 | `code-reviewer` | opus | nothing | Reviews a change against the docs, ADRs and quality standards |
-| `infrastructure-developer` | sonnet | `src/*/Infrastructure`, `src/*/UserInterface`, `src/Delivery`, `src/*/config`, `config/`, `docker/`, build files | Persistence, migrations, read models, ACL adapters, entry points, messaging, Docker, tooling configuration |
-| `test-engineer` | sonnet | `tests/` | Integration tests, module tests against the contract, thin channel tests, builders, in-memory doubles, contract tests |
+| `infrastructure-developer` | sonnet | `src/*/Infrastructure`, `src/*/UserInterface`, `src/Delivery`, `src/*/config`, `src/Kernel.php`, `config/` except the test-only wiring, `docker/`, build files | Persistence, migrations, read models, ACL adapters, entry points, messaging, telemetry, Docker, tooling configuration |
+| `test-engineer` | sonnet | `tests/`, and the test-only wiring in `config/services_test.yaml` and `config/packages/test/` | Integration tests, module tests against the contract, thin channel tests, builders, in-memory doubles, fixtures, contract tests |
 | `docs-writer` | sonnet | `docs/`, `README.md` | Keeps documentation consistent with a finished change |
 | `qa-runner` | haiku | formatting fixes only | Runs `make` targets, reports failures precisely, applies `make cs-fix` |
 

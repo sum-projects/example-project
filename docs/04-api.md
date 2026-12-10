@@ -99,22 +99,44 @@ Deals are created only by converting a lead.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/health` | Liveness and database connectivity; outside the versioned base path |
+| GET | `/health` | Liveness and the state of the backing services; outside the versioned base path |
 
 `/health` is not part of the `Api` channel. It belongs to no module and is served from `Shared/UserInterface`.
 
-`/health` answers `200` when the application is up and the database answers a query, and `503` when the database does not answer it, whether it is unreachable, refuses the credentials or does not exist. A database that does not respond at all still gets its `503` within about three seconds, because the connection gives up after that long. Both answers are `application/json`, have the same shape and carry a `Cache-Control` header with the `no-store` directive:
+`/health` runs one check per backing service and reports them in a fixed order. Every answer is `application/json`, has the same shape and carries a `Cache-Control` header with the `no-store` directive:
 
 ```json
 {
   "status": "ok",
   "checks": {
-    "database": "ok"
+    "database": "ok",
+    "redis": "ok",
+    "elasticsearch": "ok",
+    "rabbitmq": "ok"
   }
 }
 ```
 
-Every value is `ok` or `fail`, and `status` is `fail` as soon as one check fails. The `503` reports a state rather than a failed request, so it is not a problem details document, and it exposes no internal details such as exception messages. The cause is written to the log instead.
+| Check | Passes when | Kind | Gives up after |
+| --- | --- | --- | --- |
+| `database` | PostgreSQL answers a query | Required | 3 seconds |
+| `redis` | Redis answers a ping | Optional | 1 second |
+| `elasticsearch` | The cluster reports its health and it is not red | Optional | 1 second |
+| `rabbitmq` | The broker answers the AMQP greeting and accepts a connection with the application's credentials | Optional | 1 second per step |
+
+Every check is `ok` or `fail`. A check fails whether the service is unreachable, refuses the credentials or does not exist. The overall `status` follows from the kind of the checks that failed ([ADR 0015](adr/0015-health-reports-every-backing-service.md)):
+
+| `status` | When | HTTP status |
+| --- | --- | --- |
+| `ok` | Every check passed | 200 |
+| `degraded` | The required check passed and at least one optional check failed | 200 |
+| `fail` | The required check failed | 503 |
+
+The database is required because every use case needs it. The other three are optional because the API serves requests without them: a cache that cannot be reached degrades to misses, nothing reads Elasticsearch yet, and the outbox holds integration events while the broker is away.
+
+A service that refuses the connection fails its check at once. One that does not respond at all is given up on after the time in the table, so the answer arrives within about six seconds even when no service responds. The RabbitMQ check awaits the broker's first answer on a plain socket before it opens the connection, because the extension's own handshake timeout is fixed at 12 seconds. A broker that answers the greeting and then hangs is not covered by the one-second bound. Each probe leaves a "client unexpectedly closed TCP connection" warning in the broker's log.
+
+The `503` reports a state rather than a failed request, so it is not a problem details document, and no answer exposes internal details such as exception messages. The cause of a failed check is written to the log instead.
 
 ## Errors
 
@@ -143,12 +165,14 @@ Validation errors add a `violations` array:
 }
 ```
 
-| Status | When |
-| --- | --- |
-| 400 | Malformed JSON or an invalid identifier format |
-| 404 | The resource does not exist |
-| 409 | The operation is not allowed in the resource's current state, a uniqueness conflict, or an optimistic-lock conflict |
-| 422 | The request is well formed but a value is invalid |
-| 500 | Unexpected error; no internal details are exposed |
+| Status | When | Failure type |
+| --- | --- | --- |
+| 400 | Malformed JSON or an invalid identifier format | None: the channel rejects the request before a command or query exists |
+| 404 | The resource does not exist | `NotFound` |
+| 409 | The operation is not allowed in the resource's current state, a uniqueness conflict, or an optimistic-lock conflict | `Conflict` |
+| 422 | The request is well formed but a value is invalid | `InvalidValue` |
+| 500 | Unexpected error; no internal details are exposed | Any exception that is not a `Failure` |
 
 Each domain exception carries one stable code, which is the last segment of the problem `type` (`lead-not-qualified`). The channel takes the status from the shared failure type the exception extends and never names a module's exception class. The codes are listed in the OpenAPI description.
+
+Two codes come from the buses and not from a module. `validation-failed` is the `ValidationFailed` failure: its violations become the `violations` array, and `property` is the path of the invalid property on the command or query. `concurrent-modification` is the optimistic-lock conflict: another request changed the same resource first, and the client may read it again and retry.

@@ -6,12 +6,38 @@ Each milestone ends with a green `make qa` and updated docs. Milestones are impl
 | --- | --- | --- |
 | M0 | Documentation and agents | This documentation set, `CLAUDE.md`, agent definitions (done) |
 | M1 | Skeleton and tooling | Symfony skeleton, Docker stack, Makefile, PHP-CS-Fixer, PHPStan, Deptrac, PHPUnit suites, Infection, CI workflow, `/health` (done) |
-| M2 | Shared kernel and buses | `Shared`: aggregate root, identifiers, `Money`, `Email`, `Clock`, the shared failure types, the three buses with middleware |
-| M3 | Leads module | `Lead` aggregate with all transitions, commands and queries, persistence, its endpoints in the `Api` channel with problem-details error handling, full test pyramid, transaction-per-test isolation for database tests |
-| M4 | Outbox and Customers module | Integration event contract, outbox transport and worker, `Customer` aggregate, registration on `LeadConvertedV1` |
-| M5 | Sales module | `Deal` aggregate, opening on `LeadConvertedV1`, pipeline endpoints, end-to-end conversion test |
-| M6 | Hardening | OpenAPI description, production image without development defaults, stateless authentication, mutation score at threshold across modules |
+| M1b | Platform, buses and messaging | The three buses with their middleware and the part of the shared kernel they need; the outbox, the relay and RabbitMQ; Redis and Elasticsearch; logs, traces, metrics and the Grafana stack. Listed below (done) |
+| M2 | Rest of the shared kernel | The identifier base class, `Money`, `Email`, `SalesRepId`, `Clock` |
+| M3 | Leads module | `Lead` aggregate with all transitions, commands and queries, persistence, its endpoints in the `Api` channel with problem-details error handling, full test pyramid |
+| M4 | Customers module | The integration event contract `LeadConvertedV1` with its name, the queue of `Customers` and the `worker` service that consumes it, `Customer` aggregate, registration on `LeadConvertedV1` |
+| M5 | Sales module | `Deal` aggregate, its queue, opening on `LeadConvertedV1`, pipeline endpoints, end-to-end conversion test |
+| M6 | Hardening | OpenAPI description, production image without development defaults, credentials and encryption for the backing services, stateless authentication, mutation score at threshold across modules |
+
+## What M1b delivers
+
+M1b was added at the user's request, between M1 and M2. It takes the buses from the original M2 and the outbox with its worker from the original M4, and adds services that no milestone had planned.
+
+| Area | Delivers | Was planned for |
+| --- | --- | --- |
+| Shared kernel | `AggregateRoot`, `DomainEvent`, the failure types, the bus interfaces and the handler markers | M2 |
+| Buses | `command.bus`, `query.bus` and `event.bus` with validation, the transaction, domain event dispatch and the read-only transaction; the guards for Q1, Q3 and I3 | M2 |
+| Outbox | The outbox and failure tables in the schema `shared`, the wire format and the registry of event names | M4 |
+| Broker | RabbitMQ, the exchange, the `relay` service, the setup of the topology, retries and the failure transport | Not planned |
+| Platform services | Redis behind `cache.app`; Elasticsearch with its client and no index; `/health` reporting all four backing services | Not planned |
+| Observability | JSON logs with trace correlation, traces from the HTTP request to the consumer, the Grafana stack under the `observability` profile | Not planned |
+| Tests | Fixtures that stand in for a module; the rollback of tests that write to the database | M3 for the rollback |
+
+What M1b does not deliver, and where it stays:
+
+- The identifier base class, `Money`, `Email`, `SalesRepId` and `Clock` remain M2.
+- No integration event, no queue and no consumer exist until a module brings them: `LeadConvertedV1` and the queue of `Customers` with M4, the queue of `Sales` with M5. The `worker` service arrives with the first queue, because a worker without one cannot start.
+- No index and no read model in Elasticsearch. The first one belongs to the module that needs it.
+- The problem-details listener of the `Api` channel remains M3.
 
 ## Order rationale
 
-Tooling comes before code so that the quality gate constrains every line from the first commit. `Leads` is built first because it is upstream and contains the richest state machine; the outbox is introduced only when the first consumer exists, so it is never built speculatively.
+Tooling comes before code so that the quality gate constrains every line from the first commit.
+
+M1b builds ahead of need, on purpose. The original plan introduced the outbox only with its first consumer, so that it would never be built speculatively, and the project's working mode still says that nothing is added for later. The user set that aside for the platform: this is a showcase, and its modules are to be built on, and traced through, the complete platform from their first commit. The cost is known. The buses, the relay and the broker have no production user until M3 and M4, and Redis and Elasticsearch have none at all yet; until then fixtures in the tests stand in for a module, and they are what keeps this code honest. The exception and its limits are recorded in [ADR 0012](adr/0012-rabbitmq-behind-the-outbox.md) and [ADR 0014](adr/0014-redis-and-elasticsearch-ahead-of-need.md); the rule holds for everything else.
+
+M2 follows with the value objects the first aggregate needs. `Leads` is the first module because it is upstream and contains the richest state machine. `Customers` comes before `Sales` because it is the simpler consumer, so the first queue and the `worker` are proven on it.

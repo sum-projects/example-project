@@ -10,7 +10,7 @@ A small CRM REST API that takes a sales lead from first contact to a won or lost
 
 ## Status
 
-Early implementation. The design is complete; the Docker environment, the Symfony skeleton with Doctrine, the quality tooling and a health endpoint are in place, and the rest follows the [roadmap](docs/08-roadmap.md).
+Early implementation. The design is complete; milestones M1 and M1b are done. In place are the Docker environment, the Symfony skeleton with Doctrine, the quality tooling, the three buses with their middleware, the transactional outbox with its relay and RabbitMQ, Redis, Elasticsearch, observability, and a health endpoint that reports every backing service. No module exists yet; the rest follows the [roadmap](docs/08-roadmap.md).
 
 ## Getting started
 
@@ -23,7 +23,16 @@ make migrate   # run the database migrations
 make qa        # run the quality gate
 ```
 
-The application answers on https://localhost, with a health check at https://localhost/health (the certificate is issued by Caddy's local authority, so the browser asks for confirmation once). `make help` lists the available targets and `make down` stops the stack.
+`make up` starts these Compose services: `php` (the application), `relay` (moves integration events from the outbox to RabbitMQ), `database` (PostgreSQL), `rabbitmq`, `redis` and `elasticsearch`. `make up-observability` starts them together with the telemetry stack (`alloy`, `tempo`, `prometheus`, `loki`, `grafana`) and switches trace export on.
+
+| What | Where |
+| --- | --- |
+| The application | https://localhost |
+| Health check | https://localhost/health |
+| RabbitMQ management interface | http://localhost:15672 (user `app`) |
+| Grafana, after `make up-observability` | http://localhost:3000 |
+
+The certificate is issued by Caddy's local authority, so the browser asks for confirmation once. `make help` lists the available targets and `make down` stops the stack, the telemetry services included.
 
 ## Documentation
 

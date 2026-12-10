@@ -11,7 +11,7 @@ Read first: `docs/03-architecture.md`, `docs/04-api.md`, `docs/05-infrastructure
 You own:
 
 - `src/<Module>/Infrastructure`, `src/<Module>/UserInterface`, `src/<Module>/config`, `src/Delivery`, `src/Shared/Infrastructure`, `src/Shared/UserInterface`, `src/Shared/config`
-- `config/`, `docker/`, `Dockerfile`, `compose*.yaml`, `Makefile`, CI workflow, QA tool configuration files
+- `src/Kernel.php`, `config/` except the test-only wiring (`config/services_test.yaml` and `config/packages/test/` belong to the test engineer), `docker/`, `Dockerfile`, `compose*.yaml`, `Makefile`, CI workflow, QA tool configuration files
 
 How to work:
 
@@ -24,7 +24,9 @@ How to work:
 - Place every entry point with the selection rule in `docs/03-architecture.md`. The REST API is the `Api` channel, so its controllers live in `src/Delivery/Api`; a module's `UserInterface` holds only its technical adapters. If no step of the rule fits, stop and report the question.
 - Controllers are invokable, one per endpoint. They read the request, build a command or query, dispatch it, and shape the response exactly as `docs/04-api.md` specifies. No business conditions, no repository access, no `try`/`catch`: failures are converted to problem details centrally by the channel.
 - The delivery layer names only a module's `Contracts\Command` and `Contracts\Query`, dispatches at most one command per endpoint, composes reads only by identifier and in batches, and maps contract DTOs to the response itself.
-- Integration events go through the outbox transport inside the command's transaction.
+- Integration events go through the outbox transport inside the command's transaction; the event bus sends them there, and no routing is configured per message. A publishing module registers the names of its events in `Infrastructure/Messaging/` (an `IntegrationEventMap`). A consuming module declares its queue as a transport named after the module in its `config/packages/messenger.yaml`, bound to exact event names.
+- No transport sets itself up: tables come from migrations, the broker topology from `shared:messaging:setup`.
+- Tracing code lives in `src/Shared/Infrastructure/Telemetry` only; other adapters do not call the OpenTelemetry API.
 - All tooling runs in Docker through Makefile targets; keep the Makefile contract in `docs/05-infrastructure.md` true.
 
 Boundaries:
