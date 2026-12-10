@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Showcase CRM REST API (lead-to-deal pipeline): Symfony, CQRS, DDD, Docker, built as a modular monolith and developed with a team of Claude Code subagents.
 
-**Milestone M1 is done:** the Docker environment, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling and `/health` exist; the shared kernel, the buses, the modules and the delivery layer do not yet. `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
+**Milestones M1 and M1b are done:** the Docker environment with PostgreSQL, RabbitMQ, Redis and Elasticsearch, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling, `/health`, the three buses, the outbox with its relay, and observability exist. The rest of the shared kernel (identifiers, `Money`, `Email`, `Clock`), the modules and the delivery layer do not yet. `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
 
 ## Language
 
@@ -31,7 +31,7 @@ Showcase CRM REST API (lead-to-deal pipeline): Symfony, CQRS, DDD, Docker, built
 | Aggregates, invariants, events | [docs/02-domain-model.md](docs/02-domain-model.md) |
 | Architecture rules with reasoning: modules, layers, contracts, entry points, CQRS, where code goes | [docs/03-architecture.md](docs/03-architecture.md) |
 | Endpoints, error format | [docs/04-api.md](docs/04-api.md) |
-| Docker, all `make` targets, persistence, messaging | [docs/05-infrastructure.md](docs/05-infrastructure.md) |
+| Docker, all `make` targets, persistence, messaging, platform services, observability | [docs/05-infrastructure.md](docs/05-infrastructure.md) |
 | Coding rules, testing strategy, definition of done, enforcement gaps | [docs/06-quality-standards.md](docs/06-quality-standards.md) |
 | Subagents, model routing, delegation flow | [docs/07-agent-workflow.md](docs/07-agent-workflow.md) |
 | Why decisions were made | [docs/adr/](docs/adr/) |
@@ -42,22 +42,24 @@ Everything runs in Docker through the Makefile; never run PHP, Composer or QA to
 
 ```
 make up                        # start the stack
+make up-observability          # the same with Grafana, Loki, Tempo, Prometheus and tracing on
 make qa                        # full gate: cs, rector, stan, deptrac, test
 make cs-fix rector-fix         # apply the mechanical fixes
 make test FILTER=LeadTest      # single test; FILE=path for a single file
 make migration MODULE=Leads    # generate a migration for one module's schema
+make messaging-setup           # declare the exchanges and queues on RabbitMQ
 ```
 
 A task is finished only when `make qa` passes.
 
 ## Architecture rules
 
-This is a digest. The binding text, the reasoning and the defaults are in [docs/03-architecture.md](docs/03-architecture.md); the identifiers match. `L1` to `I5` are rules; `M1` to `M6` are roadmap milestones.
+This is a digest. The binding text, the reasoning and the defaults are in [docs/03-architecture.md](docs/03-architecture.md); the identifiers match. `L1` to `I7` are rules; `M1` to `M6`, and `M1b`, are roadmap milestones.
 
 **Invariants.** Deviating from one needs the user's approval before the change.
 
 - **L1** A module is a bounded context in `src/<Module>/`; its boundary follows business language and processes, not tables. `Shared` and `Delivery` are not modules.
-- **L2** Dependencies point inward: `Domain` on `Shared\Domain` only; `Application` on its own `Domain` and `Contracts`; `Infrastructure` and `UserInterface` on the inner layers.
+- **L2** Dependencies point inward: `Domain` on `Shared\Domain` only; `Application` on its own `Domain` and `Contracts`; `Infrastructure` and `UserInterface` on the inner layers. Only `Infrastructure` outside `Acl/` names a client of a backing service: Doctrine, PDO, Elasticsearch, Redis, AMQP, Messenger (ADR 0018).
 - **L3** `src/Shared/` is a minimal shared kernel with no business logic.
 - **B1** A module uses another module only through its `Contracts`: the facade from an adapter in `Infrastructure/Acl/`, integration events in `Application/EventHandler/`.
 - **B2** No foreign keys, joins or ORM relations between modules; identifiers only.
@@ -70,7 +72,7 @@ This is a digest. The binding text, the reasoning and the defaults are in [docs/
 - **E2** to **E7** Of a module, the delivery layer sees only the commands and queries in `Contracts`; it holds no business logic; dispatches at most one command per endpoint; composes reads only by identifier and in batches; leaves cross-module lists to a read model in one module; and maps contract DTOs to the channel's response itself.
 - **I3** An integration event is stored in the same transaction as the aggregate change (outbox). **I4** Consumers are idempotent and tolerate out-of-order messages. **I5** No transaction spans several modules.
 
-**Defaults** (L4, B4, C3, C4, D2 to D6, Q2 to Q6, I1, I2). A better solution for the case at hand may replace one; report the deviation with its reasoning and record it as an ADR.
+**Defaults** (L4, B4, C3, C4, D2 to D6, Q2 to Q6, I1, I2, I6, I7). A better solution for the case at hand may replace one; report the deviation with its reasoning and record it as an ADR.
 
 ## Where an entry point goes (E1)
 
@@ -85,9 +87,13 @@ Decide in order:
 ## Rules that are easy to break
 
 - Command handlers return nothing and change one aggregate per transaction; query handlers return DTOs via DBAL, never aggregates.
+- A query is asked with `ask($query, Result::class)` and answers with one `readonly` DTO; a missing resource is a `NotFound` failure, never `null`.
+- No command is dispatched inside another command, neither from its handler nor from a handler of its domain events. A second aggregate changes in reaction to an integration event, in a transaction of its own.
+- An integration event is published through `EventBus` from a handler of a domain event, never outside a transaction. Its name (`<module>.<event>.v<version>`) is registered in the module's `Infrastructure/Messaging/` and never changes.
 - Aggregates change only through intention-revealing methods that guard invariants; no setters.
 - `Application` and `Contracts` name no vendor code except validation constraints as attributes on commands and queries; handlers join a bus by marker interface, not by `#[AsMessageHandler]`.
-- A module wires itself in `src/<Module>/config/`; the application's `config/` registers no module services or routes.
+- A module wires itself in `src/<Module>/config/`; the application's `config/` registers no module services or routes. A consuming module declares its queue there, in `packages/messenger.yaml`, bound to exact event names.
+- Test-only wiring lives in `config/services_test.yaml` and `config/packages/test/`, never under `src/`.
 - The project tracks the newest stable PHP and Symfony (versions in `composer.json`). Write with their current features, not older idioms; `make rector` and `make cs` enforce what can be automated.
 - Every PHP file starts with `<?php declare(strict_types=1);` on one line.
 

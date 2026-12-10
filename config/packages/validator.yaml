@@ -1,0 +1,5 @@
+framework:
+    validation:
+        # Constraints are attributes on commands and queries, the one vendor import
+        # the Application layer and the contracts may carry.
+        enable_attributes: true

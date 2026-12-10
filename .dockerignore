@@ -25,6 +25,8 @@ vendor
 
 # Tests and tooling never enter the production image
 tests
+config/services_test.yaml
+config/packages/test
 phpunit.dist.xml
 phpstan.dist.neon
 deptrac.php

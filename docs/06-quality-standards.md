@@ -16,7 +16,7 @@ A change is complete when `make qa` passes. CI also runs mutation testing and a 
 
 Suppressions (`@phpstan-ignore`, baseline entries, Deptrac skips) are not used to get a change through. If a rule is wrong for the project, change the rule in its own commit and explain why.
 
-Two settings exist only because the project has no Domain or Application code yet, and are removed when it arrives: `failOnEmptyTestSuite="false"` in `phpunit.dist.xml` goes with the first unit test, when all three suites have one, and `ignoreMsiWithNoMutations` in `infection.json5` together with the `src/` path filter in the `infection` target go with the first Domain or Application class that has logic to mutate.
+An empty test suite and a mutation run without mutations both fail the gate: every suite has tests, and `Shared\Domain` has logic to mutate.
 
 ## Coding rules
 
@@ -27,7 +27,7 @@ Two settings exist only because the project has no Domain or Application code ye
 - No setters on aggregates. Named constructors (`Lead::capture(...)`) instead of public constructors for aggregates and for value objects with more than one way to be built.
 - No `null` where a missing value has business meaning that deserves a name; no arrays as data structures across a class boundary, use typed objects or generics-annotated collections.
 - Exceptions are specific classes with named constructors (`LeadCannotBeConverted::becauseNotQualified($status)`).
-- No static service access, no service locator, no `DateTimeImmutable('now')` outside the `Clock` implementation.
+- No static service access, no service locator, no `DateTimeImmutable('now')` outside the `Clock` implementation. One exception: the OpenTelemetry API keeps the active span in static context, and `Shared\Infrastructure\Telemetry` may read it. No other namespace may name the OpenTelemetry API or SDK, which Deptrac checks ([ADR 0016](adr/0016-observability-with-opentelemetry.md)).
 - Comments explain why, not what. Public API of the domain is documented by its tests.
 - One command, one handler, one use case. Handlers are invokable.
 
@@ -36,20 +36,39 @@ Two settings exist only because the project has no Domain or Application code ye
 | Suite | Scope | Uses | Speed |
 | --- | --- | --- | --- |
 | Unit | `Domain` and `Application` | Plain PHPUnit, in-memory repositories, fixed clock; no kernel, no database | Milliseconds |
-| Integration | `Infrastructure` adapters | Kernel and real PostgreSQL; each test in a rolled-back transaction | Fast |
-| Functional | A module against its contract; a channel over HTTP | Kernel, real database, in-memory outbox transport; the kernel browser only for channel tests | Slower |
+| Integration | `Infrastructure` adapters | Kernel, real PostgreSQL and the real backing services; a test that writes to the database runs in a rolled-back transaction | Fast |
+| Functional | A module against its contract; a channel over HTTP | Kernel, real database with the real outbox; the asynchronous leg run in-process, on demand; the kernel browser only for channel tests | Slower |
 
-Each suite mirrors the structure of `src/`: `tests/Unit/Leads/Domain`, `tests/Integration/Leads/Infrastructure`, `tests/Functional/Leads` for the module's contract, `tests/Functional/Delivery/Api` for the channel.
+Each suite mirrors the structure of `src/`: `tests/Unit/Leads/Domain`, `tests/Integration/Leads/Infrastructure`, `tests/Functional/Leads` for the module's contract, `tests/Functional/Delivery/Api` for the channel. The shared kernel is tested the same way, under `tests/Unit/Shared`, `tests/Integration/Shared` and `tests/Functional/Shared`.
 
-The rollback of each integration test is set up together with the first test that writes to the database, in milestone M3; no test writes before that.
+A test that writes to the database opens a transaction on the application's connection before it runs and rolls it back afterwards, through a trait in `tests/Support/`. Whatever the code under test does inside is a savepoint of that transaction. What a test puts on the broker or into the cache is not rolled back: such a test cleans up the queue or the keys it used.
 
 What each suite is responsible for:
 
 - **Unit, Domain:** every invariant and every transition in the domain model document has a test for the allowed path and for each rejected path, asserting on recorded events and thrown exceptions. No kernel and no mocks.
 - **Unit, Application:** handlers tested with in-memory repositories: the right aggregate is loaded, changed and saved; not-found cases; idempotency of integration event consumers.
+- **Unit, shared kernel:** the aggregate base class records and releases events in order and only once; a failure refuses a malformed code; the failures the buses raise carry their code and their violations.
 - **Integration:** repositories round-trip aggregates including all value objects; read models return correct DTOs, filters and pagination; the unique index and optimistic locking behave as designed; an ACL adapter translates the other module's DTOs correctly, against a stub of its facade.
+- **Integration, shared kernel:** the buses and every guard of their middleware, through the container and with fixtures; the atomicity of the outbox; the relay, the wire format and the trace across the asynchronous path; each health check against a service that answers and one that does not; the cache pool and the Elasticsearch client against their services; telemetry that is off.
 - **Functional, module:** every use case a module exposes in `Contracts` is exercised by dispatching its command or query on the bus, without HTTP: the happy path, the main failure, and the integration events it publishes. This is where a module's behaviour is proven.
 - **Functional, channel:** thin. One happy path and the main error path per endpoint, asserting on routing, status code, headers, body shape and problem details, not on business rules; plus the end-to-end conversion flow from lead to customer and deal.
+
+### Fixtures for the shared kernel
+
+The buses, the outbox and the relay are tested before and apart from any module, with fixtures in `tests/Fixture/` (`App\Tests\Fixture`): commands, queries and their handlers, an aggregate that records domain events, a handler that turns one into an integration event, and a consumer of that event. They are services of the `test` environment, registered in `config/services_test.yaml` and `config/packages/test/` ([ADR 0017](adr/0017-test-only-wiring-in-the-application-configuration.md)), and they join the buses through the marker interfaces exactly as a module's handlers do.
+
+- A fixture consumer hears the transport `tests`, and a fixture integration event has a name that starts with `tests.`, by the same conventions that apply to a module.
+- A test reaches a fixture through the buses, never by fetching it from the container: PHPStan reads the container of the `dev` environment, where the fixtures do not exist.
+- The fixture aggregate is mapped by attributes, in `config/packages/test/doctrine.yaml`, and each test creates its table: inside its rolled-back transaction, or, for a test of the asynchronous leg, committed and dropped again by the test. No migration and no file under `src/` knows it.
+
+### Messaging in tests
+
+Nothing about messaging is replaced in the `test` environment. The outbox is the real table in `app_test`, and the broker is the real one in the virtual host `app_test`. What differs is that no worker runs.
+
+- A test of a use case stops at the outbox. It asserts on the rows the use case stored: the name, the body and the headers of each event.
+- A test of a consumer hands the event to the event bus as if it had been received from the module's queue (an envelope with a `ReceivedStamp` of the module's transport). Nothing leaves the process.
+- A test of the asynchronous leg runs the relay and a consumer in-process (`messenger:consume` with a message and a time limit), each for a bounded number of messages, against the real broker. These are the tests of the shared kernel and the end-to-end conversion flow. Such a test commits to `app_test`, so it starts and ends by emptying `shared.outbox` and `shared.failed_message`, dropping its fixture tables and purging its queue (`MessagingTestCase`).
+- An in-memory transport is not used for the outbox: it would keep the event of a command that rolled back.
 
 Rules:
 
@@ -76,11 +95,17 @@ The [architecture document](03-architecture.md#enforcement) lists what the tools
 | B3, B4 | A test that fails when a module's mapping or migration names a schema other than its own | The first mapped aggregate |
 | C2 | A custom PHPStan rule, or PHPat, that allows only `readonly` classes with scalar properties in `Contracts` | A decision by the user: it adds a dependency or a custom rule |
 | D2 | A PHPStan or PHP-CS-Fixer rule for `final` and `readonly` | A decision by the user on the rule set |
-| Q1 | A middleware on `query.bus` that runs the handler in a read-only transaction | The buses (milestone M2) |
-| Q3 | A check in the transaction middleware that at most one aggregate recorded events | The buses (milestone M2) |
-| I3 | An integration test that makes the handler fail and asserts that the outbox stayed empty | The outbox (milestone M4) |
+| Q1, state outside PostgreSQL | Review. The read-only transaction on `query.bus` covers PostgreSQL; a query that writes to the cache or to a search index is not stopped by it | |
+| Q3, a change that records no event | Review. The command pipeline stops a second aggregate that records an event and a command inside a command; an aggregate changed silently is not seen | |
+| I6, bindings | A functional test per consumer that publishes the event through the broker and sees the module's handler run | The first consuming module |
+| I7, names | A test per publishing module that every class in its `Contracts\Event` has a registered name that follows the convention | The first publishing module |
+| A backing-service client that is installed and not fenced | Review of every change that adds a package or an extension: a new client of a backing service is added to the fence in the same change. Deptrac checks the list it is given, not that the list is complete | |
 | Routing | A test that fails when a directory of `src/` has a controller and no `config/routes.yaml` | The first channel |
 | Every other rule under "Review" | Review only: these are judgments about meaning and design, not about structure | |
+
+Closed by the buses ([ADR 0011](adr/0011-middleware-that-enforces-the-write-and-read-rules.md)): Q1 for PostgreSQL, Q3 for aggregates that record events, D6, and I3, which has both a guard on the event bus and an integration test that makes a command fail and finds the outbox empty.
+
+Closed by Deptrac ([ADR 0018](adr/0018-only-infrastructure-names-backing-service-clients.md)): the clients of the backing services, Doctrine, PDO, the Elasticsearch client, `ext-redis`, `ext-amqp` and Messenger, can be named only by a module's `Infrastructure` outside `Acl/` and by `Shared\Infrastructure`. The same check keeps the OpenTelemetry API inside `Shared\Infrastructure\Telemetry`.
 
 ## Definition of done
 

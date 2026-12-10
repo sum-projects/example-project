@@ -1,19 +1,14 @@
 framework:
     cache:
-        # Unique name of your app: used to compute stable namespaces for cache keys.
-        #prefix_seed: your_vendor_name/app_name
+        # The environment is part of the prefix so that dev and test share one Redis
+        # server without sharing entries.
+        prefix_seed: 'crm-api/%kernel.environment%'
 
-        # The "app" cache stores to the filesystem by default.
-        # The data in this cache should persist between deploys.
-        # Other options include:
-
-        # Redis
-        #app: cache.adapter.redis
-        #default_redis_provider: redis://localhost
-
-        # APCu (not recommended with heavy random-write workloads as memory fragmentation can cause perf issues)
-        #app: cache.adapter.apcu
-
-        # Namespaced pools use the above "app" backend by default
-        #pools:
-            #my.dedicated.cache: null
+        # Redis may disappear or stall at any time, and a cache must never cost a
+        # request more than a second for it: one second to connect and one for a
+        # read, then the framework treats the entry as missing. The connection is the
+        # service of Shared\Infrastructure\Redis, which sets those bounds as options, so
+        # that the health check connects the same way. cache.system stays on the local
+        # filesystem.
+        app: cache.adapter.redis
+        default_redis_provider: shared.redis.cache_connection

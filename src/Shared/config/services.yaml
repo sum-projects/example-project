@@ -8,6 +8,72 @@ services:
     # Shared\Domain and Shared\Application hold base classes and interfaces, not services.
     App\Shared\Infrastructure\:
         resource: '../Infrastructure/'
+        # Migrations are loaded by the migrations library, not by the container.
+        exclude: '../Infrastructure/Persistence/Migrations/'
 
     App\Shared\UserInterface\:
         resource: '../UserInterface/'
+
+    # The interfaces are in Shared\Application, outside the resource above, so they are not aliased by themselves.
+    App\Shared\Application\CommandBus: '@App\Shared\Infrastructure\Bus\MessengerCommandBus'
+    App\Shared\Application\QueryBus: '@App\Shared\Infrastructure\Bus\MessengerQueryBus'
+    App\Shared\Application\EventBus: '@App\Shared\Infrastructure\Bus\MessengerEventBus'
+
+    App\Shared\UserInterface\Http\HealthController:
+        # The order of the list is the order of the answer.
+        arguments:
+            $checks:
+                - '@App\Shared\Infrastructure\Health\DatabaseHealthCheck'
+                - '@App\Shared\Infrastructure\Health\RedisHealthCheck'
+                - '@App\Shared\Infrastructure\Health\ElasticsearchHealthCheck'
+                - '@App\Shared\Infrastructure\Health\RabbitMqHealthCheck'
+
+    App\Shared\Infrastructure\Health\RedisHealthCheck:
+        arguments:
+            $redisUrl: '%env(REDIS_URL)%'
+
+    App\Shared\Infrastructure\Health\RabbitMqHealthCheck:
+        arguments:
+            $rabbitMqUrl: '%env(RABBITMQ_URL)%'
+
+    # One class, three services: the tracing middleware of each bus, told which bus it sits on.
+    shared.tracing.command_bus:
+        class: App\Shared\Infrastructure\Telemetry\Bus\TracingMiddleware
+        arguments:
+            $bus: command
+
+    shared.tracing.query_bus:
+        class: App\Shared\Infrastructure\Telemetry\Bus\TracingMiddleware
+        arguments:
+            $bus: query
+
+    shared.tracing.event_bus:
+        class: App\Shared\Infrastructure\Telemetry\Bus\TracingMiddleware
+        arguments:
+            $bus: event
+
+    # The connection of the cache pool (framework.cache.default_redis_provider in config/packages/cache.yaml).
+    shared.redis.cache_connection:
+        # What the factory returns is a Redis client or a lazy proxy of one; the class only has to be named.
+        class: Redis
+        factory: ['@App\Shared\Infrastructure\Redis\RedisConnectionFactory', 'create']
+        arguments:
+            $url: '%env(REDIS_URL)%'
+            $lazy: true
+
+    OpenTelemetry\API\Trace\TracerProviderInterface:
+        factory: ['@App\Shared\Infrastructure\Telemetry\TracerProviderFactory', 'create']
+        arguments:
+            $disabled: '%env(bool:OTEL_SDK_DISABLED)%'
+            $endpoint: '%env(OTEL_EXPORTER_OTLP_ENDPOINT)%'
+            $serviceName: '%env(OTEL_SERVICE_NAME)%'
+
+    OpenTelemetry\API\Trace\TracerInterface:
+        factory: ['@OpenTelemetry\API\Trace\TracerProviderInterface', 'getTracer']
+        arguments:
+            $name: crm
+
+    Elastic\Elasticsearch\Client:
+        factory: ['@App\Shared\Infrastructure\Elasticsearch\ElasticsearchClientFactory', 'create']
+        arguments:
+            $url: '%env(ELASTICSEARCH_URL)%'

@@ -1,0 +1,4 @@
+# Shared owns the schema "shared": the outbox and the failed messages.
+doctrine_migrations:
+    migrations_paths:
+        'App\Shared\Infrastructure\Persistence\Migrations': '%kernel.project_dir%/src/Shared/Infrastructure/Persistence/Migrations'

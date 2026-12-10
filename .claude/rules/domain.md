@@ -13,7 +13,8 @@ Digest for these paths. The binding text is `docs/03-architecture.md` ("Domain",
 - **D3.** Small aggregates; another aggregate is referenced by its identifier.
 - **D4.** The identifier is a value object (UUID v7) that exists before persistence.
 - **D5.** "Now" comes from the `Clock` port, never from `new DateTimeImmutable()`. Aggregates carry a version for optimistic locking.
-- **D6.** A state change records a domain event; a no-op records none.
-- A broken rule throws a specific exception with a named constructor. It extends a failure type of the shared kernel and carries a stable code.
+- **D6.** An aggregate extends `App\Shared\Domain\AggregateRoot`. A state change records a domain event with `record()`, after the change; a no-op records none. The aggregate never publishes: the command pipeline calls `releaseEvents()`.
+- A domain event is a `final readonly` class that implements `DomainEvent`, is made of value objects, and exposes `occurredAt` as a public property taken from the `Clock` the aggregate's method received.
+- A broken rule throws a specific exception with a named constructor. It extends `NotFound`, `Conflict` or `InvalidValue` from `App\Shared\Domain\Failure` and passes its stable code, lower-case words joined by hyphens (`lead-not-qualified`), to the protected constructor.
 - Every invariant and transition has a unit test for the allowed path and for each rejected path, in `tests/Unit/<Module>/Domain`, without the kernel and without mocks.
 - Persistence mapping is XML in `Infrastructure/Persistence/Mapping`: a new or changed property needs the mapping change in the same task.

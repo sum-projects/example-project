@@ -1,0 +1,23 @@
+monolog:
+    # One handler, one JSON object per record. The project defines no channel of
+    # its own; it logs on those of the framework and its bundles.
+    handlers:
+        main:
+            type: stream
+            path: php://stderr
+            level: debug
+            formatter: monolog.formatter.json
+            channels: ["!event"]
+
+when@test:
+    monolog:
+        handlers:
+            main:
+                # Tests write to a file so that nothing reaches the console.
+                path: '%kernel.logs_dir%/%kernel.environment%.log'
+
+when@prod:
+    monolog:
+        handlers:
+            main:
+                level: info

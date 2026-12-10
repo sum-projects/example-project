@@ -6,7 +6,7 @@ FROM dunglas/frankenphp:${FRANKENPHP_TAG} AS base
 
 WORKDIR /app
 
-RUN install-php-extensions @composer-2 apcu intl opcache pdo_pgsql zip
+RUN install-php-extensions @composer-2 amqp apcu intl opcache pcntl pdo_pgsql redis zip
 
 COPY docker/frankenphp/Caddyfile /etc/frankenphp/Caddyfile
 COPY docker/php/conf.d/app.ini $PHP_INI_DIR/conf.d/app.ini

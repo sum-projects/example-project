@@ -1,6 +1,6 @@
 # 0003. Transactional outbox for integration events
 
-Status: Accepted (2026-11-14). Its premise that modules may not call each other is refined by [0007](0007-contracts-as-the-public-api-of-a-module.md): a module may read another through a facade, while every side effect still travels through the outbox.
+Status: Accepted (2026-11-14). Its premise that modules may not call each other is refined by [0007](0007-contracts-as-the-public-api-of-a-module.md): a module may read another through a facade, while every side effect still travels through the outbox. Its worker and its rejection of a message broker are refined by [0012](0012-rabbitmq-behind-the-outbox.md): the outbox stays, a relay moves its events to RabbitMQ, and consumers read from their module's queue.
 
 ## Context
 

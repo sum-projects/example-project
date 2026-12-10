@@ -57,6 +57,7 @@ The scope is kept small so that every part of it can be built to a production st
 | --- | --- |
 | Business rules cannot be bypassed | Invariants live in aggregates and are unit tested without a framework |
 | Modules stay independent | Communication only through a module's `Contracts`, with integration events for every side effect; boundaries checked by Deptrac |
-| No lost or phantom events | Transactional outbox, idempotent consumers |
+| No lost or phantom events | Transactional outbox, a relay to the message broker, idempotent consumers |
 | Predictable API | One delivery channel that owns the conventions, RFC 9457 errors, generated OpenAPI description |
 | Reproducible environment | Everything runs in Docker through one Makefile |
+| The running system can be understood | Structured logs, one trace from the HTTP request to the last consumer, metrics of every backing service, shown in Grafana on demand |

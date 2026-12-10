@@ -23,10 +23,12 @@ In a module's `UserInterface`: import the module's own `Application`, `Contracts
 
 In the delivery layer and in a module's `UserInterface`, an entry point runs a use case:
 
-- A controller is invokable, one per endpoint: build the command or query, dispatch it on the bus, shape the response. No repository access and no `try`/`catch`; failures are converted centrally by the channel.
+- A controller is invokable, one per endpoint: build the command or query, dispatch it on the bus (`dispatch($command)`, `ask($query, Result::class)`), shape the response. No repository access and no `try`/`catch`; failures are converted centrally by the channel, which recognises them by the shared failure types (`NotFound`, `Conflict`, `InvalidValue`, `ValidationFailed`) and never by a module's exception class.
 - Identifiers of new resources are generated here, before the command is dispatched (ADR 0005).
 - Constraints on what a command accepts are declared on the command, not repeated on the request DTO.
 
-In `src/Shared/UserInterface`: technical entry points of no module, such as the health endpoint. There is no use case to dispatch; they call the technical adapters in `Shared\Infrastructure` directly and hold no business logic.
+In `src/Shared/UserInterface`: technical entry points of no module, such as the health endpoint in `Http/` and the broker topology command in `Cli/`. There is no use case to dispatch; they call the technical adapters in `Shared\Infrastructure` directly and hold no business logic.
+
+Everywhere: no client of a backing service is named here, Messenger included (ADR 0018). A technical entry point that needs one calls a class in `Infrastructure`; caching goes through the cache contracts.
 
 Everywhere: routes are imported in the owning directory's `config/routes.yaml`, where a channel sets its prefix. Without that file the controllers answer 404.

@@ -9,48 +9,71 @@
 | Application server | FrankenPHP (Caddy plus PHP in one container) |
 | Database | PostgreSQL 17 |
 | ORM and SQL | Doctrine ORM (write side), Doctrine DBAL (read side), Doctrine Migrations |
-| Messaging | Symfony Messenger, Doctrine transport |
+| Messaging | Symfony Messenger: a transactional outbox on PostgreSQL (Doctrine transport) with RabbitMQ behind it (AMQP transport, `ext-amqp`) |
+| Cache | Redis for the `cache.app` pool, through `ext-redis` |
+| Search | Elasticsearch with the official PHP client; no index yet |
+| Logging | Monolog, JSON on stderr |
+| Telemetry | OpenTelemetry API and SDK, exported over OTLP; Grafana Alloy, Tempo, Prometheus, Loki and Grafana under a Compose profile |
 | API description | NelmioApiDocBundle |
 
-The project tracks the newest stable PHP and Symfony releases rather than an LTS line. Versions are pinned in `composer.json` and the Dockerfile, and this table is updated when they change. PHP-CS-Fixer and Rector read the required versions from `composer.json`, so raising a version there also raises the language level they enforce.
+The project tracks the newest stable PHP and Symfony releases rather than an LTS line. Versions are pinned in `composer.json` and the Dockerfile, the images of the backing services in `compose.yaml`, and this table is updated when they change. PHP-CS-Fixer and Rector read the required versions from `composer.json`, so raising a version there also raises the language level they enforce.
 
 ## Docker
 
-`compose.yaml` defines the development stack:
+`compose.yaml` defines the development stack. `make up` starts these services:
 
 | Service | Purpose |
 | --- | --- |
 | `php` | FrankenPHP serving the API on `https://localhost` |
-| `worker` | Same image, runs `messenger:consume outbox`; added in milestone M4 together with the outbox |
+| `relay` | Same image, with a cache directory of its own (`/tmp/relay/cache`), because the quality gate rebuilds the one in the shared source tree. Waits for the installed dependencies and the migrations, declares the broker topology, then runs `messenger:consume outbox`: moves integration events from the outbox to RabbitMQ. It ends on SIGTERM after the message in hand, through `pcntl`, and after an hour or at 128 MB |
+| `worker` | Same image. Consumes the modules' queues. Added with the first consuming module (milestone M4), because a worker without a queue cannot start |
 | `database` | PostgreSQL with a named volume and a health check |
+| `rabbitmq` | RabbitMQ with the management and Prometheus plugins, a named volume and a health check |
+| `redis` | Redis as a cache: no persistence, a memory limit, least-recently-used eviction; a health check |
+| `elasticsearch` | A single Elasticsearch node with development settings: security and TLS off, the disk threshold off, a capped heap; a health check |
+
+The services of the `observability` profile start only with `make up-observability`:
+
+| Service | Purpose |
+| --- | --- |
+| `alloy` | The collector: receives OTLP from the application, scrapes metrics, tails the containers' logs |
+| `tempo` | Stores traces |
+| `prometheus` | Stores metrics |
+| `loki` | Stores logs |
+| `grafana` | Dashboards and exploration, provisioned from `docker/observability/grafana/` |
 
 The Dockerfile is multi-stage:
 
-- `base`: PHP extensions and Composer
+- `base`: PHP extensions, among them `amqp`, `redis` and `pcntl` (with which a worker finishes its message before it stops), and Composer
 - `dev`: Xdebug and development configuration, source mounted as a volume
 - `prod`: dependencies installed without dev packages, optimised autoloader, opcache preloading, no source mount, non-root user
 
-`compose.override.yaml` holds development-only settings. A separate `app_test` database is created by the database container's init script so tests never touch development data; in the `test` environment Doctrine selects it by appending `_test` to the database name.
+`compose.override.yaml` holds development-only settings. A separate `app_test` database is created by the database container's init script so tests never touch development data; in the `test` environment Doctrine selects it by appending `_test` to the database name. RabbitMQ has a virtual host `app_test` for the same reason.
 
 Working with the stack:
 
 - After a fresh clone run `make up`, then `make install` and `make migrate`.
 - Always start the stack through `make`. It passes the host user's uid and gid to the build, so the `dev` container runs as that user and the files it creates in the mounted source stay owned by the developer.
-- Host ports can be changed with `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT` and `POSTGRES_PORT`. PostgreSQL is published on `127.0.0.1` only.
-- The stack has no restart policy: it runs only between `make up` and `make down`.
+- Host ports can be changed with `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`, `POSTGRES_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, `REDIS_PORT`, `ELASTICSEARCH_PORT` and `GRAFANA_PORT`. Every backing service and Grafana are published on `127.0.0.1` only.
+- The stack runs between `make up` and `make down`, which removes the containers. Only the `relay` has `restart: always`: while the stack is up a relay that exits is started again, and it is also started again when the Docker daemon restarts, without `make up`. No other service comes back by itself.
+- The `relay` does not need a finished installation to start. Until the dependencies are installed and the migrations have run it waits; then it declares the broker topology and begins to consume.
 - Caddy executes only the front controller `public/index.php`; every other file in `public/` is served as a static file and other PHP files are never executed or exposed.
+- The settings of Elasticsearch, Redis, RabbitMQ and Grafana are development defaults: no TLS, well-known passwords, anonymous access to Grafana. A deployment replaces them.
 
 ## Makefile contract
 
-The Makefile is the only entry point for developers, agents and CI. Every target runs inside the `php` container.
+The Makefile is the only entry point for developers, agents and CI. Every target that runs PHP runs it inside the `php` container.
 
 | Target | Action |
 | --- | --- |
-| `up`, `down`, `logs` | Manage the stack |
+| `up`, `down`, `logs` | Manage the stack. `up` starts the default services; `down` stops everything, the observability services included |
+| `up-observability` | Start the default services together with the `observability` profile, with telemetry export switched on |
+| `compose-check` | Validate the Compose definition, the `observability` profile included, without starting anything |
 | `sh` | Shell in the `php` container |
 | `install` | `composer install` |
 | `migrate` | Run migrations; succeeds when there is nothing to run |
-| `migration` | Generate a migration for one module (`MODULE=Leads`) from its mapping changes, limited to the module's schema, and format it; fails when the mapping has none |
+| `migration` | Generate a migration for one module (`MODULE=Leads`) from its mapping changes, limited to the module's schema, and format it; fails when the mapping has none. `MODULE=Shared` does the same for the schema `shared` |
+| `messaging-setup` | Declare the exchanges and every queue and binding on RabbitMQ; safe to repeat |
 | `cs`, `cs-fix` | PHP-CS-Fixer dry run, fix |
 | `stan` | PHPStan; compiles the dev container first, because the Symfony extension reads it |
 | `deptrac` | Deptrac with the rules in `deptrac.php` |
@@ -67,28 +90,210 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 
 - Configuration comes from environment variables. `.env` contains safe development defaults; real secrets are never committed.
 - Every top-level directory of `src/` (a module, `Shared`, `Delivery`) wires itself in its own `config/`: `services.yaml`, `routes.yaml` and `packages/*.yaml` for its slice of bundle configuration. The application's `config/services.yaml` and `config/routes.yaml` import those files by pattern and register nothing themselves, so adding a module changes no shared file. See the [architecture document](03-architecture.md#module-configuration).
-- Service wiring uses autowiring and autoconfiguration. Handlers join their bus through the marker interfaces `CommandHandler`, `QueryHandler` and `EventHandler`, declared once for the whole application, which keeps the Application layer free of Messenger ([ADR 0009](adr/0009-vendor-free-application-and-contracts.md)).
+- The buses, the outbox, the relay and the broker topology that belongs to no module are configured in `src/Shared/config/packages/messenger.yaml`. Logging, the cache and validation are application-wide and stay in `config/packages/`.
+- Service wiring uses autowiring and autoconfiguration. Handlers join their bus through the marker interfaces `CommandHandler`, `QueryHandler` and `EventHandler`, declared once for the whole application when the container is built, which keeps the Application layer free of Messenger ([ADR 0009](adr/0009-vendor-free-application-and-contracts.md), [ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md)).
+- Test-only services and bundle settings are in `config/services_test.yaml` and `config/packages/test/` ([ADR 0017](adr/0017-test-only-wiring-in-the-application-configuration.md)).
+
+| Variable | Development default | Used for |
+| --- | --- | --- |
+| `DATABASE_URL` | The `app` database on `database` | PostgreSQL; tests use `app_test` |
+| `RABBITMQ_URL` | The virtual host `app` on `rabbitmq` | The message broker; tests use the virtual host `app_test` |
+| `REDIS_URL` | `redis://redis:6379` | The `cache.app` pool |
+| `ELASTICSEARCH_URL` | `http://elasticsearch:9200` | The Elasticsearch client |
+| `OTEL_SDK_DISABLED` | `true` | Switches trace export off; `make up-observability` sets it to `false` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://alloy:4318` | Where spans are sent when export is on |
+| `OTEL_SERVICE_NAME` | `crm-api` in `php`, `crm-relay` in `relay`, `crm-worker` in `worker` | The name of the process in traces |
 
 ## Database
 
 - One database and one connection. Each module has its own schema, named after the module in snake case, and tables that belong to no module are owned by `Shared` ([ADR 0008](adr/0008-module-owned-schema-migrations-and-configuration.md)).
-- Schema changes go through migrations only; `doctrine:schema:update` is never used.
-- A module's migrations live in `src/<Module>/Infrastructure/Persistence/Migrations` and are registered in the module's `config/packages/doctrine_migrations.yaml`. There is no root `migrations/` directory. Until the first module registers a path, `make migrate` finds nothing to run and succeeds.
+- Schema changes go through migrations only; `doctrine:schema:update` is never used, and no Messenger transport creates or alters its own table.
+- A module's migrations live in `src/<Module>/Infrastructure/Persistence/Migrations` and are registered in the module's `config/packages/doctrine_migrations.yaml`. There is no root `migrations/` directory.
+- `Shared` owns the schema `shared`, with the tables `shared.outbox` and `shared.failed_message` of the two Doctrine transports. Its migrations live in `src/Shared/Infrastructure/Persistence/Migrations` and are registered in `src/Shared/config/packages/doctrine_migrations.yaml`.
 - The first migration of a module creates its schema. The generated `down()` does not drop it, so that statement is added by hand.
 - Migrations are forward-only and safe to run against a live database.
 - A connection that the server does not accept gives up after three seconds instead of the driver's default thirty, so a database outage fails requests fast instead of holding them.
 - The uniqueness of active lead emails is enforced by a partial unique index in addition to the domain check.
 
-## Messaging transports
+## Messaging
+
+The rules are in the [architecture document](03-architecture.md#communication-between-modules); the decisions in [ADR 0012](adr/0012-rabbitmq-behind-the-outbox.md) and [ADR 0013](adr/0013-wire-format-of-integration-events.md).
+
+### Transports
 
 | Transport | Backing | Carries |
 | --- | --- | --- |
-| `sync` | In-process | Commands, queries, domain events |
-| `outbox` | Doctrine, table `messenger_messages` | Integration events |
-| `failed` | Doctrine | Messages that exhausted their retries |
+| (none) | In-process | Commands, queries and domain events: handled synchronously by the bus that received them |
+| `outbox` | Doctrine, table `shared.outbox` | Integration events, from the commit until the relay has published them |
+| `events` | RabbitMQ, the exchange `crm.events`; publishes only | Integration events on their way to the consumers |
+| `<module>` | RabbitMQ, the queue `crm.<module>`; one per consuming module, declared in that module's `config/packages/messenger.yaml` | The integration events that module handles |
+| `failed` | Doctrine, table `shared.failed_message` | Messages that exhausted their retries or cannot be decoded, with the error that stopped them; an undecodable message keeps its original body and headers |
 
-Retry policy for `outbox`: three attempts with exponential backoff, then `failed`. In the test environment `outbox` uses the in-memory transport so functional tests can assert on published events and consume them deterministically.
+`event.bus` is the default bus: whatever a worker receives is dispatched there. The relay is woken by a PostgreSQL notification when a row is stored in the outbox, so an event leaves within moments of its commit.
+
+### Broker topology
+
+| Object | Name | Declared by | Properties |
+| --- | --- | --- | --- |
+| Exchange | `crm.events` | `Shared` | Topic, durable. The routing key is the event's name |
+| Queue | `crm.<module>` | The consuming module | Durable, of the quorum type with `x-delivery-limit: -1`; bound to `crm.events` with the exact names of the events the module handles |
+| Exchange | `crm.delays` | `Shared` | Holds a failed message until its retry is due and returns it to the queue it failed in |
+
+A module binds exact names, never a pattern: a pattern such as `leads.#` would deliver versions the module cannot read.
+
+There is no dead-letter exchange for given-up messages: `failed` is the only place they go. That is why a queue is declared with `x-delivery-limit: -1`. A quorum queue otherwise drops a message silently once the broker has redelivered it as often as its default limit allows, and with no dead-letter exchange nothing would catch it.
+
+The command `shared:messaging:setup`, also available as `make messaging-setup`, declares everything in this table from the application's configuration. The relay runs it before it starts, so a queue exists before the first event that should reach it is published.
+
+### Wire format
+
+In the outbox and on the broker an integration event looks the same:
+
+| Part | Content |
+| --- | --- |
+| Routing key | The event's name, for example `leads.lead_converted.v1` |
+| Body | One JSON object in UTF-8: the event's properties under their own names |
+| Header `type` | The event's name |
+| Header `id` | A UUID v7 given when the event is published; the same on every redelivery |
+| Headers `traceparent`, `tracestate` | The W3C Trace Context of the hop that sent the message |
+| Header `retry-count` | Present only on a redelivery after a failed attempt |
+| AMQP properties | `content_type` `application/json` and persistent delivery; `message_id` and `type` repeat the headers, and `app_id` is `crm` |
+
+A reader ignores properties it does not know. A message with an unknown `type`, or a body that does not fit the event, goes to `failed` without a retry. The wire-format serializer is the default of every transport, so a module's transport cannot fall back to PHP serialization; only `failed` is internal and keeps Messenger's own.
+
+### Retries and failures
+
+| Where | Failure | What happens |
+| --- | --- | --- |
+| Relay | The broker cannot be reached or does not confirm the message | Retried without limit. The pause doubles from one second up to one minute. The event stays in the outbox |
+| Relay | Any other error | Three retries after 1, 2 and 4 seconds, then `failed` |
+| Relay | Killed while it holds a row | The row is claimed for at most 60 seconds (`redeliver_timeout` of `outbox`; Messenger's default is an hour), then another relay run takes it |
+| Consumer | The handler throws | Three retries after 1, 2 and 4 seconds, on the module's own queue, then `failed` |
+| Consumer | The message cannot be decoded | Moved to `failed` at once, without a retry, with its original body and headers |
+| Consumer | No handler of the module takes the event | Moved to `failed` at once, without a retry |
+| Consumer | Killed while it handles a message, or the failure cannot be stored because the database is away | The broker delivers the message again and it is handled again. A message that ends the worker every time therefore blocks its queue; it is never dropped |
+| `messenger:failed:retry` | The retried message fails again | Stays in `failed`, as a new row with the newest error (`FailedMessageKeeper`). Messenger alone would delete it |
+
+Every retry pause carries Messenger's random jitter of up to 10 percent, so the times above are approximate. A module's transport takes the same values (see below).
+
+Messages in `failed` are inspected and retried with Messenger's `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove`, from `make sh`. A retried message takes the same path it took the first time: one that came from the outbox is relayed, one that came from a module's queue goes to that module's handlers.
+
+### A module's transport
+
+A consuming module declares its queue as a transport in its `config/packages/messenger.yaml`, named after the module in snake case. The example is for a module `Customers`; under `when@test` the module uses the test virtual host, as `Shared` does.
+
+```yaml
+framework:
+    messenger:
+        transports:
+            customers:
+                dsn: '%env(RABBITMQ_URL)%'
+                retry_strategy: { max_retries: 3, delay: 1000, multiplier: 2 }
+                options:
+                    exchange: { name: crm.events, type: topic }
+                    queues:
+                        crm.customers:
+                            binding_keys: [leads.lead_converted.v1]
+                            arguments: { x-queue-type: quorum, x-delivery-limit: -1 }
+                    delay: { exchange_name: crm.delays }
+                    confirm_timeout: 5
+                    auto_setup: false
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                customers:
+                    options:
+                        vhost: app_test
+```
+
+`auto_setup: false` is required: `shared:messaging:setup` declares the queue. `confirm_timeout` makes the worker wait until the broker has confirmed the copy of a message it sends for a retry, before it acknowledges the original. The application does not start when a module handles an integration event and declares no transport under its own name, or leaves the event's name out of `binding_keys`. The fixture consumer of the tests has the same transport, named `tests`, with shorter pauses (`config/packages/test/messenger.yaml`).
+
+### Worker processes
+
+| Process | Service | Runs | Exists |
+| --- | --- | --- | --- |
+| Relay | `relay` | `shared:messaging:setup`, then `messenger:consume outbox` | From milestone M1b |
+| Consumer worker | `worker` | `messenger:consume` on every module's queue | With the first consuming module |
+
+A worker ends itself after an hour or when it has outgrown its memory limit, and is started again. More than one relay may run; they do not take the same row. Neither the relay nor a consumer keeps events in order (I4).
+
+### In the test environment
+
+The `test` environment uses the same transports as every other: the real outbox in `app_test` and the real broker in the virtual host `app_test`. No worker process serves it. A test that needs the asynchronous leg runs the relay or a consumer in-process for a bounded number of messages; every other test stops at the outbox and asserts on what was stored there. See the [testing strategy](06-quality-standards.md#messaging-in-tests).
+
+## Platform services
+
+### Redis
+
+Redis backs the `cache.app` pool and nothing else ([ADR 0014](adr/0014-redis-and-elasticsearch-ahead-of-need.md)). The pool connects with a timeout of one second for the connection and for each read, so a cache that does not answer costs a request one second at most; the framework then treats the entry as missing. `cache.system` stays in the container. Cache keys carry a prefix that includes the environment, so `dev` and `test` share the server without sharing entries. Redis keeps nothing on disk and evicts the least recently used keys at its memory limit: anything in it may disappear at any time.
+
+### Elasticsearch
+
+A single node with development settings. Its disk threshold is switched off: a development machine's disk is often fuller than the 85 percent at which Elasticsearch stops placing shards, which would leave the cluster red. The client is the service `Elastic\Elasticsearch\Client`, built by a factory in `Shared\Infrastructure\Elasticsearch` from `ELASTICSEARCH_URL`. Its HTTP client gives up on every request after one second, in total, because Elasticsearch is optional. A module whose requests take longer, a large search or a bulk write, has to change that limit in the factory. A module's `Infrastructure` layer takes the client by autowiring.
+
+No index exists. The first one is created by the module whose read model needs it, as that module's decision (Q5).
+
+### RabbitMQ
+
+One broker with two virtual hosts, `app` and `app_test`. The management interface is at `http://localhost:15672` (`RABBITMQ_MANAGEMENT_PORT`), published on the host's loopback interface only; the user is `app`, with the password of `RABBITMQ_URL`. The Prometheus plugin exposes the broker's metrics to the collector. Queues and messages are durable and live on a named volume.
+
+### Health
+
+`/health` reports one check per backing service; the answer and the rules are in the [API document](04-api.md#operations). Each check is a class in `Shared\Infrastructure\Health` that implements `HealthCheck`, and each writes the cause of a failure to the log.
+
+The RabbitMQ check first sends the AMQP greeting over a plain socket and waits one second for the broker's first byte, because the handshake timeout of `ext-amqp` is fixed at 12 seconds and no option changes it. A broker that answers the greeting and then hangs is not covered by the one-second bound. Every probe ends with a warning in the broker's log, "client unexpectedly closed TCP connection", because the greeting is not followed by a handshake.
+
+## Observability
+
+Decided in [ADR 0016](adr/0016-observability-with-opentelemetry.md). All of the code is in `App\Shared\Infrastructure\Telemetry`; `Domain`, `Application` and `Contracts` know nothing of it.
+
+### Logs
+
+Monolog writes one JSON object per record to stderr, in `dev` and `prod`. In `test` records go to a file under `var/log/` and nothing is written to the console. A processor adds `trace_id` and `span_id` of the active span to every record, so a log line can be matched to its trace. Caddy writes its own logs as JSON as well. The project defines no log channel of its own.
+
+### Traces
+
+| Seam | Span |
+| --- | --- |
+| HTTP request | A server span named by method and route. It continues the `traceparent` of an incoming request. `/health` is not traced |
+| Buses | `command <Name>`, `query <Name>`, `event <Name>`, one per dispatch |
+| Outbox | `store <event name>` when an integration event is published |
+| Relay | `relay <event name>`, and under it `publish <event name>` |
+| Consumer | `process <event name>` |
+| Database | A client span per statement, with the statement and without its parameter values |
+| Elasticsearch | A client span per request |
+
+The trace context travels in the headers `traceparent` and `tracestate` of the message, through the outbox row and the broker. Each sending hop writes its own span there and each receiving hop continues from it. One trace therefore shows the HTTP request, the command, the stored event, the relay, the publication, the consumer and the command the consumer dispatched.
+
+Spans are exported at the end of each request and console command, and after each worker message has been acknowledged. At most 2048 spans wait for an export; further ones are dropped.
+
+A failed span carries the class of the exception and, for a database error, its SQLSTATE. It never carries the message, because PostgreSQL puts the values of a row into it. The message is in the log record with the same `trace_id`.
+
+### Metrics
+
+| Source | Scraped from | Shows |
+| --- | --- | --- |
+| Caddy and FrankenPHP | A metrics listener of the `php` service inside the Compose network | Request rate, duration and status; PHP threads |
+| RabbitMQ | Its Prometheus plugin | Queue depth, publish and delivery rates, connections |
+| PostgreSQL | An exporter built into the collector | Connections, transactions, table statistics, among them the size of `shared.outbox` |
+| Spans | Derived by the collector from the traces | Rate, errors and duration per route, command, query and consumer |
+
+PHP itself records no metrics.
+
+### Collection
+
+Grafana Alloy is the only collector. It receives OTLP over HTTP from the application, scrapes the sources above, and tails the logs of the containers of this Compose project, and only those, through the Docker socket. It drops log lines older than 30 minutes, so that a container that has run for days does not replay its history, which Loki would reject. It sends traces to Tempo, metrics to Prometheus and logs to Loki. Its configuration and those of the three stores are in `docker/observability/`.
+
+Grafana is provisioned from files: the data sources Prometheus, Loki and Tempo, linked so that a log line opens its trace and a trace its logs, and the dashboard "Platform overview" with the HTTP, PHP, PostgreSQL, outbox, RabbitMQ and span figures and the recent warnings and errors. Nothing is configured by hand in the interface, and nothing made there is kept.
+
+The Docker socket gives the collector's container access to the Docker daemon. The profile is for development and is not a template for a deployment.
+
+### Switching it on
+
+Telemetry export is off by default: `OTEL_SDK_DISABLED` is `true`, the tracer does nothing, and no connection to a collector is attempted. `make up-observability` starts the profile and sets the variable to `false` for the application's containers. Grafana is then at `http://localhost:3000` (`GRAFANA_PORT`), without a login. Loki needs about half a minute after the start before it takes logs. The test suite forces export off whatever the container's environment says, so tests never need a backend. Logs are written to stderr in either case.
 
 ## Continuous integration
 
-A GitHub Actions workflow starts the stack with `make up` and runs `make install`, `make qa`, `make infection` and `make audit` on every push and pull request. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.
+A GitHub Actions workflow starts the default stack with `make up` and runs `make compose-check`, `make install`, `make qa`, `make infection` and `make audit` on every push and pull request. The observability profile is validated but not started. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.

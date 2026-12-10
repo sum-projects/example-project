@@ -4,13 +4,22 @@
 | --- | --- | --- |
 | [0001](0001-modular-monolith-with-hexagonal-layers.md) | Modular monolith with hexagonal layers | Accepted; superseded in part by 0006 and 0007 |
 | [0002](0002-cqrs-on-symfony-messenger.md) | CQRS on Symfony Messenger with a shared database | Accepted |
-| [0003](0003-transactional-outbox-for-integration-events.md) | Transactional outbox for integration events | Accepted; premise refined by 0007 |
+| [0003](0003-transactional-outbox-for-integration-events.md) | Transactional outbox for integration events | Accepted; premise refined by 0007, delivery refined by 0012 |
 | [0004](0004-doctrine-xml-mapping.md) | Doctrine XML mapping | Accepted |
 | [0005](0005-application-generated-uuid-v7.md) | Application-generated UUID v7 identifiers | Accepted |
 | [0006](0006-delivery-layer-for-client-facing-channels.md) | Delivery layer for client-facing channels | Accepted |
 | [0007](0007-contracts-as-the-public-api-of-a-module.md) | Contracts as the public API of a module | Accepted |
 | [0008](0008-module-owned-schema-migrations-and-configuration.md) | Module-owned schema, migrations and configuration | Accepted |
 | [0009](0009-vendor-free-application-and-contracts.md) | Vendor-free Application and Contracts, with one exception for validation constraints | Accepted |
+| [0010](0010-bus-contracts-and-shared-failure-types.md) | Bus contracts and shared failure types | Accepted |
+| [0011](0011-middleware-that-enforces-the-write-and-read-rules.md) | Middleware that enforces the write and read rules | Accepted |
+| [0012](0012-rabbitmq-behind-the-outbox.md) | RabbitMQ behind the outbox, with a relay and module-owned queues | Accepted; refines 0003 |
+| [0013](0013-wire-format-of-integration-events.md) | Wire format and stable names of integration events | Accepted |
+| [0014](0014-redis-and-elasticsearch-ahead-of-need.md) | Redis and Elasticsearch in the stack ahead of need | Accepted |
+| [0015](0015-health-reports-every-backing-service.md) | Health reports every backing service and fails only on a required one | Accepted |
+| [0016](0016-observability-with-opentelemetry.md) | Observability with OpenTelemetry, instrumented by hand, and a Grafana stack on demand | Accepted |
+| [0017](0017-test-only-wiring-in-the-application-configuration.md) | Test-only wiring lives in the application's test configuration | Accepted |
+| [0018](0018-only-infrastructure-names-backing-service-clients.md) | Only Infrastructure names the clients of the backing services | Accepted; tightens the dependency rules under L2 with the user's approval |
 
 ## When to write one
 

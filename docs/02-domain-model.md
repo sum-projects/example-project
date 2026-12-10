@@ -39,14 +39,33 @@ Leads ──LeadConverted──► Customers   (registers a customer)
 
 Kept minimal, in `Shared\Domain`:
 
-- `AggregateRoot`: records domain events and releases them
-- `DomainEvent`: marker interface with `occurredAt`
+- `AggregateRoot`: the base class of every aggregate. It records domain events and releases them
+- `DomainEvent`: the interface of every domain event, with one read-only property, `occurredAt`
 - `Uuid`-based identifier base class (UUID v7)
 - `Email`: normalised to lower case, validated
 - `Money`: integer amount in minor units plus ISO 4217 currency; immutable; arithmetic and comparison only within one currency
 - `SalesRepId`: identifier of a sales representative
 - `Clock`: interface for the current time
-- Failure types: the base exceptions that every domain exception extends, each carrying a stable code (see [error handling](03-architecture.md#error-handling))
+- Failure types, in `Shared\Domain\Failure`: the base exceptions that every domain exception extends, each carrying a stable code (see [error handling](03-architecture.md#error-handling))
+
+How an aggregate records events:
+
+| Member | Visibility | Behaviour |
+| --- | --- | --- |
+| `record(DomainEvent $event): void` | protected, final | Appends the event. Called by the aggregate's own methods, after the state change |
+| `releaseEvents(): list<DomainEvent>` | public, final | Returns the events recorded since the last release, in the order they were recorded, and forgets them. A second call returns an empty list |
+
+An aggregate never publishes. The command pipeline releases the events of the aggregate a command changed and publishes them inside the command's transaction (see the [write side](03-architecture.md#write-side)). A domain event is a `final readonly` class made of value objects; it takes `occurredAt` from the `Clock` the aggregate's method received.
+
+The failure types:
+
+| Type | A domain exception extends it when |
+| --- | --- |
+| `NotFound` | The aggregate that was asked for does not exist |
+| `Conflict` | The operation is not allowed in the aggregate's current state, or breaks a uniqueness rule |
+| `InvalidValue` | A value that was given breaks a rule: an estimated value of zero, an empty reason |
+
+All three extend `Failure`, which carries the stable code as `failureCode`: lower-case words joined by hyphens, such as `lead-not-qualified`. A failure is built through a named constructor of the concrete exception.
 
 ## Leads context
 
@@ -130,11 +149,13 @@ Domain events: `DealOpened`, `DealAdvanced`, `DealValueChanged`, `DealWon`, `Dea
 
 Integration events are the published language between contexts. They are separate classes from domain events, live in the publishing module's `Contracts\Event` namespace, contain only scalars, and are versioned by class name.
 
-| Event | Published by | Payload | Consumers |
-| --- | --- | --- | --- |
-| `LeadConvertedV1` | Leads | `leadId`, `customerId`, `dealId`, `firstName`, `lastName`, `email`, `companyName`, `ownerId`, `estimatedValueAmount`, `estimatedValueCurrency`, `occurredAt` | Customers: register customer. Sales: open deal |
+Outside PHP an event is known by its name, `<module>.<event>.v<version>` in lower-case snake case. The name follows from the class name when the event is introduced and never changes afterwards; it is the routing key on the broker and the `type` of the message (see [communication between modules](03-architecture.md#communication-between-modules)).
 
-Consumers are idempotent: handling the same event twice finds the aggregate already created under the carried identifier and does nothing.
+| Event | Name | Published by | Payload | Consumers |
+| --- | --- | --- | --- | --- |
+| `LeadConvertedV1` | `leads.lead_converted.v1` | Leads | `leadId`, `customerId`, `dealId`, `firstName`, `lastName`, `email`, `companyName`, `ownerId`, `estimatedValueAmount`, `estimatedValueCurrency`, `occurredAt` | Customers: register customer. Sales: open deal |
+
+Consumers are idempotent: handling the same event twice finds the aggregate already created under the carried identifier and does nothing. Delivery is at-least-once and unordered, so a consumer also never assumes that an earlier event was handled first.
 
 The deal's title defaults to `"<company or full name> - initial deal"`.
 

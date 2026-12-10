@@ -4,7 +4,7 @@ This document is the source of truth for the architecture rules. `CLAUDE.md` and
 
 ## How to read the rules
 
-Every rule has an identifier (`L1`, `C2`) and a status. The letters stand for layers and modules (L), boundaries (B), contracts (C), domain (D), queries and commands (Q), entry points (E) and integration between modules (I); `M1` to `M6` are the roadmap's milestones, not rules.
+Every rule has an identifier (`L1`, `C2`) and a status. The letters stand for layers and modules (L), boundaries (B), contracts (C), domain (D), queries and commands (Q), entry points (E) and integration between modules (I); `M1` to `M6`, and `M1b`, are the roadmap's milestones, not rules.
 
 - **Invariant.** Deviating from it needs the user's approval before the change is made.
 - **Default.** A different solution may be chosen when it is better in the situation at hand. Every deviation is reported with its reasoning and recorded as an ADR.
@@ -33,7 +33,7 @@ src/
     Infrastructure/
       Persistence/           Doctrine repositories, Mapping/ (XML), Migrations/, custom DBAL types
       ReadModel/             DBAL implementations of the read ports
-      Messaging/             outbox publishing
+      Messaging/             the names of the integration events the module publishes
       Acl/                   adapters to other modules' facades
     UserInterface/           optional: Http/, Cli/ for the module's technical adapters only
     config/                  the module's services, routing and slice of bundle configuration
@@ -41,13 +41,19 @@ src/
     Api/ Admin/ Cli/         one directory per channel, created with its first entry point
     config/
   Shared/                    shared kernel
-    Domain/                  base domain classes (see the domain model)
-    Application/             CommandBus, QueryBus, EventBus interfaces; handler markers
-    Infrastructure/          Messenger bus adapters, middleware, clock, health checks
-    UserInterface/           technical entry points that belong to no module (the health endpoint)
+    Domain/                  base domain classes and Failure/, the failure types (see the domain model)
+    Application/             CommandBus, QueryBus, EventBus interfaces; handler markers; Failure/, the failures the buses raise
+    Infrastructure/
+      Bus/                   Messenger bus adapters, middleware, handler wiring
+      Messaging/             outbox relay, wire format and names of integration events
+      Persistence/           Migrations/ for the tables of the shared schema
+      Telemetry/             tracing and log correlation
+      Health/ Elasticsearch/ health checks, the search client; later the clock
+    UserInterface/           technical entry points that belong to no module: Http/ (health), Cli/ (broker topology)
     config/
 tests/
   Unit/ Integration/ Functional/     each mirrors the src/ structure
+  Fixture/ Support/                  outside the suites: test-only messages and handlers; helpers shared by tests
 config/ docker/
 ```
 
@@ -70,18 +76,30 @@ The namespace root is `App\`. `Shared` and `Delivery` are reserved names; every 
 | `Domain` | `Shared\Domain`, PHP itself | Framework or ORM classes, attributes, I/O |
 | `Application` | own `Domain` and `Contracts`; `Shared\Domain`, `Shared\Application`; validation constraints | HTTP, SQL, Doctrine, Messenger, another module |
 | `Application\EventHandler` | the same, and other modules' `Contracts\Event` | Another module's facade |
-| `Infrastructure` | own `Domain`, `Application` and `Contracts`; `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; vendor libraries | Business rules |
-| `Infrastructure\Acl` | own `Domain` and `Application`; `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; other modules' facade and its DTOs; vendor libraries except Doctrine | Business rules, persistence |
-| `UserInterface` | own `Application`, `Contracts\Command` and `Contracts\Query`; `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; vendor libraries except Doctrine | Business rules, Domain types, repository or ORM access |
-| `Delivery` | every module's `Contracts\Command` and `Contracts\Query`; `Shared\Domain`, `Shared\Application`; vendor libraries except Doctrine | Business rules, module internals, persistence |
+| `Infrastructure` | own `Domain`, `Application` and `Contracts`; `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; vendor libraries, backing-service clients included | Business rules |
+| `Infrastructure\Acl` | own `Domain` and `Application`; `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; other modules' facade and its DTOs; vendor libraries except backing-service clients | Business rules, persistence |
+| `UserInterface` | own `Application`, `Contracts\Command` and `Contracts\Query`; `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; vendor libraries except backing-service clients | Business rules, Domain types, repository or ORM access |
+| `Delivery` | every module's `Contracts\Command` and `Contracts\Query`; `Shared\Domain`, `Shared\Application`; vendor libraries except backing-service clients | Business rules, module internals, persistence |
 | `Shared\Domain` | PHP itself | Business logic |
 | `Shared\Application` | `Shared\Domain` | Business logic |
-| `Shared\Infrastructure` | `Shared\Domain`, `Shared\Application`; vendor libraries | Business logic |
-| `Shared\UserInterface` | `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; vendor libraries except Doctrine | Business logic |
+| `Shared\Infrastructure` | `Shared\Domain`, `Shared\Application`; vendor libraries, backing-service clients included | Business logic |
+| `Shared\UserInterface` | `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; vendor libraries except backing-service clients | Business logic |
 
-PHP's built-in classes are available everywhere. Validation constraints are the `Symfony\Component\Validator\Constraints` namespace, the only vendor code `Contracts` and `Application` may name ([ADR 0009](adr/0009-vendor-free-application-and-contracts.md)). "Doctrine" means the `Doctrine\` namespace and Symfony's Doctrine bridge.
+PHP's built-in classes are available everywhere, with one exception: a class that a PHP extension provides as a client of a backing service is fenced like any other client. Validation constraints are the `Symfony\Component\Validator\Constraints` namespace, the only vendor code `Contracts` and `Application` may name ([ADR 0009](adr/0009-vendor-free-application-and-contracts.md)).
 
-`deptrac.php` encodes this table and fails the build when it is broken. It finds the modules by listing `src/`, so a new module gets the rules without a configuration change. A class under `App\` outside these layers fails the build as soon as it uses, or is used by, any other class of the project or a vendor class.
+A backing-service client is a class through which code talks to a service that stores the application's state or carries its messages ([ADR 0018](adr/0018-only-infrastructure-names-backing-service-clients.md)):
+
+| Service | Fenced |
+| --- | --- |
+| PostgreSQL | The `Doctrine\` namespace and Symfony's Doctrine bridge, `Symfony\Bridge\Doctrine\`; `PDO`, `PDOStatement`, `PDOException`, `PDORow`, the `Pdo\` namespace; Symfony's `PdoAdapter`, `DoctrineDbalAdapter` and `PdoSessionHandler` |
+| Elasticsearch | The `Elastic\` namespace: the client and its transport; Monolog's and its Symfony bridge's handlers that write to Elasticsearch |
+| Redis | The classes of `ext-redis` (`Redis`, `RedisArray`, `RedisCluster`, `RedisSentinel`, `RedisException`, `RedisClusterException`) and every class of a Symfony component whose name starts with `Redis`, such as the cache adapters; Monolog's Redis handlers; Symfony's cache `AbstractAdapter`, whose `createConnection()` hands out a client |
+| RabbitMQ | The classes of `ext-amqp`: every class in the global namespace whose name starts with `AMQP`; Monolog's `AmqpHandler` |
+| The buses and their transports | The `Symfony\Component\Messenger\` namespace as a whole |
+
+Only a module's `Infrastructure` outside `Acl/` and `Shared\Infrastructure` may name one. Every other layer reaches a backing service through a port or an adapter: an entry point through a class in `Infrastructure`, the buses through the interfaces in `Shared\Application`. Abstractions that hide a client stay outside the fence: the PSR and Symfony cache contracts, the logger, an HTTP client. A package or extension that brings a new client is added to this list in the change that installs it.
+
+`deptrac.php` encodes this table and fails the build when it is broken. It finds the modules by listing `src/`, so a new module gets the rules without a configuration change. A class under `App\` outside these layers fails the build as soon as it uses, or is used by, any other class of the project or a vendor class. It also keeps the OpenTelemetry API and SDK inside `Shared\Infrastructure\Telemetry`, which is a coding rule and not a layer rule ([ADR 0016](adr/0016-observability-with-opentelemetry.md)).
 
 ## Module boundaries
 
@@ -127,13 +145,15 @@ The domain model, with every invariant and transition, is in [02-domain-model.md
 
 ## CQRS
 
-Three Symfony Messenger buses, hidden behind the interfaces in `Shared\Application`. See [ADR 0002](adr/0002-cqrs-on-symfony-messenger.md).
+Three Symfony Messenger buses, hidden behind the interfaces in `Shared\Application`. See [ADR 0002](adr/0002-cqrs-on-symfony-messenger.md), [ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md) and [ADR 0011](adr/0011-middleware-that-enforces-the-write-and-read-rules.md).
 
-| Bus | Purpose | Middleware | Handlers |
+| Bus | Purpose | Middleware, in order | Handlers |
 | --- | --- | --- | --- |
-| `command.bus` | Change state | validation, Doctrine transaction, domain event dispatch | Exactly one per command, returns `void` |
-| `query.bus` | Read state | validation, no transaction | Exactly one per query, returns a read DTO |
-| `event.bus` | Announce facts | none required | Zero or more per event |
+| `command.bus` | Change state | tracing, validation, transaction, domain event dispatch | Exactly one per command, returns `void` |
+| `query.bus` | Read state | tracing, validation, read-only transaction | Exactly one per query, returns its result DTO |
+| `event.bus` | Announce facts | tracing, outbox relay, check for an unhandled consumed event | Zero or more per event |
+
+The middleware of each bus sits between Messenger's default middleware and the handler. Tracing is described in the [infrastructure document](05-infrastructure.md#observability), the relay under [Communication between modules](#communication-between-modules).
 
 | Rule | Status | |
 | --- | --- | --- |
@@ -144,17 +164,73 @@ Three Symfony Messenger buses, hidden behind the interfaces in `Shared\Applicati
 | Q5 | Default | Writes and reads use the same database. A separate read model, a projection built from events, is introduced only for a concrete need. |
 | Q6 | Default | Event sourcing is used only where the history of changes is a business requirement. It is decided per module, after asking the user. |
 
+### Bus contracts
+
+```php
+namespace App\Shared\Application;
+
+interface CommandBus
+{
+    public function dispatch(object $command): void;
+}
+
+interface QueryBus
+{
+    /**
+     * @template TResult of object
+     *
+     * @param class-string<TResult> $resultType
+     *
+     * @return TResult
+     */
+    public function ask(object $query, string $resultType): object;
+}
+
+interface EventBus
+{
+    public function publish(object $event): void;
+}
+```
+
+- A command, a query and an event are plain objects. They implement no shared interface, because `Contracts` may not name a type from `Shared`.
+- The caller of `ask` names the class of the result: `$queryBus->ask(new GetLead($id), LeadView::class)`. The bus fails with a `LogicException` when the handler returned anything else. A query result is therefore always one `readonly` DTO, and a missing resource is a `NotFound` failure, never `null`.
+- `publish` takes a domain event or a registered integration event. A domain event reaches its handlers synchronously. An integration event is stored in the outbox. Anything else is rejected with a `LogicException`.
+- `CommandHandler`, `QueryHandler` and `EventHandler` are empty marker interfaces. A handler is invokable and takes its message as its only argument. The container registers every service that implements a marker for that marker's bus when it is built; this is declared once, and a module's `config/` says nothing about buses.
+- A bus rethrows the exception the handler threw, so the caller sees the failure itself and not Messenger's wrapper.
+
 ### Write side
 
 1. The entry point builds an immutable command and dispatches it.
-2. The handler loads one aggregate through its repository port, calls one intention-revealing method, and saves it.
-3. The transaction middleware commits. Domain events recorded by the aggregate are collected and dispatched inside the same transaction.
+2. Validation checks the command against the constraints declared on it. A command that breaks one never reaches its handler: the bus throws `ValidationFailed` with every violation.
+3. The transaction middleware opens a transaction on the application's connection.
+4. The handler loads one aggregate through its repository port, calls one intention-revealing method, and saves it.
+5. The domain event dispatch writes the pending changes, releases the events the aggregate recorded and publishes them on the event bus, in the order they were recorded. Their handlers run now, inside the transaction; this is where a module turns a domain event into an integration event for the outbox. If more than one aggregate recorded events, the command fails (Q3).
+6. The transaction middleware commits. Any exception on the way rolls everything back: the aggregate change, whatever the event handlers wrote, and the outbox row.
+
+The unit of work is empty when the command is done, whether it succeeded or failed. A lost optimistic lock surfaces as `ConcurrentModification`.
+
+Before every write the pipeline checks that the transaction it opened is still there. When the connection was lost on the way, the command fails with `TransactionLost` instead of writing on a new connection without a transaction. The check covers what the ORM writes; a handler that catches the loss and then sends SQL through DBAL itself is not stopped, which is one more reason why a handler catches no infrastructure exception.
 
 Handlers orchestrate; they do not decide. A conditional on aggregate state in a handler is a rule that belongs in the aggregate.
 
 ### Read side
 
 `Application` defines the read port (for example `LeadReadModel`); `Infrastructure/ReadModel` implements it with SQL against the module's own tables and maps rows to immutable DTOs. Lists are paginated: the result DTO carries the items together with `page`, `perPage` and `total`. A result exposed in `Contracts` declares that page shape itself, because `Contracts` may not name a type from `Shared`.
+
+The query bus validates the query like a command and then runs its handler in a transaction that the database treats as read-only, so a query that writes to PostgreSQL fails there (Q1).
+
+### Dispatching from a handler
+
+| Message | Dispatched from | Result |
+| --- | --- | --- |
+| Command | An entry point, or a handler of an integration event | Its own transaction |
+| Command | Inside another command: its handler, or a handler of one of its domain events | Rejected with a `LogicException` |
+| Query | Anywhere | Read-only; inside a command it sees that command's uncommitted writes |
+| Domain event | The command pipeline, from the aggregate | Handlers run inside the command's transaction; a failing handler fails the command |
+| Integration event | A handler of a domain event | Stored in the outbox, in the command's transaction |
+| Integration event | Anywhere without an open transaction | Rejected with a `LogicException` (I3) |
+
+A change to a second aggregate is never made inside the first one's command, even within one module. It is a reaction to an event that travelled through the outbox, and so runs in a transaction of its own.
 
 ## Entry points
 
@@ -208,6 +284,8 @@ Besides `Contracts`, the delivery layer uses the shared kernel: it dispatches th
 | I3 | Invariant | The integration event is stored in the same transaction as the aggregate change (transactional outbox, [ADR 0003](adr/0003-transactional-outbox-for-integration-events.md)). |
 | I4 | Invariant | Consumers are idempotent and tolerate messages that arrive out of order. |
 | I5 | Invariant | No transaction spans several modules. Consistency between modules is eventual. |
+| I6 | Default | Integration events leave the outbox through the relay, which publishes them to one exchange on the message broker. A consuming module reads them from its own queue, which it declares with its bindings in its own `config/`; its handlers hear that queue and no other ([ADR 0012](adr/0012-rabbitmq-behind-the-outbox.md)). |
+| I7 | Default | Outside PHP an integration event is a JSON body under a stable name, `<module>.<event>.v<version>`, with plain headers. Nothing on the wire names a PHP class. The publishing module registers the name in its `Infrastructure/Messaging/` ([ADR 0013](adr/0013-wire-format-of-integration-events.md)). |
 
 I2 protects I5: a facade call runs on the caller's connection, so a facade that wrote from inside a command would pull another module's change into the caller's transaction. A deviation from I2 has to show that I5 still holds.
 
@@ -218,7 +296,8 @@ I2 protects I5: a facade call runs on the caller's connection, so a facade that 
 | Audience | Own module | Other modules |
 | Location | `<Module>/Domain/Event` | `<Module>/Contracts/Event` |
 | Content | Value objects | Scalars only, versioned by class name |
-| Delivery | Synchronous, same transaction | Asynchronous, through the outbox |
+| Type | Implements `DomainEvent` | A plain DTO with a registered name |
+| Delivery | Synchronous, same transaction | Asynchronous: outbox, relay, broker, the consumer's queue |
 
 ### Flow of a lead conversion
 
@@ -226,25 +305,48 @@ I2 protects I5: a facade call runs on the caller's connection, so a facade that 
 POST /api/v1/leads/{id}/convert        Delivery/Api controller
   └─ ConvertLead (Leads/Contracts/Command) ─► ConvertLeadHandler ─► Lead::convert() records LeadConverted
        └─ same transaction:
-            Leads EventHandler maps LeadConverted ─► LeadConvertedV1, stored in the outbox table
+            Leads EventHandler maps LeadConverted ─► LeadConvertedV1 ─► EventBus ─► outbox table
        └─ commit
   ◄─ 202 Accepted with customerId and dealId
 
-worker (messenger:consume outbox)
-  ├─ Customers: RegisterCustomerOnLeadConverted ─► RegisterCustomerFromLead command
-  └─ Sales:     OpenDealOnLeadConverted         ─► OpenDeal command
+relay (messenger:consume outbox)
+  └─ publishes leads.lead_converted.v1 to the exchange crm.events, then removes it from the outbox
+
+worker (consumes the modules' queues)
+  ├─ queue crm.customers ─► Customers: RegisterCustomerOnLeadConverted ─► RegisterCustomerFromLead command
+  └─ queue crm.sales     ─► Sales:     OpenDealOnLeadConverted         ─► OpenDeal command
 ```
 
-The outbox is a Messenger Doctrine transport on the application's database connection, so the event is stored atomically with the aggregate change. Delivery is at-least-once; failed messages are retried and then moved to a failure transport.
+### Publishing
+
+A module publishes an integration event from a handler of its own domain event: the handler builds the event from the domain event and passes it to `EventBus::publish`. The event bus sends every integration event to the outbox, a Messenger Doctrine transport on the application's database connection, so the event is stored atomically with the aggregate change (I3). No routing is configured per message. Publishing outside a transaction, and publishing an event that has no registered name, are rejected before anything is stored.
+
+The module registers the names of its events in a class in `Infrastructure/Messaging/` that implements `IntegrationEventMap`, a map from name to class. The name follows from the class name (`LeadConvertedV1` of `Leads` is `leads.lead_converted.v1`) when the event is introduced, and never changes afterwards, even if the class is renamed or moved.
+
+### Relay
+
+The relay is a worker that consumes the outbox. It publishes each event to the exchange `crm.events` with the event's name as the routing key, waits for the broker to confirm it, and only then removes the row. While the broker cannot be reached, events wait in the outbox and no request fails; the relay keeps retrying.
+
+### Consuming
+
+A module that consumes integration events declares one transport in its `config/packages/messenger.yaml`, named after the module in snake case: its queue `crm.<module>` on the broker, bound to the exact names of the events it handles. Its handlers live in `Application/EventHandler/`, implement `EventHandler`, and take the publishing module's event class as their argument. The wiring binds every such handler to the module's own transport, so a handler in `Customers` never runs for the copy of an event that arrived in the queue of `Sales`.
+
+The queue is of the quorum type with `x-delivery-limit: -1`: without a dead-letter exchange the broker would silently drop a message at its default delivery limit. A handler that fails is retried three times with a growing pause, on its own queue only, and then moved to the failure transport with its error, where it waits for an operator. There is no dead-letter exchange; the failure transport is the only place a given-up message goes, an undecodable one included, with its original body and headers. A message that fails again when an operator retries it stays there. A module's transport is shown in the [infrastructure document](05-infrastructure.md#a-modules-transport).
+
+### Guarantees
+
+Delivery is at-least-once from the commit to the handler: the relay may publish an event twice, the broker may deliver it twice, and a retried event may arrive after a later one. I4 is the consumers' answer to all three. An event that no queue is bound to is dropped by the exchange, so a module that subscribes later does not receive older events.
+
+The names of the exchanges and queues, the retry settings and the worker processes are listed in the [infrastructure document](05-infrastructure.md#messaging).
 
 ## Persistence
 
 - PostgreSQL with Doctrine ORM for aggregates. Mapping is XML in `Infrastructure/Persistence/Mapping`, so Domain classes carry no ORM metadata ([ADR 0004](adr/0004-doctrine-xml-mapping.md)).
 - Value objects map as embeddables or custom DBAL types.
-- A module's tables live in its own schema, named after the module in snake case (`leads.lead`, `sales.deal`). Tables that belong to no module are owned by `Shared` on the same terms.
+- A module's tables live in its own schema, named after the module in snake case (`leads.lead`, `sales.deal`). Tables that belong to no module are owned by `Shared` on the same terms: the outbox and the failed messages live in the schema `shared` and are created by migrations in `Shared/Infrastructure/Persistence/Migrations`.
 - A module's migrations live in `Infrastructure/Persistence/Migrations`, in that namespace, and touch only its own schema. A migration never relies on another module's migration having run: across modules the order of execution is alphabetical by namespace, not chronological.
 - Aggregates carry a version column for optimistic locking.
-- Repositories expose only what the write side needs: `get(Id)`, `save(Aggregate)`, and the occasional existence check. `get` throws a not-found domain exception.
+- Repositories expose only what the write side needs: `get(Id)`, `save(Aggregate)`, and the occasional existence check. `get` throws a not-found domain exception. A repository never flushes: the command pipeline does, and it collects the events of the aggregates before the write, so a repository that flushed a removal itself would lose the events of the removed aggregate.
 
 ## Module configuration
 
@@ -254,11 +356,15 @@ Every top-level directory of `src/` wires itself. Its `config/` mirrors the appl
 | --- | --- |
 | `config/services.yaml` | The services of its `Application`, `Infrastructure` and `UserInterface` classes. `Domain`, `Contracts` and the migrations are not services. |
 | `config/routes.yaml` | The import of its own controllers. A channel sets its path and name prefixes here. |
-| `config/packages/*.yaml` | Its slice of bundle configuration: its Doctrine mapping, its migrations path, the routing of its messages. |
+| `config/packages/*.yaml` | Its slice of bundle configuration: its Doctrine mapping, its migrations path, its queue on the message broker. |
 
 The application's `config/services.yaml` and `config/routes.yaml` only import these files by pattern. `config/packages/` keeps what is truly application-wide.
 
 The file names are exact, because a file the pattern does not match is skipped without an error. There is no `services.php`, no `services_test.yaml` and no `packages/test/` in a module: a setting for one environment goes under `when@<env>` inside the file. A test fails when a `config/` directory holds any other file or lacks `services.yaml`. A directory that serves routes needs its `routes.yaml`; without it its controllers answer 404. Route names are unique across the application, so a directory prefixes its own.
+
+Two things are wired for the whole application and need nothing from a module: the bus a handler joins, which follows from the marker interface it implements, and the queue a consumer hears, which follows from its module.
+
+Test-only wiring is not module configuration. Fixtures and doubles from `tests/Fixture/` are registered in the application's `config/services_test.yaml` and `config/packages/test/`, which the kernel loads only in the `test` environment. These files add nothing from `src/` to the container, and no file under `src/` refers to `tests/` ([ADR 0017](adr/0017-test-only-wiring-in-the-application-configuration.md)).
 
 ## Identifiers
 
@@ -270,12 +376,27 @@ UUID v7, generated at the entry point before a command is dispatched and passed 
 - A failure crosses a module boundary only as those shared types. The delivery layer never names a module's exception class.
 - Each channel decides how a failure looks to its client. The `Api` channel has one listener that converts failures to RFC 9457 problem details: the failure type gives the status and the code gives the problem `type`, as described in the [API document](04-api.md). Controllers contain no `try`/`catch`.
 
+The failure types ([ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md)):
+
+| Type | Namespace | Meaning | Status in the `Api` channel |
+| --- | --- | --- | --- |
+| `Failure` | `Shared\Domain\Failure` | Abstract base of all; carries the code as `failureCode` | |
+| `NotFound` | `Shared\Domain\Failure` | The thing that was addressed does not exist | 404 |
+| `Conflict` | `Shared\Domain\Failure` | The operation is not allowed in the current state, breaks a uniqueness rule, or lost a race | 409 |
+| `InvalidValue` | `Shared\Domain\Failure` | A value that was given breaks a rule | 422 |
+| `ValidationFailed` | `Shared\Application\Failure` | An `InvalidValue` raised by the bus: the command or query breaks a constraint. Code `validation-failed`; carries the list of violations, each a `Violation` with `property` and `message` | 422, with the violations |
+| `ConcurrentModification` | `Shared\Application\Failure` | A `Conflict` raised by the bus: the optimistic lock of an aggregate failed. Code `concurrent-modification` | 409 |
+
+The first four are abstract, and a module's exception extends one of the three categories. The last two are concrete and belong to the buses. An exception that is not a `Failure` is an unexpected error.
+
 ## Validation
 
 Two levels with different jobs:
 
-- **Input validation** (shape, types, formats). Constraints are attributes on the command or query and are checked by the bus, so they hold for every entry point, not only for HTTP. A request DTO in an entry point checks only what the channel adds, such as how the payload is read. Failures return 422.
+- **Input validation** (shape, types, formats). Constraints are attributes on the command or query and are checked by the bus, so they hold for every entry point, not only for HTTP. A request DTO in an entry point checks only what the channel adds, such as how the payload is read. The bus reports every violation at once, as `ValidationFailed`; a violation names the property by its path on the command or query. Failures return 422.
 - **Invariants** in value objects and aggregates. Failures return 409 or 422 depending on the rule. The domain never relies on input validation having run.
+
+Events are not validated: a domain event is built by an aggregate, and an integration event either by a module or from a message whose shape the wire format already checked.
 
 ## Enforcement
 
@@ -283,11 +404,13 @@ Every rule should be enforced automatically where that is possible. This table i
 
 | Enforced by | Rules |
 | --- | --- |
-| Deptrac (`make deptrac`, part of `make qa` and CI) | L2, L3 in part (what `Shared` may import), B1, B5, C1, C4, D1, Q2, E2, I1 in part (only ACL adapters reach a facade) |
+| Deptrac (`make deptrac`, part of `make qa` and CI) | L2, with the fence around the backing-service clients; L3 in part (what `Shared` may import); B1, B5, C1, C4, D1, Q2, E2; I1 in part (only ACL adapters reach a facade); the OpenTelemetry API only in `Shared\Infrastructure\Telemetry` |
 | `ModuleConfigurationTest` | Every top-level directory of `src/` has its `config/services.yaml` and no configuration file the application would skip |
 | PHP-CS-Fixer, Rector, PHPStan | Language-level coding rules; see [06-quality-standards.md](06-quality-standards.md) |
+| The container build and the cache warmup | One handler per command and per query: two handlers for one command or one query fail the build of the container (`BusWiring`). I7 in part: a malformed event name (not `<module>.<event>.v<version>` in lower-case snake case), a name or a class registered twice, a registered class that does not exist, and an event whose public properties are not exactly its promoted constructor parameters of scalar types fail the cache warmup (`IntegrationEventTypes`, `IntegrationEventTypesWarmer`). I6 in part: a handler of an integration event whose module declares no transport fails the build, and one whose event is missing from the `binding_keys` of that transport, or a binding key that is a pattern or no registered name, fails the cache warmup |
+| The buses, at run time, with integration tests that prove each guard | Q1 for state in PostgreSQL (read-only transaction); Q3 in part (one aggregate records events, no command inside a command); D6 (events are published after the write, inside the transaction); I3 (an integration event is stored only inside a transaction, and a failed command leaves the outbox empty); I6 in part (a consumer hears only its module's queue); I7 in part (an event without a registered name cannot be published) |
 | Unit tests | Domain invariants; idempotency of consumers (I4), one test per consumer |
-| Review | L1, L4, B2, B3, B4, C2, C3, D2 to D6, Q1, Q3 to Q6, E1, E3 to E7, I2, I3, I5 |
+| Review | L1, L4, B2, B3, B4, C2, C3, D2 to D5, Q1 for state outside PostgreSQL, Q3 where no event is recorded, Q4 to Q6, E1, E3 to E7, I2, I5, the rest of I6 and I7 |
 
 `make migration MODULE=` limits a generated diff to the module's schema. That keeps a correct mapping's migration clean; it does not check that the mapping puts a table in the right schema, so B3 and B4 stay under review.
 

@@ -17,7 +17,6 @@
         "text": "var/infection/infection.log"
     },
     "minMsi": 85,
-    "ignoreMsiWithNoMutations": true,
     "mutators": {
         "@default": true
     }
