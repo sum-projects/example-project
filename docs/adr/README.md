@@ -21,6 +21,9 @@
 | [0017](0017-test-only-wiring-in-the-application-configuration.md) | Test-only wiring lives in the application's test configuration | Accepted |
 | [0018](0018-only-infrastructure-names-backing-service-clients.md) | Only Infrastructure names the clients of the backing services | Accepted; tightens the dependency rules under L2 with the user's approval |
 | [0019](0019-value-objects-of-the-shared-kernel.md) | Value objects of the shared kernel | Accepted |
+| [0020](0020-unique-index-violations-become-domain-failures.md) | Unique index violations become domain failures | Accepted |
+| [0021](0021-money-in-one-jsonb-column.md) | Money in one jsonb column | Accepted |
+| [0022](0022-request-mapping-and-problem-details-in-the-api-channel.md) | Request mapping and problem details in the Api channel | Accepted |
 
 ## When to write one
 

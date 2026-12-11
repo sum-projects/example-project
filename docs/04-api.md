@@ -5,12 +5,13 @@
 The API is the `Api` channel of the delivery layer (`src/Delivery/Api`, see the [architecture document](03-architecture.md#entry-points)). Its controllers dispatch the commands and queries that the modules expose in `Contracts`, and the channel owns the conventions below.
 
 - Base path `/api/v1`. JSON only (`application/json`); errors use `application/problem+json`.
-- Property names are `camelCase`. Timestamps are ISO 8601 in UTC. Identifiers are UUID v7 strings.
+- Property names are `camelCase`. Timestamps are ISO 8601 in UTC, to the second, with the suffix `Z`. Identifiers are UUID v7 strings.
+- A request body needs the header `Content-Type: application/json`. Properties the API does not know are ignored.
 - Money is an object: `{"amount": 150000, "currency": "EUR"}` with the amount in minor units.
 - Resources are created with `POST` on the collection and answer `201 Created` with a `Location` header and `{"id": "..."}`.
 - State changes are modelled as actions: `POST /resource/{id}/action`. They answer `204 No Content`. Actions express business intent and map one-to-one to commands; there is no generic `PATCH`.
 - Operations completed asynchronously answer `202 Accepted`.
-- Lists accept `page` (default 1) and `perPage` (default 20, maximum 100) and answer:
+- Lists accept `page` (default 1, maximum 1,000,000) and `perPage` (default 20, maximum 100). They are sorted from the newest to the oldest. A page past the last one is empty and still carries the `total`:
 
 ```json
 {
@@ -21,7 +22,7 @@ The API is the `Api` channel of the delivery layer (`src/Delivery/Api`, see the 
 }
 ```
 
-- An OpenAPI description is generated from the code and served at `/api/doc.json`, with a browsable UI at `/api/doc` in the development environment.
+- From milestone M6, an OpenAPI description is generated from the code and served at `/api/doc.json`, with a browsable UI at `/api/doc` in the development environment.
 
 ## Endpoints
 
@@ -51,7 +52,21 @@ Converting answers `202` because the customer and the deal are created asynchron
 }
 ```
 
-The linked resources may answer `404` for a short moment until the event is processed.
+The linked resources may answer `404` for a short moment until the event is processed. Until the modules `Customers` (milestone M4) and `Sales` (M5) exist they always do: a lead can be converted already, but nothing publishes the conversion yet, and a lead converted now does not get its customer and deal later.
+
+What a request accepts:
+
+| Property | Rule |
+| --- | --- |
+| `firstName`, `lastName` | Required, 1 to 100 characters |
+| `email` | Required, an email address of at most 254 characters |
+| `companyName` | Optional, 1 to 200 characters; leave it out or send `null` for none |
+| `source` | Required: `website`, `referral`, `event`, `cold_call` or `other` |
+| `ownerId` | Required, a UUID v7 |
+| `estimatedValue` | Required: `amount` is an integer greater than zero, `currency` an active ISO 4217 code |
+| `reason` | Required, 1 to 500 characters |
+
+The filters of the list are combined with "and". A filter that is given empty (`?status=`) is no filter. `status` is one of `new`, `contacted`, `qualified`, `converted` and `disqualified`.
 
 Lead representation:
 
@@ -145,20 +160,22 @@ Every error is an RFC 9457 problem details document:
 ```json
 {
   "type": "https://crm.example/problems/lead-not-qualified",
-  "title": "Lead is not qualified",
+  "title": "Lead not qualified",
   "status": 409,
   "detail": "Only a qualified lead can be converted; the lead is in status \"contacted\".",
   "instance": "/api/v1/leads/0193a1b2-.../convert"
 }
 ```
 
-Validation errors add a `violations` array:
+Validation errors add a `violations` array. `property` is the path of the value in the request, as the client sent it (`email`, `estimatedValue.amount`):
 
 ```json
 {
   "type": "https://crm.example/problems/validation-failed",
   "title": "Validation failed",
   "status": 422,
+  "detail": "The request contains invalid values.",
+  "instance": "/api/v1/leads",
   "violations": [
     {"property": "email", "message": "This value is not a valid email address."}
   ]
@@ -167,12 +184,18 @@ Validation errors add a `violations` array:
 
 | Status | When | Failure type |
 | --- | --- | --- |
-| 400 | Malformed JSON or an invalid identifier format | None: the channel rejects the request before a command or query exists |
+| 400 | The body is not JSON, or the identifier in the path is not a UUID v7 | None: the channel rejects the request before a command or query exists |
 | 404 | The resource does not exist | `NotFound` |
+| 404, 405 | No route has the path, or the route does not accept the method | None: routing |
 | 409 | The operation is not allowed in the resource's current state, a uniqueness conflict, or an optimistic-lock conflict | `Conflict` |
-| 422 | The request is well formed but a value is invalid | `InvalidValue` |
+| 415 | The body is not declared as JSON | None: the channel rejects the request |
+| 422 | The request is well formed but a value is missing, has the wrong type or is invalid. This includes an identifier in the body or in a filter | `InvalidValue` |
 | 500 | Unexpected error; no internal details are exposed | Any exception that is not a `Failure` |
 
-Each domain exception carries one stable code, which is the last segment of the problem `type` (`lead-not-qualified`). The channel takes the status from the shared failure type the exception extends and never names a module's exception class. The codes are listed in the OpenAPI description.
+Each domain exception carries one stable code, which is the last segment of the problem `type` (`lead-not-qualified`). The channel takes the status from the shared failure type the exception extends and never names a module's exception class. `title` is the code in words, and `detail` is the message of the exception. The codes of a module are listed in the [domain model](02-domain-model.md).
 
-Two codes come from the buses and not from a module. `validation-failed` is the `ValidationFailed` failure: its violations become the `violations` array, and `property` is the path of the invalid property on the command or query. `concurrent-modification` is the optimistic-lock conflict: another request changed the same resource first, and the client may read it again and retry.
+An error without a code has the `type` `about:blank` and the phrase of the HTTP status as its `title`, as RFC 9457 provides: an unknown route, a method that is not allowed, a body that is not JSON. The two errors of routing have no `detail`. An unexpected error is the same without a `detail`, in every environment; its cause is in the log.
+
+The rules apply to every path under `/api/`, including one that matches no route. Other paths, such as `/health`, are not touched.
+
+Two codes come from the buses and not from a module. `validation-failed` is the `ValidationFailed` failure: its violations become the `violations` array. A value of the wrong type, found while the request is read, is reported in the same form, before and apart from the rules on values. `concurrent-modification` is the optimistic-lock conflict: another request changed the same resource first, and the client may read it again and retry.

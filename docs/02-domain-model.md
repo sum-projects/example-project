@@ -41,7 +41,7 @@ Kept minimal, in `Shared\Domain`:
 
 - `AggregateRoot`: the base class of every aggregate. It records domain events and releases them
 - `DomainEvent`: the interface of every domain event, with one read-only property, `occurredAt`
-- `Identifier`: the base class of every identifier. Built from a string, accepts only a UUID v7; identifiers of two different classes are never equal
+- `Identifier`: the base class of every identifier. Built from a string, accepts only a UUID v7; identifiers of two different classes are never equal. It converts to its string, which the ORM needs to keep track of an aggregate
 - `Email`: trimmed and normalised to lower case, validated; ASCII only, no quoted local part
 - `Money`: integer amount in minor units plus a `Currency`; immutable; arithmetic and comparison only within one currency. The amount may be zero or negative: an aggregate that needs a positive value checks it
 - `Currency`: enum of the active ISO 4217 currencies, without funds, precious metals and other special codes
@@ -83,7 +83,21 @@ The value objects of the shared kernel raise these, all of them an `InvalidValue
 
 ### Lead (aggregate root)
 
-State: `LeadId`, `PersonName` (first and last name), `Email`, optional `CompanyName`, `LeadSource`, `LeadStatus`, optional owner `SalesRepId`, optional estimated value `Money`, optional `DisqualificationReason`, timestamps.
+State: `LeadId`, `PersonName` (first and last name), `Email`, optional `CompanyName`, `LeadSource`, `LeadStatus`, optional owner `SalesRepId`, optional estimated value `Money`, optional `DisqualificationReason`, `createdAt` and `updatedAt`.
+
+`createdAt` is the time of the capture. `updatedAt` starts equal to it and moves with every operation that records an event; a no-op leaves it alone. Both come from the `Clock` and are the `occurredAt` of the event. They are stored to the second.
+
+The value objects of the module:
+
+| Value object | Rule | Exception and code |
+| --- | --- | --- |
+| `LeadId`, `CustomerId`, `DealId` | A UUID v7, see `Identifier`. The last two name aggregates of other modules; `Leads` has classes of its own for them | `InvalidIdentifier`, `invalid-identifier` |
+| `PersonName` | First and last name: surrounding whitespace is trimmed, 1 to 100 characters each, no control characters | `InvalidPersonName`, `invalid-person-name` |
+| `CompanyName` | Trimmed, 1 to 200 characters, no control characters. A lead without a company has no `CompanyName`, never an empty one | `InvalidCompanyName`, `invalid-company-name` |
+| `DisqualificationReason` | Trimmed, 1 to 500 characters, no control characters except tab and line breaks | `InvalidDisqualificationReason`, `invalid-disqualification-reason` |
+| `LeadSource` | One of the values in the ubiquitous language | `UnknownLeadSource`, `unknown-lead-source` |
+
+Trimming removes what Unicode calls whitespace, and a NUL character at either end (`mb_trim`). A length is counted in characters, not bytes. Text that is not valid UTF-8 is refused.
 
 Status transitions:
 
@@ -99,21 +113,45 @@ Status transitions:
 
 Invariants:
 
-1. `Converted` and `Disqualified` are terminal: no operation is allowed afterwards.
+1. `Converted` and `Disqualified` are terminal: no operation is allowed afterwards, not even assigning the owner the lead already has.
 2. A lead can be marked contacted only if it has an owner.
 3. Qualifying requires an estimated value greater than zero.
 4. Disqualifying requires a non-empty reason (at most 500 characters).
 5. Only a `Qualified` lead can be converted.
 6. Assigning the current owner again is a no-op and records no event.
-7. No two non-terminal leads share an email address. This is a set-based rule, so it is checked by the domain service `UniqueLeadEmailSpecification` (interface in Domain, implementation in Infrastructure) when a lead is captured, and backed by a partial unique index.
+7. No two non-terminal leads share an email address. This is a set-based rule, so it is checked by the domain service `UniqueLeadEmailSpecification` (interface in Domain, implementation in Infrastructure), which `Lead::capture` takes as an argument, and backed by a partial unique index. Two captures that run at the same time both pass the check; the index stops the second one, which fails exactly as if the check had refused it ([ADR 0020](adr/0020-unique-index-violations-become-domain-failures.md)).
 
-Any violated transition throws a domain exception that names the rule.
+Any violated transition throws a domain exception that names the rule:
 
-Domain events: `LeadCaptured`, `LeadOwnerAssigned`, `LeadContacted`, `LeadQualified`, `LeadDisqualified`, `LeadConverted`.
+| Exception | Type | Code | Raised when |
+| --- | --- | --- | --- |
+| `LeadNotFound` | `NotFound` | `lead-not-found` | No lead has the identifier |
+| `LeadEmailAlreadyTaken` | `Conflict` | `lead-email-already-taken` | Another non-terminal lead has the email address |
+| `LeadAlreadyClosed` | `Conflict` | `lead-already-closed` | Any operation on a `Converted` or `Disqualified` lead |
+| `LeadNotNew` | `Conflict` | `lead-not-new` | `markContacted` on a `Contacted` or `Qualified` lead |
+| `LeadHasNoOwner` | `Conflict` | `lead-has-no-owner` | `markContacted` on a `New` lead without an owner |
+| `LeadNotContacted` | `Conflict` | `lead-not-contacted` | `qualify` on a `New` or `Qualified` lead |
+| `LeadNotQualified` | `Conflict` | `lead-not-qualified` | `convert` on a `New` or `Contacted` lead |
+| `EstimatedValueNotPositive` | `InvalidValue` | `estimated-value-not-positive` | `qualify` with an amount of zero or less |
+
+When several rules are broken at once, the first in this order is reported: the lead is closed, its status is wrong, it has no owner, the value is wrong. No message contains personal data: messages reach the log and the client.
+
+The domain events. Each also carries `leadId` and `occurredAt`:
+
+| Event | Further payload |
+| --- | --- |
+| `LeadCaptured` | `name`, `email`, optional `companyName`, `source` |
+| `LeadOwnerAssigned` | `ownerId` |
+| `LeadContacted` | |
+| `LeadQualified` | `estimatedValue` |
+| `LeadDisqualified` | `reason` |
+| `LeadConverted` | `customerId`, `dealId`, `name`, `email`, optional `companyName`, `ownerId`, `estimatedValue` |
+
+`LeadConverted` carries everything the integration event needs, so nothing is loaded to build one from the other.
 
 ### Conversion
 
-`Lead::convert(CustomerId, DealId, Clock)` receives the identifiers of the customer and the deal that will be created. They are generated by the application before the command is dispatched and are carried by the event, which makes downstream handling idempotent and lets the API return them immediately.
+`Lead::convert(CustomerId, DealId, Clock)` receives the identifiers of the customer and the deal that will be created. They are generated by the application before the command is dispatched and are carried by the event, which makes downstream handling idempotent and lets the API return them immediately. The lead itself does not keep them: the customer and the deal know the lead they came from.
 
 ## Customers context
 

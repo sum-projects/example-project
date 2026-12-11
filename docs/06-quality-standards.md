@@ -89,10 +89,7 @@ The [architecture document](03-architecture.md#enforcement) lists what the tools
 
 | Rule | What would enforce it | Waits for |
 | --- | --- | --- |
-| B2, foreign keys | An integration test that queries the PostgreSQL catalogue for a foreign key whose two tables are in different schemas | The first module with tables |
-| B2, ORM relations | A test that reads the ORM metadata and fails on an association that targets another module | The first mapped aggregate |
 | B2, joins | Review. A database role per module that can read only its own schema would enforce it, at a cost out of proportion here | A decision by the user |
-| B3, B4 | A test that fails when a module's mapping or migration names a schema other than its own | The first mapped aggregate |
 | C2 | A custom PHPStan rule, or PHPat, that allows only `readonly` classes with scalar properties in `Contracts` | A decision by the user: it adds a dependency or a custom rule |
 | D2 | A PHPStan or PHP-CS-Fixer rule for `final` and `readonly` | A decision by the user on the rule set |
 | Q1, state outside PostgreSQL | Review. The read-only transaction on `query.bus` covers PostgreSQL; a query that writes to the cache or to a search index is not stopped by it | |
@@ -100,10 +97,11 @@ The [architecture document](03-architecture.md#enforcement) lists what the tools
 | I6, bindings | A functional test per consumer that publishes the event through the broker and sees the module's handler run | The first consuming module |
 | I7, names | A test per publishing module that every class in its `Contracts\Event` has a registered name that follows the convention | The first publishing module |
 | A backing-service client that is installed and not fenced | Review of every change that adds a package or an extension: a new client of a backing service is added to the fence in the same change. Deptrac checks the list it is given, not that the list is complete | |
-| Routing | A test that fails when a directory of `src/` has a controller and no `config/routes.yaml` | The first channel |
 | Every other rule under "Review" | Review only: these are judgments about meaning and design, not about structure | |
 
 Closed by the buses ([ADR 0011](adr/0011-middleware-that-enforces-the-write-and-read-rules.md)): Q1 for PostgreSQL, Q3 for aggregates that record events, D6, and I3, which has both a guard on the event bus and an integration test that makes a command fail and finds the outbox empty.
+
+Closed with the first module and the first channel, by `ModulePersistenceTest` and `ModuleConfigurationTest`: B2 for foreign keys and for ORM relations; B3 and B4, as far as a mapping or a migration names the schema; a controller in a directory without a `config/routes.yaml`.
 
 Closed by Deptrac ([ADR 0018](adr/0018-only-infrastructure-names-backing-service-clients.md)): the clients of the backing services, Doctrine, PDO, the Elasticsearch client, `ext-redis`, `ext-amqp` and Messenger, can be named only by a module's `Infrastructure` outside `Acl/` and by `Shared\Infrastructure`. The same check keeps the OpenTelemetry API inside `Shared\Infrastructure\Telemetry`.
 
