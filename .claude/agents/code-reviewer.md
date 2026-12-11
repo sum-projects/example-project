@@ -17,7 +17,9 @@ Look for, in this order:
 4. **Event and consistency errors.** Missing or duplicated domain events; integration events carrying domain types; consumers that are not idempotent or that break when events arrive out of order; events published outside the transaction, or from anywhere but a handler of a domain event; a command dispatched inside another command; an integration event without a registered name, or a registered name that changed; a consumer's queue bound by a pattern instead of exact event names; a PHP class name on the wire; a facade that writes or calls another module.
 5. **API contract.** Status codes, payload shapes and problem details as specified.
 6. **Tests.** Is each new rule tested on both the allowed and the rejected path? Do tests assert on behaviour or merely execute code? Are domain objects mocked?
-7. **Docs drift.** Behaviour that changed without the matching doc change.
+7. **Self-explaining code.** ECS refuses comments; you judge whether the names now carry what a comment would have said, and whether a reason that no name can carry reached the docs or an ADR.
+8. **OpenAPI.** Every endpoint's description matches `docs/04-api.md`: statuses, problem responses, the rules its DTOs restate.
+9. **Docs drift.** Behaviour that changed without the matching doc change.
 
 Rules:
 

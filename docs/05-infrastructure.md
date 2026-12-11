@@ -15,9 +15,11 @@
 | Search | Elasticsearch with the official PHP client; no index yet |
 | Logging | Monolog, JSON on stderr |
 | Telemetry | OpenTelemetry API and SDK, exported over OTLP; Grafana Alloy, Tempo, Prometheus, Loki and Grafana under a Compose profile |
-| API description | NelmioApiDocBundle |
+| API description | OpenAPI 3.0.3 generated from attributes by nelmio/api-doc-bundle; Swagger UI in development through `symfony/twig-bundle` and `symfony/asset` ([ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)) |
+| Coding standard | ECS with the PHP-CS-Fixer rules and Slevomat and project sniffs ([ADR 0024](adr/0024-ecs-runs-the-coding-standard.md)) |
+| API tests | osteel/openapi-httpfoundation-testing validates every exchange against the description; Schemathesis fuzzes it (`make api-fuzz`) |
 
-The project tracks the newest stable PHP and Symfony releases rather than an LTS line. Versions are pinned in `composer.json` and the Dockerfile, the images of the backing services in `compose.yaml`, and this table is updated when they change. PHP-CS-Fixer and Rector read the required versions from `composer.json`, so raising a version there also raises the language level they enforce.
+The project tracks the newest stable PHP and Symfony releases rather than an LTS line. Versions are pinned in `composer.json` and the Dockerfile, the images of the backing services in `compose.yaml`, and this table is updated when they change. ECS (through PHP-CS-Fixer's migration sets) and Rector read the required versions from `composer.json`, so raising a version there also raises the language level they enforce.
 
 ## Docker
 
@@ -73,14 +75,15 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 | `sh` | Shell in the `php` container |
 | `install` | `composer install` |
 | `migrate` | Run migrations; succeeds when there is nothing to run |
-| `migration` | Generate a migration for one module (`MODULE=Leads`) from its mapping changes, limited to the module's schema, and format it; fails and leaves no file when the mapping has none. `MODULE=Shared` does the same for the schema `shared` |
+| `migration` | Generate a migration for one module (`MODULE=Leads`) from its mapping changes, limited to the module's schema, and format it with ECS `--fix`; fails and leaves no file when the mapping has none. `MODULE=Shared` does the same for the schema `shared` |
 | `messaging-setup` | Declare the exchanges and every queue and binding on RabbitMQ; safe to repeat |
-| `cs`, `cs-fix` | PHP-CS-Fixer dry run, fix |
+| `cs`, `cs-fix` | ECS check, check with `--fix`; both run `vendor/bin/ecs check --no-blink`, on the PHP engine, so that the project's own sniff always runs |
 | `stan` | PHPStan; compiles the dev container first, because the Symfony extension reads it |
 | `deptrac` | Deptrac with the rules in `deptrac.php` |
 | `rector`, `rector-fix` | Rector dry run, apply |
 | `test` | All suites; accepts `FILTER=` and `FILE=` |
 | `test-unit`, `test-integration`, `test-functional` | One suite |
+| `api-fuzz` | Schemathesis 4.35.3 (a Docker image) on the network of the `php` container, against `https://localhost/api/doc.json`, with TLS verification off and every check but `positive_data_acceptance`. It writes to the development database and is not part of `qa` |
 | `infection` | Mutation testing |
 | `audit` | `composer audit` |
 | `qa` | `cs`, `rector`, `stan`, `deptrac`, `test` in that order |
@@ -91,7 +94,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 
 - Configuration comes from environment variables. `.env` contains safe development defaults; real secrets are never committed.
 - Every top-level directory of `src/` (a module, `Shared`, `Delivery`) wires itself in its own `config/`: `services.yaml`, `routes.yaml` and `packages/*.yaml` for its slice of bundle configuration. The application's `config/services.yaml` and `config/routes.yaml` import those files by pattern and register nothing themselves, so adding a module changes no shared file. See the [architecture document](03-architecture.md#module-configuration).
-- The buses, the outbox, the relay and the broker topology that belongs to no module are configured in `src/Shared/config/packages/messenger.yaml`. Logging, the cache and validation are application-wide and stay in `config/packages/`.
+- The buses, the outbox, the relay and the broker topology that belongs to no module are configured in `src/Shared/config/packages/messenger.yaml`. `src/Shared/config/packages/uid.yaml` pins the UUID version to 7 ([ADR 0027](adr/0027-uuid-factory-port.md)); the OpenAPI description is configured in `src/Delivery/config/packages/nelmio_api_doc.yaml`. Logging, the cache and validation are application-wide and stay in `config/packages/`.
 - Service wiring uses autowiring and autoconfiguration. Handlers join their bus through the marker interfaces `CommandHandler`, `QueryHandler` and `EventHandler`, declared once for the whole application when the container is built, which keeps the Application layer free of Messenger ([ADR 0009](adr/0009-vendor-free-application-and-contracts.md), [ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md)).
 - Test-only services and bundle settings are in `config/services_test.yaml` and `config/packages/test/` ([ADR 0017](adr/0017-test-only-wiring-in-the-application-configuration.md)).
 
@@ -115,6 +118,8 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 - Migrations are forward-only and safe to run against a live database.
 - A connection that the server does not accept gives up after three seconds instead of the driver's default thirty, so a database outage fails requests fast instead of holding them.
 - The uniqueness of active lead emails is enforced by a partial unique index in addition to the domain check. A violation of it becomes the failure of the domain check ([ADR 0020](adr/0020-unique-index-violations-become-domain-failures.md)).
+- The index is declared with its `WHERE` clause written as PostgreSQL reports it, so that the schema comparison of `make migration` finds no difference.
+- An email column is 254 characters long, the maximum length of an address. The read model formats timestamps in UTC whatever the time zone of the session.
 - Identifiers are `uuid` columns. Timestamps are `timestamp with time zone`, to the second. Money is a `jsonb` column `{"amount": 150000, "currency": "EUR"}` ([ADR 0021](adr/0021-money-in-one-jsonb-column.md)).
 
 ## Messaging
@@ -145,7 +150,7 @@ A module binds exact names, never a pattern: a pattern such as `leads.#` would d
 
 There is no dead-letter exchange for given-up messages: `failed` is the only place they go. That is why a queue is declared with `x-delivery-limit: -1`. A quorum queue otherwise drops a message silently once the broker has redelivered it as often as its default limit allows, and with no dead-letter exchange nothing would catch it.
 
-The command `shared:messaging:setup`, also available as `make messaging-setup`, declares everything in this table from the application's configuration. The relay runs it before it starts, so a queue exists before the first event that should reach it is published.
+The command `shared:messaging:setup`, also available as `make messaging-setup`, declares everything in this table from the application's configuration. The relay runs it before it starts, so a queue exists before the first event that should reach it is published. It tries every AMQP transport and reports all that failed at the end, and it can be repeated until a declaration changes: the broker's refusal of a changed declaration is the signal.
 
 ### Wire format
 
@@ -175,6 +180,8 @@ A reader ignores properties it does not know. A message with an unknown `type`, 
 | Consumer | No handler of the module takes the event | Moved to `failed` at once, without a retry |
 | Consumer | Killed while it handles a message, or the failure cannot be stored because the database is away | The broker delivers the message again and it is handled again. A message that ends the worker every time therefore blocks its queue; it is never dropped |
 | `messenger:failed:retry` | The retried message fails again | Stays in `failed`, as a new row with the newest error (`FailedMessageKeeper`). Messenger alone would delete it |
+
+The relay publishes an event without the redelivery count and the delay of its own attempts, so a consumer's retries start from zero and the broker delivers the message at once. `FailedMessageKeeper` listens after Messenger's retry listener and its listener for the failure transport, so it sees the final decision on a retried message.
 
 Every retry pause carries Messenger's random jitter of up to 10 percent, so the times above are approximate. A module's transport takes the same values (see below).
 
@@ -235,7 +242,7 @@ Redis backs the `cache.app` pool and nothing else ([ADR 0014](adr/0014-redis-and
 
 A single node with development settings. Its disk threshold is switched off: a development machine's disk is often fuller than the 85 percent at which Elasticsearch stops placing shards, which would leave the cluster red. The client is the service `Elastic\Elasticsearch\Client`, built by a factory in `Shared\Infrastructure\Elasticsearch` from `ELASTICSEARCH_URL`. Its HTTP client gives up on every request after one second, in total, because Elasticsearch is optional. A module whose requests take longer, a large search or a bulk write, has to change that limit in the factory. A module's `Infrastructure` layer takes the client by autowiring.
 
-No index exists. The first one is created by the module whose read model needs it, as that module's decision (Q5).
+The health check fails only on a red cluster: yellow is the normal state of a single node, whose replicas have nowhere to go. No index exists. The first one is created by the module whose read model needs it, as that module's decision (Q5).
 
 ### RabbitMQ
 
@@ -298,4 +305,4 @@ Telemetry export is off by default: `OTEL_SDK_DISABLED` is `true`, the tracer do
 
 ## Continuous integration
 
-A GitHub Actions workflow starts the default stack with `make up` and runs `make compose-check`, `make install`, `make qa`, `make infection` and `make audit` on every push and pull request. The observability profile is validated but not started. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.
+A GitHub Actions workflow starts the default stack with `make up` and runs `make compose-check`, `make install`, `make qa`, `make infection`, `make migrate` (the development database), `make api-fuzz` and `make audit` on every push and pull request. The observability profile is validated but not started. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.

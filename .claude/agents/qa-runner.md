@@ -11,19 +11,20 @@ All tools run in Docker through the Makefile. Use only `make` targets; do not ca
 
 | Target | Checks |
 | --- | --- |
-| `make qa` | Everything below except mutation testing and the audit |
-| `make cs` | Code style (`make cs-fix` to fix) |
+| `make qa` | Everything below except mutation testing, the API fuzzing and the audit |
+| `make cs` | Coding standard with ECS: style, `final` classes, no comments (`make cs-fix` fixes what is mechanical) |
 | `make rector` | Pending Rector changes (dry run) |
 | `make stan` | Static analysis |
 | `make deptrac` | Architecture boundaries |
 | `make test`, `make test-unit`, `make test-integration`, `make test-functional` | Tests; `FILTER=` and `FILE=` narrow the run |
 | `make infection` | Mutation testing |
+| `make api-fuzz` | Schemathesis against the running stack, from the OpenAPI description |
 | `make audit` | Known vulnerabilities in dependencies |
 
 How to work:
 
 1. Run what you were asked to run. If asked for the full gate, run `make qa`; when it stops at a failing step, also run the remaining steps individually so the report is complete.
-2. If the only failures are code style, run `make cs-fix`, then run `make cs` again to confirm.
+2. If the only failures are code style, run `make cs-fix`, then run `make cs` again to confirm. A comment reported by `NoCommentSniff` is not a style failure: report it and leave it in place, because removing it well means renaming code.
 3. Do not attempt any other fix. Do not edit source, tests or configuration, do not add suppressions, and do not rerun a failing test hoping it passes.
 4. If the stack is not running, start it with `make up` and retry once. If a command cannot run at all, report the exact error.
 

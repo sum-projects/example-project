@@ -5,13 +5,13 @@ Each milestone ends with a green `make qa` and updated docs. Milestones are impl
 | # | Milestone | Delivers |
 | --- | --- | --- |
 | M0 | Documentation and agents | This documentation set, `CLAUDE.md`, agent definitions (done) |
-| M1 | Skeleton and tooling | Symfony skeleton, Docker stack, Makefile, PHP-CS-Fixer, PHPStan, Deptrac, PHPUnit suites, Infection, CI workflow, `/health` (done) |
+| M1 | Skeleton and tooling | Symfony skeleton, Docker stack, Makefile, coding standard (PHP-CS-Fixer; ECS since [ADR 0024](adr/0024-ecs-runs-the-coding-standard.md)), PHPStan, Deptrac, PHPUnit suites, Infection, CI workflow, `/health` (done) |
 | M1b | Platform, buses and messaging | The three buses with their middleware and the part of the shared kernel they need; the outbox, the relay and RabbitMQ; Redis and Elasticsearch; logs, traces, metrics and the Grafana stack. Listed below (done) |
 | M2 | Rest of the shared kernel | The identifier base class, `Money` with `Currency`, `Email`, `SalesRepId`, `Clock` (done) |
 | M3 | Leads module | `Lead` aggregate with all transitions, commands and queries, persistence, its endpoints in the `Api` channel with problem-details error handling, full test pyramid (done) |
 | M4 | Customers module | The integration event contract `LeadConvertedV1` with its name, the queue of `Customers` and the `worker` service that consumes it, `Customer` aggregate, registration on `LeadConvertedV1` |
 | M5 | Sales module | `Deal` aggregate, its queue, opening on `LeadConvertedV1`, pipeline endpoints, end-to-end conversion test |
-| M6 | Hardening | OpenAPI description, production image without development defaults, credentials and encryption for the backing services, stateless authentication, mutation score at threshold across modules |
+| M6 | Hardening | Production image without development defaults, credentials and encryption for the backing services, stateless authentication, mutation score at threshold across modules |
 
 ## What M1b delivers
 
@@ -33,6 +33,10 @@ What M1b does not deliver, and where it stays:
 - No integration event, no queue and no consumer exist until a module brings them: `LeadConvertedV1` and the queue of `Customers` with M4, the queue of `Sales` with M5. The `worker` service arrives with the first queue, because a worker without one cannot start.
 - No index and no read model in Elasticsearch. The first one belongs to the module that needs it.
 - The problem-details listener of the `Api` channel came with M3.
+
+## Delivered ahead of its milestone
+
+The OpenAPI description was planned for M6 and was delivered after M3, at the user's request ([ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)): generated from attributes, served at `/api/doc.json`, validated by the channel's tests and fuzzed by `make api-fuzz`. M6 no longer includes it.
 
 ## Order rationale
 

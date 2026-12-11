@@ -22,6 +22,8 @@ Rules:
 
 - Name tests after behaviour: `test_converting_a_lead_registers_a_customer_and_opens_a_deal`.
 - One reason to fail per test. Arrange with builders, not with long constructor calls or fixture files.
+- No comments (ADR 0023): the test name, helper names, constants and assertion messages say what a comment would. A doc comment declares types only.
+- A channel test goes through `ApiTestCase`, which validates every exchange against the OpenAPI description; never bypass it with a raw client request.
 - Mock only ports at the edge of the system. Never mock domain objects or the class under test.
 - Do not weaken an assertion or skip a test to make a suite pass. A failing test that reveals a defect in `src/` is a result: report the defect with the failing output and leave the fix to the owning agent.
 - When asked to kill surviving mutants, add the assertion that distinguishes the mutant; do not restructure production code.

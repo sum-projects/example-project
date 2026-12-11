@@ -24,6 +24,11 @@
 | [0020](0020-unique-index-violations-become-domain-failures.md) | Unique index violations become domain failures | Accepted |
 | [0021](0021-money-in-one-jsonb-column.md) | Money in one jsonb column | Accepted |
 | [0022](0022-request-mapping-and-problem-details-in-the-api-channel.md) | Request mapping and problem details in the Api channel | Accepted |
+| [0023](0023-code-explains-itself-without-comments.md) | Code explains itself, without comments | Accepted |
+| [0024](0024-ecs-runs-the-coding-standard.md) | ECS runs the coding standard | Accepted |
+| [0025](0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md) | OpenAPI from attributes, enforced by the channel's tests and by fuzzing | Accepted |
+| [0026](0026-json-replies-through-the-shared-kernel.md) | JSON replies of every HTTP entry point through the shared kernel | Accepted; changes the dependency rules under L2 with the user's approval |
+| [0027](0027-uuid-factory-port.md) | A UuidFactory port for identifiers | Accepted; names the generator of 0005 |
 
 ## When to write one
 

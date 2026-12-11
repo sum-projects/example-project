@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Showcase CRM REST API (lead-to-deal pipeline): Symfony, CQRS, DDD, Docker, built as a modular monolith and developed with a team of Claude Code subagents.
 
-**Milestones M1, M1b, M2 and M3 are done:** the Docker environment with PostgreSQL, RabbitMQ, Redis and Elasticsearch, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling, `/health`, the three buses, the outbox with its relay, observability, the shared kernel (`Identifier`, `Money`, `Email`, `SalesRepId`, `Clock`), the module `Leads` and the `Api` channel with its endpoints exist. The modules `Customers` and `Sales`, and the first integration event, do not yet. `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
+**Milestones M1, M1b, M2 and M3 are done:** the Docker environment with PostgreSQL, RabbitMQ, Redis and Elasticsearch, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling, `/health`, the three buses, the outbox with its relay, observability, the shared kernel (`Identifier`, `Money`, `Email`, `SalesRepId`, `Clock`, `UuidFactory`), the shared JSON replies of HTTP entry points, the module `Leads` and the `Api` channel with its endpoints and their OpenAPI description exist. The modules `Customers` and `Sales`, and the first integration event, do not yet. `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
 
 ## Language
 
@@ -43,11 +43,12 @@ Everything runs in Docker through the Makefile; never run PHP, Composer or QA to
 ```
 make up                        # start the stack
 make up-observability          # the same with Grafana, Loki, Tempo, Prometheus and tracing on
-make qa                        # full gate: cs, rector, stan, deptrac, test
+make qa                        # full gate: cs (ECS), rector, stan, deptrac, test
 make cs-fix rector-fix         # apply the mechanical fixes
 make test FILTER=LeadTest      # single test; FILE=path for a single file
 make migration MODULE=Leads    # generate a migration for one module's schema
 make messaging-setup           # declare the exchanges and queues on RabbitMQ
+make api-fuzz                  # Schemathesis against the running stack, from /api/doc.json
 ```
 
 A task is finished only when `make qa` passes.
@@ -59,7 +60,7 @@ This is a digest. The binding text, the reasoning and the defaults are in [docs/
 **Invariants.** Deviating from one needs the user's approval before the change.
 
 - **L1** A module is a bounded context in `src/<Module>/`; its boundary follows business language and processes, not tables. `Shared` and `Delivery` are not modules.
-- **L2** Dependencies point inward: `Domain` on `Shared\Domain` only; `Application` on its own `Domain` and `Contracts`; `Infrastructure` and `UserInterface` on the inner layers. Only `Infrastructure` outside `Acl/` names a client of a backing service: Doctrine, PDO, Elasticsearch, Redis, AMQP, Messenger (ADR 0018).
+- **L2** Dependencies point inward: `Domain` on `Shared\Domain` only; `Application` on its own `Domain` and `Contracts`; `Infrastructure` and `UserInterface` on the inner layers. Only `Infrastructure` outside `Acl/` names a client of a backing service: Doctrine, PDO, Elasticsearch, Redis, AMQP, Messenger (ADR 0018). The delivery layer and `Shared\UserInterface` may also use `Shared\UserInterface\Http\Response` (ADR 0026).
 - **L3** `src/Shared/` is a minimal shared kernel with no business logic.
 - **B1** A module uses another module only through its `Contracts`: the facade from an adapter in `Infrastructure/Acl/`, integration events in `Application/EventHandler/`.
 - **B2** No foreign keys, joins or ORM relations between modules; identifiers only.
@@ -96,6 +97,10 @@ Decide in order:
 - Test-only wiring lives in `config/services_test.yaml` and `config/packages/test/`, never under `src/`.
 - The project tracks the newest stable PHP and Symfony (versions in `composer.json`). Write with their current features, not older idioms; `make rector` and `make cs` enforce what can be automated.
 - Every PHP file starts with `<?php declare(strict_types=1);` on one line.
+- No comments in PHP (ADR 0023): names explain the code, a doc comment declares types only, and a reason no name can carry goes into `docs/` or an ADR. ECS fails on any comment; configuration files keep short comments on why.
+- A controller returns a response DTO or a `JsonReply` from `Shared\UserInterface\Http\Response`, never a `Response` it builds (ADR 0026). Request and response DTOs sit in the resource's `Request/` and `Response/`.
+- Every endpoint of the `Api` channel is described for OpenAPI by attributes on its controller and DTOs; channel tests validate every exchange against `/api/doc.json` (ADR 0025).
+- New identifiers come from the `UuidFactory` port, which answers a UUID v7 string (ADR 0027).
 
 ## Commits
 

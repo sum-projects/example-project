@@ -2,11 +2,11 @@
 
 ## Quality gate
 
-A change is complete when `make qa` passes. CI also runs mutation testing and a dependency audit.
+A change is complete when `make qa` passes. CI also runs mutation testing, the fuzzing of the `Api` channel and a dependency audit.
 
 | Tool | Standard |
 | --- | --- |
-| PHP-CS-Fixer | `@PER-CS` and `@Symfony` rule sets, the PHP and PHPUnit migration sets for the versions required in `composer.json`, `<?php declare(strict_types=1);` on the opening line, ordered imports |
+| ECS | Run on its PHP engine (`--no-blink`) from `ecs.php` ([ADR 0024](adr/0024-ecs-runs-the-coding-standard.md)). The PHP-CS-Fixer rules: the `@PER-CS` and `@Symfony` rule sets, the PHP and PHPUnit migration sets for the versions required in `composer.json`, `<?php declare(strict_types=1);` on the opening line, ordered imports, test methods in snake case, no generated comments in migrations. Slevomat's `RequireAbstractOrFinal`: every class is `final` unless it is abstract. The project's `NoCommentSniff` (`tools/CodingStandard/`): no comments, and doc comments that declare types only ([ADR 0023](adr/0023-code-explains-itself-without-comments.md)) |
 | Rector | No pending changes for the PHP sets of the required PHP version, the upgrade sets of the installed Symfony, PHPUnit and Doctrine versions, and Symfony code quality |
 | PHPStan | Level max with strict rules and the Symfony, Doctrine and PHPUnit extensions; no baseline |
 | Deptrac | Layer and module rules from the architecture document, encoded in `deptrac.php` for every module found in `src/`; zero violations |
@@ -20,15 +20,15 @@ An empty test suite and a mutation run without mutations both fail the gate: eve
 
 ## Coding rules
 
-- Code is written for the newest stable PHP and Symfony and uses their current features where they make it clearer, for example property hooks, asymmetric visibility, `new` without wrapping parentheses and the pipe operator, instead of the older idiom. Rector and PHP-CS-Fixer rewrite what can be detected mechanically; the rest is a review point.
+- Code is written for the newest stable PHP and Symfony and uses their current features where they make it clearer, for example property hooks, asymmetric visibility, `new` without wrapping parentheses and the pipe operator, instead of the older idiom. Rector and ECS rewrite what can be detected mechanically; the rest is a review point.
 - Every PHP file starts with `<?php declare(strict_types=1);` on one line. Only the generated `config/bundles.php` and `config/reference.php` are exempt.
-- Classes are `final` by default; value objects, commands, queries, events and DTOs are `final readonly`.
+- Every class is `final` unless it is abstract, which ECS checks; value objects, commands, queries, events and DTOs are `final readonly`, which review checks.
 - Constructor promotion, typed properties, and enums instead of constants for closed sets.
 - No setters on aggregates. Named constructors (`Lead::capture(...)`) instead of public constructors for aggregates and for value objects with more than one way to be built.
 - No `null` where a missing value has business meaning that deserves a name; no arrays as data structures across a class boundary, use typed objects or generics-annotated collections.
 - Exceptions are specific classes with named constructors (`LeadCannotBeConverted::becauseNotQualified($status)`).
 - No static service access, no service locator, no `DateTimeImmutable('now')` outside the `Clock` implementation. One exception: the OpenTelemetry API keeps the active span in static context, and `Shared\Infrastructure\Telemetry` may read it. No other namespace may name the OpenTelemetry API or SDK, which Deptrac checks ([ADR 0016](adr/0016-observability-with-opentelemetry.md)).
-- Comments explain why, not what. Public API of the domain is documented by its tests.
+- Code explains itself, without comments ([ADR 0023](adr/0023-code-explains-itself-without-comments.md)). PHP code in `src/`, `tests/` and `tools/` has no `//`, `#` or `/* */` comment. A doc comment declares types only: `@param`, `@return`, `@var`, `@throws`, `@template`, `@template-covariant`, `@template-contravariant`, `@extends`, `@implements`, `@use`, and `@phpstan-*` except `@phpstan-ignore*`; no summary, no description, no prose after a tag's type or variable. Meaning goes into names: classes, methods, constants, explaining variables, named arguments, test names, assertion messages. A "why" that no name can carry goes into `docs/` or an ADR. Configuration keeps short comments on why: YAML, the Makefile, the Dockerfiles, and the PHP of `bin/`, `config/`, `public/`, `deptrac.php`, `ecs.php` and `rector.php`, which the sniff skips. Public API of the domain is documented by its tests.
 - One command, one handler, one use case. Handlers are invokable.
 
 ## Testing strategy
@@ -39,7 +39,7 @@ An empty test suite and a mutation run without mutations both fail the gate: eve
 | Integration | `Infrastructure` adapters | Kernel, real PostgreSQL and the real backing services; a test that writes to the database runs in a rolled-back transaction | Fast |
 | Functional | A module against its contract; a channel over HTTP | Kernel, real database with the real outbox; the asynchronous leg run in-process, on demand; the kernel browser only for channel tests | Slower |
 
-Each suite mirrors the structure of `src/`: `tests/Unit/Leads/Domain`, `tests/Integration/Leads/Infrastructure`, `tests/Functional/Leads` for the module's contract, `tests/Functional/Delivery/Api` for the channel. The shared kernel is tested the same way, under `tests/Unit/Shared`, `tests/Integration/Shared` and `tests/Functional/Shared`.
+Each suite mirrors the structure of `src/`: `tests/Unit/Leads/Domain`, `tests/Integration/Leads/Infrastructure`, `tests/Functional/Leads` for the module's contract, `tests/Functional/Delivery/Api` for the channel. The shared kernel is tested the same way, under `tests/Unit/Shared`, `tests/Integration/Shared` and `tests/Functional/Shared`, and the project's coding-standard sniff under `tests/Unit/Tools`.
 
 A test that writes to the database opens a transaction on the application's connection before it runs and rolls it back afterwards, through a trait in `tests/Support/`. Whatever the code under test does inside is a savepoint of that transaction. What a test puts on the broker or into the cache is not rolled back: such a test cleans up the queue or the keys it used.
 
@@ -51,7 +51,11 @@ What each suite is responsible for:
 - **Integration:** repositories round-trip aggregates including all value objects; read models return correct DTOs, filters and pagination; the unique index and optimistic locking behave as designed; an ACL adapter translates the other module's DTOs correctly, against a stub of its facade.
 - **Integration, shared kernel:** the buses and every guard of their middleware, through the container and with fixtures; the atomicity of the outbox; the relay, the wire format and the trace across the asynchronous path; each health check against a service that answers and one that does not; the clock in UTC; the cache pool and the Elasticsearch client against their services; telemetry that is off.
 - **Functional, module:** every use case a module exposes in `Contracts` is exercised by dispatching its command or query on the bus, without HTTP: the happy path, the main failure, and the integration events it publishes. This is where a module's behaviour is proven.
-- **Functional, channel:** thin. One happy path and the main error path per endpoint, asserting on routing, status code, headers, body shape and problem details, not on business rules; plus the end-to-end conversion flow from lead to customer and deal.
+- **Functional, channel:** thin. One happy path and the main error path per endpoint, asserting on routing, status code, headers, body shape and problem details, not on business rules; plus the end-to-end conversion flow from lead to customer and deal. Every exchange is validated against the OpenAPI description the channel serves at `/api/doc.json` ([ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)): `ApiTestCase` in `tests/Support/` keeps the kernel between requests (the browser would otherwise reboot it before each one, dropping the connection and the rolled-back transaction) and checks every response of a route under `/api/v1/`, and every request that succeeded, with osteel/openapi-httpfoundation-testing. A test fails when a route under `/api/v1/` is not described.
+
+### Fuzzing the channel
+
+`make api-fuzz` runs Schemathesis, in its Docker image, against the running stack. It generates requests from the OpenAPI description and runs all of its checks on the answers except `positive_data_acceptance`: a schema cannot state every rule on values (an active ISO 4217 currency, no control characters, a name that is blank after trimming, the HTML5 rule for an address), and the API answers those with a documented 422. It writes to the development database. It is not part of `make qa`: CI migrates the development database and runs it after the quality gate.
 
 ### Fixtures for the shared kernel
 
@@ -91,7 +95,7 @@ The [architecture document](03-architecture.md#enforcement) lists what the tools
 | --- | --- | --- |
 | B2, joins | Review. A database role per module that can read only its own schema would enforce it, at a cost out of proportion here | A decision by the user |
 | C2 | A custom PHPStan rule, or PHPat, that allows only `readonly` classes with scalar properties in `Contracts` | A decision by the user: it adds a dependency or a custom rule |
-| D2 | A PHPStan or PHP-CS-Fixer rule for `final` and `readonly` | A decision by the user on the rule set |
+| D2, `readonly` | A PHPStan rule or a sniff that requires `readonly` on value objects, commands, queries, events and DTOs | A decision by the user on the rule |
 | Q1, state outside PostgreSQL | Review. The read-only transaction on `query.bus` covers PostgreSQL; a query that writes to the cache or to a search index is not stopped by it | |
 | Q3, a change that records no event | Review. The command pipeline stops a second aggregate that records an event and a command inside a command; an aggregate changed silently is not seen | |
 | I6, bindings | A functional test per consumer that publishes the event through the broker and sees the module's handler run | The first consuming module |
@@ -102,6 +106,8 @@ The [architecture document](03-architecture.md#enforcement) lists what the tools
 Closed by the buses ([ADR 0011](adr/0011-middleware-that-enforces-the-write-and-read-rules.md)): Q1 for PostgreSQL, Q3 for aggregates that record events, D6, and I3, which has both a guard on the event bus and an integration test that makes a command fail and finds the outbox empty.
 
 Closed with the first module and the first channel, by `ModulePersistenceTest` and `ModuleConfigurationTest`: B2 for foreign keys and for ORM relations; B3 and B4, as far as a mapping or a migration names the schema; a controller in a directory without a `config/routes.yaml`.
+
+Closed by ECS ([ADR 0024](adr/0024-ecs-runs-the-coding-standard.md)): the `final` part of D2, by Slevomat's `RequireAbstractOrFinal`.
 
 Closed by Deptrac ([ADR 0018](adr/0018-only-infrastructure-names-backing-service-clients.md)): the clients of the backing services, Doctrine, PDO, the Elasticsearch client, `ext-redis`, `ext-amqp` and Messenger, can be named only by a module's `Infrastructure` outside `Acl/` and by `Shared\Infrastructure`. The same check keeps the OpenTelemetry API inside `Shared\Infrastructure\Telemetry`.
 

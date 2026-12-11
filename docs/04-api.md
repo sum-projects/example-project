@@ -22,7 +22,7 @@ The API is the `Api` channel of the delivery layer (`src/Delivery/Api`, see the 
 }
 ```
 
-- From milestone M6, an OpenAPI description is generated from the code and served at `/api/doc.json`, with a browsable UI at `/api/doc` in the development environment.
+- An OpenAPI 3.0.3 description of the routes under `/api/v1/` is generated from attributes on the controllers and DTOs and served at `/api/doc.json` in every environment, with Swagger UI at `/api/doc` in the development environment only ([ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)). It is the contract the channel's tests validate every exchange against, and `make api-fuzz` fuzzes the running API from it.
 
 ## Endpoints
 
@@ -66,7 +66,7 @@ What a request accepts:
 | `estimatedValue` | Required: `amount` is an integer greater than zero, `currency` an active ISO 4217 code |
 | `reason` | Required, 1 to 500 characters |
 
-The filters of the list are combined with "and". A filter that is given empty (`?status=`) is no filter. `status` is one of `new`, `contacted`, `qualified`, `converted` and `disqualified`.
+The filters of the list are combined with "and". A filter that is given empty (`?status=`) is invalid and answered with `validation-failed`; leave the filter out instead. `status` is one of `new`, `contacted`, `qualified`, `converted` and `disqualified`.
 
 Lead representation:
 
