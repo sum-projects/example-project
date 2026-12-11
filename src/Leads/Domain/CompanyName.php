@@ -8,18 +8,15 @@ final readonly class CompanyName
 {
     private const int MAX_LENGTH = 200;
 
+    private const string ANY_CONTROL_CHARACTER = '/\p{Cc}/u';
+
     public string $value;
 
     public function __construct(string $value)
     {
-        // Trimming replaces bytes that are not UTF-8 with question marks, so they are looked for first.
-        if (!mb_check_encoding($value, 'UTF-8')) {
-            throw InvalidCompanyName::becauseMalformed();
-        }
+        $trimmed = mb_trim(self::wellFormedUtf8($value));
 
-        $trimmed = mb_trim($value);
-
-        if ('' === $trimmed || mb_strlen($trimmed) > self::MAX_LENGTH || 1 === preg_match('/\p{Cc}/u', $trimmed)) {
+        if ('' === $trimmed || mb_strlen($trimmed) > self::MAX_LENGTH || 1 === preg_match(self::ANY_CONTROL_CHARACTER, $trimmed)) {
             throw InvalidCompanyName::becauseMalformed();
         }
 
@@ -29,5 +26,10 @@ final readonly class CompanyName
     public function equals(self $other): bool
     {
         return $other->value === $this->value;
+    }
+
+    private static function wellFormedUtf8(string $value): string
+    {
+        return mb_check_encoding($value, 'UTF-8') ? $value : throw InvalidCompanyName::becauseMalformed();
     }
 }

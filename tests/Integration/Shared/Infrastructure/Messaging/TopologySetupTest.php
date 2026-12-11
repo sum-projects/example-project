@@ -48,7 +48,6 @@ final class TopologySetupTest extends MessagingTestCase
     public function test_one_transport_that_cannot_be_set_up_is_named_alone_and_the_others_are_set_up(): void
     {
         $broker = $this->broker();
-        // The broker holds a queue of the same name with other arguments: it refuses the declaration of `tests`.
         $broker->delete('queues', 'crm.tests');
         $broker->delete('exchanges', 'crm.events');
         $broker->declareClassicQueue('crm.tests');
@@ -76,10 +75,8 @@ final class TopologySetupTest extends MessagingTestCase
         try {
             $this->console('shared:messaging:setup');
         } catch (\RuntimeException) {
-            // Expected.
         }
         $broker->delete('queues', 'crm.tests');
-        // The broker closed the channel of the refused declaration; a new run is a new process.
         $this->rebootKernel();
 
         $this->console('shared:messaging:setup');
@@ -101,8 +98,6 @@ final class TopologySetupTest extends MessagingTestCase
     }
 
     /**
-     * The bindings the broker reports for the exchange, through its management API.
-     *
      * @return array{queues: list<string>, routingKeys: list<string>}
      */
     private function bindingsOfTheEventsExchange(): array

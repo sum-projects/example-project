@@ -2,10 +2,6 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
-/**
- * The names of the transports that belong to no module, as configured in
- * src/Shared/config/packages/messenger.yaml.
- */
 final readonly class Transports
 {
     public const string OUTBOX = 'outbox';

@@ -2,12 +2,6 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
-/**
- * What an integration event class has to look like for the wire format to carry it both ways:
- * its public properties are exactly the promoted parameters of its constructor, each a string, an
- * int, a float or a bool, nullable or not. The serializer writes the first and reads the second,
- * so an event that breaks this encodes fine and can never be decoded.
- */
 final readonly class IntegrationEventShape
 {
     private const array SCALARS = ['string', 'int', 'float', 'bool'];
@@ -15,9 +9,9 @@ final readonly class IntegrationEventShape
     /**
      * @param class-string $class
      *
-     * @return list<\ReflectionParameter> the constructor parameters, in order
+     * @return list<\ReflectionParameter>
      *
-     * @throws \LogicException when the class does not have the shape
+     * @throws \LogicException
      */
     public function parametersOf(string $class): array
     {

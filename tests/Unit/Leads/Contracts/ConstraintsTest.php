@@ -16,10 +16,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Validation;
 
-/**
- * The constraints as the buses check them. The texts are those the value objects are tested
- * with, which proves that both draw the line at the same place.
- */
 final class ConstraintsTest extends TestCase
 {
     private const string UUID_V4 = '0193a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b';
@@ -151,8 +147,6 @@ final class ConstraintsTest extends TestCase
     }
 
     /**
-     * An address of exactly this many characters, in labels no longer than DNS allows.
-     *
      * @param int<253, 256> $length
      */
     private static function email(int $length): string
@@ -163,7 +157,7 @@ final class ConstraintsTest extends TestCase
     }
 
     /**
-     * @return list<string> each property once, in the order of the violations
+     * @return list<string>
      */
     private static function violatedProperties(object $message): array
     {

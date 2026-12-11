@@ -2,10 +2,6 @@
 
 namespace App\Shared\Domain;
 
-/*
- * No constructor: the ORM hydrates an aggregate without calling one, and the
- * default value of the property is enough to start recording.
- */
 abstract class AggregateRoot
 {
     /** @var list<DomainEvent> */

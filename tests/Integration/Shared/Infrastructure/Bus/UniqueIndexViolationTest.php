@@ -14,10 +14,6 @@ use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
-/**
- * A unique index that a module registered stands for a failure of the domain (ADR 0020); every
- * other unique violation stays an unexpected error.
- */
 final class UniqueIndexViolationTest extends SharedKernelTestCase
 {
     use RollsBackTransaction;
@@ -68,7 +64,6 @@ final class UniqueIndexViolationTest extends SharedKernelTestCase
 
     public function test_a_violation_in_a_domain_event_handler_is_translated_and_the_command_is_rolled_back(): void
     {
-        // The edited text is the text of the note, and the audit repeats it: only the audit may collide here.
         $this->connection()->executeStatement('DROP INDEX '.NoteUniqueIndexes::NOTE_TEXT);
         $this->commands()->dispatch(new WriteAndEditNote($this->uuid(), 'one', 'edited alike'));
 

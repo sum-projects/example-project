@@ -6,14 +6,10 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\ManyToManyOwningSideMapping;
 
-/**
- * The checks of ModulePersistenceTest, as functions that answer with what they found, so that a
- * test can hand them a violation and see them report it.
- */
 final readonly class ModulePersistence
 {
     /**
-     * @return list<string> a "from -> to" line for each foreign key that connects two schemas
+     * @return list<string>
      */
     public static function foreignKeysBetweenSchemas(Connection $connection): array
     {
@@ -35,7 +31,7 @@ final readonly class ModulePersistence
     /**
      * @param list<ClassMetadata<object>> $metadata
      *
-     * @return list<string> a "Entity.field -> Target" line for each association that crosses top-level directories
+     * @return list<string>
      */
     public static function associationsBetweenModules(array $metadata): array
     {
@@ -52,8 +48,6 @@ final readonly class ModulePersistence
     }
 
     /**
-     * The tables of the entities of one top-level directory that are not in the schema named after it.
-     *
      * @param list<ClassMetadata<object>> $metadata
      *
      * @return list<string>
@@ -83,7 +77,7 @@ final readonly class ModulePersistence
     }
 
     /**
-     * @return array<string, string> the migration file, by its path, that names a schema of another top-level directory, and which
+     * @return array<string, string>
      */
     public static function migrationsNamingAnotherSchema(string $directory): array
     {

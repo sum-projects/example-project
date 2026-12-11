@@ -4,11 +4,6 @@ namespace App\Shared\Infrastructure\Messaging;
 
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
-/**
- * The registry of every integration event of the application: the one place that ties a stable
- * name on the wire to a class. It is built from the maps of all modules and refuses a name that
- * breaks the convention, and a name or a class that two entries claim.
- */
 final readonly class IntegrationEventTypes
 {
     private const string NAME_PATTERN = '/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.v[1-9][0-9]*$/D';

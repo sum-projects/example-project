@@ -2,9 +2,6 @@
 
 namespace App\Tests\Support\Wiring;
 
-/**
- * An integration event whose constructor refuses a value that its type allows.
- */
 final readonly class RefusingEvent
 {
     public function __construct(public string $id)

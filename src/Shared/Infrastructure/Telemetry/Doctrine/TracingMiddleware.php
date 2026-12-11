@@ -6,9 +6,6 @@ use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\Middleware;
 use OpenTelemetry\API\Trace\TracerInterface;
 
-/**
- * A client span per statement, carrying the statement text and never the values bound to it.
- */
 final readonly class TracingMiddleware implements Middleware
 {
     public function __construct(private TracerInterface $tracer)

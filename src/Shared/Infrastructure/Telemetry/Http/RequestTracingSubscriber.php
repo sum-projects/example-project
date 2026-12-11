@@ -16,17 +16,11 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
-/**
- * The server span of a request. It continues the trace of the caller when the request carries
- * a traceparent, and ends when the response is ready, so the span measures the work and not the
- * time the response takes to reach the client.
- */
 final readonly class RequestTracingSubscriber
 {
     private const string SPAN = '_telemetry_span';
     private const string SCOPE = '_telemetry_scope';
 
-    // The health endpoint is probed every few seconds, and a trace of each probe is noise.
     private const string UNTRACED_PATH = '/health';
 
     public function __construct(private TracerInterface $tracer)
@@ -63,7 +57,6 @@ final readonly class RequestTracingSubscriber
     {
         $span = $event->getRequest()->attributes->get(self::SPAN);
         if ($span instanceof SpanInterface) {
-            // The status of the span follows the response: a failure that answers 404 is not an error of the server.
             SpanFailure::record($span, $event->getThrowable(), markFailed: false);
         }
     }
@@ -78,7 +71,6 @@ final readonly class RequestTracingSubscriber
             return;
         }
 
-        // The route is known only now. Its name, not its path, so the span name has few values.
         $route = $request->attributes->get('_route');
         $span->updateName($this->spanName($request->getMethod(), \is_string($route) ? $route : null));
 

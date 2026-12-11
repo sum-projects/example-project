@@ -13,7 +13,6 @@ final class EmailType extends Type
 {
     public const string NAME = 'email';
 
-    // The longest address that SMTP allows (RFC 5321).
     private const int LENGTH = 254;
 
     #[\Override]
@@ -50,7 +49,6 @@ final class EmailType extends Type
         try {
             return new Email($value);
         } catch (Failure $failure) {
-            // The message names no value: an address is personal data.
             throw ValueNotConvertible::new($value, self::NAME, $failure->getMessage(), $failure);
         }
     }

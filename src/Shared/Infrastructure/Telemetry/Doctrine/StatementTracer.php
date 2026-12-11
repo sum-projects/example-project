@@ -25,8 +25,6 @@ final readonly class StatementTracer
      */
     public function trace(string $sql, callable $operation): mixed
     {
-        // Work outside a traced request or message, such as a migration or the health check,
-        // would start a trace of one span each.
         if (null === ActiveSpan::context()) {
             return $operation();
         }
@@ -50,9 +48,6 @@ final readonly class StatementTracer
         }
     }
 
-    /**
-     * The keyword that starts the statement keeps the number of distinct names small.
-     */
     /**
      * @return non-empty-string
      */

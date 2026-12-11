@@ -76,7 +76,6 @@ final class SalesRepIdTypeTest extends PersistenceTypeTestCase
 
     public function test_a_uuid_of_another_version_in_the_column_is_a_conversion_exception_and_no_failure(): void
     {
-        // Version 4: a valid UUID, but no identifier of this application.
         $this->store('3f2b8c1e-5d4a-4e6f-8a9b-0c1d2e3f4a5b');
 
         try {

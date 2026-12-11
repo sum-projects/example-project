@@ -7,10 +7,6 @@ use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\StampInterface;
 
-/**
- * A caller of a bus sees the failure the handler threw, not Messenger's wrapper around it
- * (ADR 0010). When several handlers failed, the first one stands for them.
- */
 trait UnwrapsHandlerFailure
 {
     /**

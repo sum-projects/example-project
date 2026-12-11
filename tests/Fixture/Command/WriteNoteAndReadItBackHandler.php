@@ -24,10 +24,8 @@ final readonly class WriteNoteAndReadItBackHandler implements CommandHandler
         $this->entities->persist(Note::write($command->id, $command->text));
         $this->entities->flush();
 
-        // The query runs inside this command's transaction and sees what was just written.
         $view = $this->queries->ask(new FindNote($command->id), NoteView::class);
 
-        // A write after a query goes through: the read-only mode ended with the query.
         $this->connection->executeStatement('INSERT INTO tests_audit (entry) VALUES (?)', ['seen:'.$view->text]);
     }
 }

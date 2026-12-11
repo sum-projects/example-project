@@ -5,15 +5,11 @@ namespace App\Tests\Support\Telemetry;
 use OpenTelemetry\SDK\Trace\SpanDataInterface;
 use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
 
-/**
- * The finished spans of the application under test, once a test has turned telemetry on, and the
- * order in which things happened to them.
- */
 final class RecordedSpans
 {
     public readonly InMemoryExporter $exporter;
 
-    /** @var list<string> what happened, in order: "export", and what a spy noted */
+    /** @var list<string> */
     public array $order = [];
 
     public function __construct()
@@ -22,7 +18,7 @@ final class RecordedSpans
     }
 
     /**
-     * @return list<SpanDataInterface> in the order they ended
+     * @return list<SpanDataInterface>
      */
     public function all(): array
     {
@@ -48,7 +44,7 @@ final class RecordedSpans
     }
 
     /**
-     * @return list<string> the names of the spans from the one given up to the root of its trace
+     * @return list<string>
      */
     public function ancestry(SpanDataInterface $span): array
     {
@@ -66,9 +62,6 @@ final class RecordedSpans
         return $names;
     }
 
-    /**
-     * Everything a span says, as one string: its name, attributes, events and status.
-     */
     public static function everythingIn(SpanDataInterface $span): string
     {
         $text = [$span->getName(), json_encode($span->getAttributes()->toArray(), \JSON_PARTIAL_OUTPUT_ON_ERROR), $span->getStatus()->getDescription()];

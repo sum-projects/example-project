@@ -2,10 +2,6 @@
 
 namespace App\Tests\Support;
 
-/**
- * The broker of the test environment as a test sees it: the virtual host app_test, read with the
- * client library and not through Messenger, so that a test sees what is really on the wire.
- */
 final class Broker
 {
     public const string VHOST = 'app_test';
@@ -52,23 +48,15 @@ final class Broker
         }
     }
 
-    /**
-     * Empties a queue that exists; one that does not exist is nothing to empty.
-     */
     public function purge(string $queue): void
     {
         try {
             $this->queue($queue)->purge();
         } catch (\AMQPQueueException|\AMQPChannelException) {
-            // The queue is not declared yet, and the broker closed the channel for asking.
             $this->channel = new \AMQPChannel($this->connection);
         }
     }
 
-    /**
-     * Takes the next message from a queue, waiting up to the given number of seconds, and
-     * acknowledges it. Null when there is none.
-     */
     public function take(string $queue, float $seconds = 5.0): ?ReceivedMessage
     {
         $deadline = microtime(true) + $seconds;
@@ -88,10 +76,6 @@ final class Broker
         return null;
     }
 
-    /**
-     * Takes the next message from a queue and neither acknowledges nor rejects it. The broker hands
-     * it out again, marked as redelivered, when the connection that holds it goes away.
-     */
     public function takeWithoutAnswering(string $queue, float $seconds = 5.0): bool
     {
         $deadline = microtime(true) + $seconds;
@@ -115,10 +99,6 @@ final class Broker
         }
     }
 
-    /**
-     * Removes the queues in which Messenger holds a message back for its retry, with what is in them.
-     * A message that is on its way back to a queue when a test ends would reach the next test.
-     */
     public function removeDelayedMessages(): void
     {
         $client = \Symfony\Component\HttpClient\HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5]);
@@ -131,10 +111,6 @@ final class Broker
         }
     }
 
-    /**
-     * Declares a queue the way another version of the application might have, with arguments that
-     * the declaration of the application does not have.
-     */
     public function declareClassicQueue(string $name): void
     {
         $queue = new \AMQPQueue($this->channel);
@@ -150,9 +126,6 @@ final class Broker
             ->getStatusCode();
     }
 
-    /**
-     * Removes a queue and an exchange, as an operator would.
-     */
     public function delete(string $kind, string $name): void
     {
         \Symfony\Component\HttpClient\HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5])
@@ -160,9 +133,6 @@ final class Broker
             ->getStatusCode();
     }
 
-    /**
-     * Whether a queue holds no message right now.
-     */
     public function isEmpty(string $queue): bool
     {
         $declared = $this->queue($queue);
@@ -177,8 +147,6 @@ final class Broker
     }
 
     /**
-     * Publishes a message to the exchange of the events, as a producer other than the relay would.
-     *
      * @param array<string, mixed> $headers
      */
     public function publish(string $routingKey, string $body, array $headers): void
@@ -197,7 +165,6 @@ final class Broker
     {
         $queue = new \AMQPQueue($this->channel);
         $queue->setName($name);
-        // Passive: the queue is declared by shared:messaging:setup, with its own arguments.
         $queue->setFlags(\AMQP_PASSIVE);
         $queue->declareQueue();
 

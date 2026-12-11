@@ -66,7 +66,6 @@ final class DatabaseHealthCheckTest extends KernelTestCase
 
     private function connectionToAClosedPort(): Connection
     {
-        // Port 1 on the loopback interface has no listener; serverVersion avoids a lookup on connect.
         return DriverManager::getConnection([
             'driver' => 'pdo_pgsql',
             'host' => '127.0.0.1',

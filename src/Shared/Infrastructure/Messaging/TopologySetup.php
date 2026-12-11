@@ -6,18 +6,10 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransport;
 
-/**
- * Declares what the broker has to hold: the exchanges, and every queue with its bindings. Only
- * the AMQP transports are set up. The tables of the Doctrine transports come from migrations
- * and no transport creates its own, so those are left alone.
- *
- * Declaring is repeatable as long as a declaration does not change; the broker refuses a
- * redeclaration with other arguments, and that refusal is the signal that it did.
- */
 final readonly class TopologySetup
 {
     /**
-     * @param ServiceLocator<object> $transports every configured transport, by its name
+     * @param ServiceLocator<object> $transports
      */
     public function __construct(
         #[AutowireLocator('messenger.receiver', indexAttribute: 'alias')]
@@ -26,11 +18,9 @@ final readonly class TopologySetup
     }
 
     /**
-     * Every transport is tried, so that one refused declaration does not hide another.
+     * @return list<string>
      *
-     * @return list<string> the names of the transports that were set up
-     *
-     * @throws \RuntimeException naming each transport that could not be set up, after all were tried
+     * @throws \RuntimeException
      */
     public function setUp(): array
     {

@@ -6,9 +6,6 @@ use App\Shared\Domain\Failure\Failure;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
-/**
- * The unique indexes of the application that stand for a failure, collected from every module.
- */
 final readonly class UniqueIndexes
 {
     /** @var array<non-empty-string, \Closure(): Failure> */
@@ -34,12 +31,8 @@ final readonly class UniqueIndexes
         $this->failures = $failures;
     }
 
-    /**
-     * The failure of the index that the violation names, or null when nobody registered it.
-     */
     public function failureOf(UniqueConstraintViolationException $violation): ?Failure
     {
-        // Only the first line: PostgreSQL repeats the offending values on the lines after it.
         $first = strtok($violation->getMessage(), "\n");
         if (false === $first) {
             return null;

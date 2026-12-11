@@ -4,29 +4,16 @@ namespace App\Tests\Support;
 
 use PHPUnit\Framework\Attributes\After;
 
-/**
- * Lets a test point the application at another service for the length of the test. The kernel
- * reads its environment variables from the three places below, so all of them are changed and
- * put back.
- */
 trait OverridesEnvironment
 {
     /** @var array<string, array{getenv: string|false, env: ?string, server: ?string}> */
     private array $originalEnvironment = [];
 
-    /**
-     * Points a variable that holds a service URL at a port of the loopback interface of the PHP
-     * container that has no listener, keeping the credentials, the path and the query.
-     */
     protected function pointAtClosedPort(string $name): void
     {
         $this->pointAt($name, '127.0.0.1', 1);
     }
 
-    /**
-     * Points a variable that holds a service URL at a port of the loopback interface that
-     * accepts connections and never answers.
-     */
     protected function pointAt(string $name, string $host, int $port): void
     {
         $url = $this->currentValue($name);

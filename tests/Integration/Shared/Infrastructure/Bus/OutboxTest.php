@@ -73,11 +73,9 @@ final class OutboxTest extends SharedKernelTestCase
     public function test_a_command_that_fails_after_the_event_was_published_leaves_no_row(): void
     {
         try {
-            // The first domain event is published, and with it the integration event, before the second one fails.
             $this->commands()->dispatch(new WriteAndEditNote($this->uuid(), 'hello', NoteEdited::FAIL_IN_HANDLER));
             self::fail('The event handler should have failed.');
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         self::assertSame([], $this->outbox());
@@ -88,7 +86,6 @@ final class OutboxTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         self::assertSame([], $this->outbox());

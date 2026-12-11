@@ -56,9 +56,6 @@ final class AppCachePoolTest extends KernelTestCase
         self::assertSame([], $files);
     }
 
-    /**
-     * The namespace the framework derives from the prefix seed of the environment and the name of the pool.
-     */
     private function namespaceFor(string $environment): string
     {
         $seed = 'crm-api/'.$environment.'.'.RedisAdapter::class;

@@ -13,10 +13,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- * B2 and B3 as far as the database and the mappings show them: modules share no foreign key and no
- * association, and each owns the schema named after it and the migrations that touch it.
- */
 final class ModulePersistenceTest extends SharedKernelTestCase
 {
     use RollsBackTransaction;
@@ -47,7 +43,7 @@ final class ModulePersistenceTest extends SharedKernelTestCase
 
     public function test_no_foreign_key_in_the_database_connects_two_schemas(): void
     {
-        $this->connection()->executeStatement('SELECT 1'); // the connection is open and migrated
+        $this->connection()->executeStatement('SELECT 1');
 
         self::assertSame([], ModulePersistence::foreignKeysBetweenSchemas($this->connection()));
     }
@@ -126,7 +122,6 @@ final class ModulePersistenceTest extends SharedKernelTestCase
         $metadata = $this->metadata();
         $mappingFiles = ModuleStructure::files(\dirname(__DIR__, 2).'/src/'.$name.'/Infrastructure/Persistence/Mapping/*.xml');
 
-        // A directory that maps nothing has nothing to check; one that has mapping files must show entities.
         if ([] !== $mappingFiles) {
             $own = array_filter($metadata, static fn (ClassMetadata $entity): bool => $name === ModuleStructure::directoryOfClass($entity->getName()));
             self::assertNotSame([], $own, \sprintf('%s has mapping files and the ORM maps no entity of it.', $name));

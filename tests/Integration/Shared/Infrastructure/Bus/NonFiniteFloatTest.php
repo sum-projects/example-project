@@ -38,7 +38,6 @@ final class NonFiniteFloatTest extends SharedKernelTestCase
             $this->commands()->dispatch(new PublishNoteStats($this->uuid(), $ratio));
             self::fail('The command should have failed.');
         } catch (\Throwable) {
-            // Expected.
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->connection()));
@@ -57,7 +56,6 @@ final class NonFiniteFloatTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new PublishNoteStats($this->uuid(), \NAN));
         } catch (\Throwable) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));

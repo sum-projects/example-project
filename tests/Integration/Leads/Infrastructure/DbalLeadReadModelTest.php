@@ -252,10 +252,6 @@ final class DbalLeadReadModelTest extends SharedKernelTestCase
         self::assertSame(0, $list->total);
     }
 
-    /**
-     * Five leads, the local part of the address saying which is which: new (website, no owner), contacted and
-     * converted (website, owner A), event (source event, new) and other-owner (source other, new, owner B).
-     */
     private function storeOneOfEach(): void
     {
         $this->store(LeadBuilder::aLead()->withEmail('new@example.com')->capturedAt('2026-11-14T10:00:00Z')->build());
@@ -266,7 +262,7 @@ final class DbalLeadReadModelTest extends SharedKernelTestCase
     }
 
     /**
-     * @return list<string> the part of the address before the "@", from the first of the page
+     * @return list<string>
      */
     private function emails(ListLeads $query): array
     {

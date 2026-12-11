@@ -12,9 +12,6 @@ final readonly class InMemoryLeadReadModel implements LeadReadModel
     /** @var list<LeadView> */
     private array $views;
 
-    /**
-     * @param LeadView ...$views from the newest to the oldest
-     */
     public function __construct(LeadView ...$views)
     {
         $this->views = array_values($views);

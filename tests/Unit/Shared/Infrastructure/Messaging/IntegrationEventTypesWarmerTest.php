@@ -113,7 +113,6 @@ final class IntegrationEventTypesWarmerTest extends TestCase
     {
         $warmer = $this->warmerFor(
             ['tests' => [NoteWrittenIntegrationEvent::class]],
-            // A queue may be bound to an event that nobody handles yet.
             ['tests' => ['tests.note_written.v1', 'tests.note_stats.v1']],
         );
 

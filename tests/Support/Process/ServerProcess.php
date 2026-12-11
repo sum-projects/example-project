@@ -2,9 +2,6 @@
 
 namespace App\Tests\Support\Process;
 
-/**
- * A server in a process of its own, started for one test and stopped with it.
- */
 final class ServerProcess
 {
     private readonly string $portFile;
@@ -34,25 +31,16 @@ final class ServerProcess
         }
     }
 
-    /**
-     * Answers like a Redis server.
-     */
     public static function redis(): self
     {
         return new self('redis');
     }
 
-    /**
-     * Answers every HTTP request with 200.
-     */
     public static function http(): self
     {
         return new self('http');
     }
 
-    /**
-     * Accepts connections and resets them.
-     */
     public static function resetting(): self
     {
         return new self('reset');
@@ -64,7 +52,7 @@ final class ServerProcess
     }
 
     /**
-     * @return list<string> what the server noted
+     * @return list<string>
      */
     public function seen(): array
     {

@@ -15,10 +15,6 @@ use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
-/**
- * A client span per outgoing request. A request made outside any traced work starts no trace of
- * its own: it would be a trace of one span, for every health probe.
- */
 final readonly class TracingHttpClient implements ClientInterface
 {
     public function __construct(
@@ -40,7 +36,6 @@ final readonly class TracingHttpClient implements ClientInterface
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->setAttribute(HttpAttributes::HTTP_REQUEST_METHOD, $request->getMethod())
             ->setAttribute(ServerAttributes::SERVER_ADDRESS, $uri->getHost())
-            // Without the query string and the user info: only the place being called.
             ->setAttribute(UrlAttributes::URL_FULL, $uri->withQuery('')->withUserInfo('')->withFragment('')->__toString())
             ->startSpan();
         $scope = $span->activate();

@@ -8,10 +8,6 @@ use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Event\PreFlushEventArgs;
 use Doctrine\ORM\Events;
 
-/**
- * Stands for a second request that wrote the same lead between its load and its flush: just before
- * a flush that holds a lead whose owner is the sentinel, the version in the database moves on.
- */
 #[AsDoctrineListener(event: Events::preFlush)]
 final readonly class AnotherWriterChangesLeadWhenOwnerIsSentinel
 {

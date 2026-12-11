@@ -14,10 +14,6 @@ use Symfony\Component\EventDispatcher\Debug\WrappedListener;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnTimeLimitListener;
 
-/**
- * What the tests of the buses and of the messaging reach for: the buses, the connection, and the
- * console commands run in the process of the test.
- */
 abstract class SharedKernelTestCase extends KernelTestCase
 {
     protected function commands(): CommandBus
@@ -59,9 +55,6 @@ abstract class SharedKernelTestCase extends KernelTestCase
         return $tester;
     }
 
-    /**
-     * Runs a worker in this process for a bounded number of messages and a bounded time.
-     */
     protected function consume(string $transport, int $limit, int $timeLimit = 30): CommandTester
     {
         try {
@@ -77,16 +70,11 @@ abstract class SharedKernelTestCase extends KernelTestCase
         }
     }
 
-    /**
-     * The command adds its limits as listeners of the kernel's dispatcher, which a second run in
-     * the same process would inherit; each run starts without the limits of the runs before it.
-     */
     private function removeWorkerLimits(): void
     {
         $dispatcher = self::getContainer()->get('event_dispatcher');
         foreach ($dispatcher->getListeners() as $eventName => $listeners) {
             foreach ($listeners as $listener) {
-                // A dispatcher that traces wraps the listeners it has called.
                 $callable = $listener instanceof WrappedListener ? $listener->getWrappedListener() : $listener;
                 $object = \is_array($callable) ? $callable[0] : null;
                 if ($object instanceof StopWorkerOnMessageLimitListener || $object instanceof StopWorkerOnTimeLimitListener) {
@@ -96,9 +84,6 @@ abstract class SharedKernelTestCase extends KernelTestCase
         }
     }
 
-    /**
-     * A service the tests of the shared kernel register in config/services_test.yaml.
-     */
     protected function service(string $id): object
     {
         $service = self::getContainer()->get($id);

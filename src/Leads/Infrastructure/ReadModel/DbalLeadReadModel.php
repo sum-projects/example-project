@@ -10,7 +10,6 @@ use Doctrine\DBAL\Connection;
 
 final readonly class DbalLeadReadModel implements LeadReadModel
 {
-    // UTC whatever the time zone of the session; the column keeps an instant.
     private const string COLUMNS = <<<'SQL'
         id, first_name, last_name, email, company_name, source, status, owner_id,
         (estimated_value ->> 'amount')::bigint AS estimated_value_amount,
@@ -47,7 +46,6 @@ final readonly class DbalLeadReadModel implements LeadReadModel
         }
 
         if (null !== $query->ownerId) {
-            // The identifier may be upper case; the column is a uuid.
             $conditions[] = 'owner_id = CAST(:ownerId AS uuid)';
             $parameters['ownerId'] = $query->ownerId;
         }

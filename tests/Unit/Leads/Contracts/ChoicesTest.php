@@ -10,9 +10,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Validator\Constraints\Choice;
 
-/**
- * The contracts may not name an enum of the domain, so they repeat its values.
- */
 final class ChoicesTest extends TestCase
 {
     /**

@@ -53,7 +53,6 @@ final class DomainEventsTest extends SharedKernelTestCase
         $id = $this->uuid();
         $this->commands()->dispatch(new WriteNote($id, 'hello'));
 
-        // A second command that changes nothing must not publish the first one again.
         $this->commands()->dispatch(new EditNote($id, 'hello'));
 
         self::assertCount(1, FixtureSchema::audit($this->connection()));

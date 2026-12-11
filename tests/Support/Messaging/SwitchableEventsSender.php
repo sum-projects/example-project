@@ -5,10 +5,6 @@ namespace App\Tests\Support\Messaging;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 
-/**
- * The sender of the relay towards the broker, with a switch: when it is on, sending fails with an
- * error that says nothing about the broker.
- */
 final readonly class SwitchableEventsSender implements SenderInterface
 {
     public function __construct(

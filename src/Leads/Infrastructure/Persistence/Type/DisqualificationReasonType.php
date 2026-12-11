@@ -9,9 +9,6 @@ use Doctrine\DBAL\Types\Exception\InvalidType;
 use Doctrine\DBAL\Types\Exception\ValueNotConvertible;
 use Doctrine\DBAL\Types\Type;
 
-/**
- * A nullable value object, so not an embeddable (ADR 0021): one VARCHAR(500) column.
- */
 final class DisqualificationReasonType extends Type
 {
     private const string NAME = 'leads_disqualification_reason';

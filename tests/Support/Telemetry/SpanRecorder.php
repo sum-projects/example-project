@@ -8,9 +8,6 @@ use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
 use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
 use OpenTelemetry\SDK\Trace\TracerProvider;
 
-/**
- * A real SDK tracer whose finished spans stay in memory. Nothing is registered globally.
- */
 final readonly class SpanRecorder
 {
     private function __construct(private InMemoryExporter $exporter, private TracerProvider $provider)
@@ -30,8 +27,6 @@ final readonly class SpanRecorder
     }
 
     /**
-     * Runs the work inside an active root span and detaches it afterwards, whatever happens.
-     *
      * @template T
      *
      * @param non-empty-string $name
@@ -53,7 +48,7 @@ final readonly class SpanRecorder
     }
 
     /**
-     * @return list<SpanDataInterface> in the order they ended
+     * @return list<SpanDataInterface>
      */
     public function spans(): array
     {
@@ -68,7 +63,7 @@ final readonly class SpanRecorder
     }
 
     /**
-     * @return list<SpanDataInterface> the spans that were not the root span of the work
+     * @return list<SpanDataInterface>
      */
     public function spansBelow(string $rootName): array
     {

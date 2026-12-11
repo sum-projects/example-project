@@ -10,11 +10,6 @@ use App\Tests\Support\Database\RefusedBegin;
 use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\MessagingTestCase;
 
-/**
- * BEGIN fails with an error that DBAL does not take for a lost connection. DBAL has raised its
- * nesting level by then, and a worker that goes on with a connection that believes it is inside a
- * transaction fails every command after this one.
- */
 final class FailedBeginTest extends MessagingTestCase
 {
     protected function setUp(): void
@@ -40,7 +35,6 @@ final class FailedBeginTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNote($this->uuid(), 'hello'));
         } catch (\Throwable) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));
@@ -69,7 +63,6 @@ final class FailedBeginTest extends MessagingTestCase
         try {
             $this->queries()->ask(new FindNote($id), NoteView::class);
         } catch (\Throwable) {
-            // Expected.
         }
 
         $view = $this->queries()->ask(new FindNote($id), NoteView::class);

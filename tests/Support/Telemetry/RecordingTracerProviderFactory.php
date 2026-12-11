@@ -15,9 +15,6 @@ final readonly class RecordingTracerProviderFactory
     {
     }
 
-    /**
-     * @param bool $batched spans leave when the flusher asks, as in production, and not when they end
-     */
     public function create(bool $disabled, bool $batched = false): TracerProviderInterface
     {
         if ($disabled) {

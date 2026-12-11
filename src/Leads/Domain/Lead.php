@@ -21,10 +21,6 @@ use App\Shared\Domain\Email;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 
-/*
- * When an operation breaks several rules at once, the first in this order is reported:
- * the lead is closed, its status is wrong, it has no owner, the value is wrong.
- */
 final class Lead extends AggregateRoot
 {
     public private(set) LeadStatus $status = LeadStatus::New;
@@ -37,7 +33,6 @@ final class Lead extends AggregateRoot
 
     public private(set) \DateTimeImmutable $updatedAt;
 
-    // The optimistic lock. Persistence advances it, never the aggregate.
     public private(set) int $version = 1;
 
     private function __construct(
@@ -133,10 +128,6 @@ final class Lead extends AggregateRoot
         $this->record(new LeadDisqualified($this->id, $reason, $now));
     }
 
-    /**
-     * The identifiers are those of the customer and the deal that will be created from this lead.
-     * Only the event carries them: the customer and the deal know the lead they came from.
-     */
     public function convert(CustomerId $customerId, DealId $dealId, Clock $clock): void
     {
         $this->guardNotClosed();
@@ -145,7 +136,6 @@ final class Lead extends AggregateRoot
             throw LeadNotQualified::becauseInStatus($this->status);
         }
 
-        // The way to this status leads through an owner and an estimated value, and neither is ever taken away.
         \assert(null !== $this->ownerId);
         \assert(null !== $this->estimatedValue);
 

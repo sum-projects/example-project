@@ -2,14 +2,10 @@
 
 namespace App\Tests\Support\Structure;
 
-/**
- * What the structure tests ask of the source tree. The top-level directories of src/ are the
- * modules, Shared and Delivery; each of them wires itself and owns the schema named after it.
- */
 final readonly class ModuleStructure
 {
     /**
-     * @return list<string> the absolute paths of the top-level directories of src/
+     * @return list<string>
      */
     public static function directories(): array
     {
@@ -28,17 +24,12 @@ final readonly class ModuleStructure
         return false === $files ? [] : $files;
     }
 
-    /**
-     * The schema of a module, as the Makefile derives it: Leads is leads, CustomerCare is customer_care.
-     */
     public static function schemaOf(string $directoryName): string
     {
         return strtolower((string) preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', $directoryName));
     }
 
     /**
-     * The top-level directory of src/ a class lives in, or null for a class outside of it.
-     *
      * @param class-string|string $class
      */
     public static function directoryOfClass(string $class): ?string
@@ -51,10 +42,6 @@ final readonly class ModuleStructure
         return is_dir(\dirname(__DIR__, 3).'/src/'.$parts[1]) ? $parts[1] : null;
     }
 
-    /**
-     * Whether a PHP file of the directory puts a #[Route] attribute on a class or a method.
-     * Comments and strings do not count: the code is read as PHP reads it.
-     */
     public static function hasController(string $directory): bool
     {
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
@@ -104,9 +91,6 @@ final readonly class ModuleStructure
         return false;
     }
 
-    /**
-     * The code of a migration without its comments: what is left is what runs.
-     */
     public static function withoutComments(string $code): string
     {
         $kept = '';
@@ -120,9 +104,6 @@ final readonly class ModuleStructure
     }
 
     /**
-     * The schemas, of those given, that a migration refers to: by qualifying a name with one
-     * (`leads.lead`) or by creating, altering or dropping one.
-     *
      * @param list<string> $schemas
      *
      * @return list<string>

@@ -11,7 +11,6 @@ use Symfony\Component\HttpClient\Psr18Client;
 
 final readonly class ElasticsearchClientFactory
 {
-    // Elasticsearch is optional, so a request that is not answered is not worth waiting for.
     private const float TIMEOUT_SECONDS = 1.0;
 
     public function __construct(private TracingHttpClientFactory $tracing)

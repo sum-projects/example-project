@@ -4,10 +4,6 @@ namespace App\Shared\Domain;
 
 use App\Shared\Domain\Failure\CurrencyMismatch;
 
-/*
- * The amount is in minor units and may be zero or negative: whether a value has to
- * be positive is a rule of the aggregate that holds it.
- */
 final readonly class Money
 {
     public function __construct(
@@ -31,7 +27,7 @@ final readonly class Money
     }
 
     /**
-     * @return int<-1, 1> negative when this amount is the smaller one, zero when both are the same
+     * @return int<-1, 1>
      */
     public function compareTo(self $other): int
     {

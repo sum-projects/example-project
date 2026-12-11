@@ -92,9 +92,6 @@ final class IdentifierTest extends TestCase
     }
 }
 
-/**
- * @internal
- */
 final readonly class OtherId extends Identifier
 {
 }

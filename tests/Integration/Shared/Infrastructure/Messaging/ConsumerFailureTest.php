@@ -11,6 +11,8 @@ use App\Tests\Support\Sql;
 
 final class ConsumerFailureTest extends MessagingTestCase
 {
+    private const int FIRST_ATTEMPT_AND_THREE_RETRIES = 4;
+
     protected function setUp(): void
     {
         $this->startMessagingTest();
@@ -32,8 +34,7 @@ final class ConsumerFailureTest extends MessagingTestCase
     {
         $this->failingEventInTheQueue();
 
-        // The first attempt and three retries.
-        $this->consume('tests', 4, 30);
+        $this->consume('tests', self::FIRST_ATTEMPT_AND_THREE_RETRIES, 30);
 
         self::assertCount(1, $this->failedRows());
     }
@@ -41,7 +42,7 @@ final class ConsumerFailureTest extends MessagingTestCase
     public function test_the_failed_row_keeps_the_error_that_stopped_the_message(): void
     {
         $this->failingEventInTheQueue();
-        $this->consume('tests', 4, 30);
+        $this->consume('tests', self::FIRST_ATTEMPT_AND_THREE_RETRIES, 30);
 
         $row = $this->failedRows()[0];
 
@@ -52,7 +53,7 @@ final class ConsumerFailureTest extends MessagingTestCase
     public function test_a_message_that_exhausted_its_retries_is_no_longer_in_the_queue(): void
     {
         $this->failingEventInTheQueue();
-        $this->consume('tests', 4, 30);
+        $this->consume('tests', self::FIRST_ATTEMPT_AND_THREE_RETRIES, 30);
 
         self::assertTrue($this->broker()->isEmpty(self::QUEUE));
     }

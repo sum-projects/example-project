@@ -16,10 +16,6 @@ use App\Shared\Application\QueryBus;
 use App\Tests\Support\Sql;
 use Doctrine\DBAL\Connection;
 
-/**
- * Leads that got to a status through the commands of the contract on the buses, and what a test
- * asks of the database about them.
- */
 trait LeadsThroughTheBus
 {
     abstract protected function commands(): CommandBus;
@@ -38,9 +34,6 @@ trait LeadsThroughTheBus
         return $id;
     }
 
-    /**
-     * A lead that got to the status through the commands of the contract.
-     */
     protected function leadInStatus(LeadStatus $status, string $email = LeadMother::EMAIL): string
     {
         $id = $this->captured(email: $email);

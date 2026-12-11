@@ -41,7 +41,6 @@ final class TransactionTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->connection()));
@@ -79,7 +78,6 @@ final class TransactionTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         self::assertSame($level, $this->connection()->getTransactionNestingLevel());
@@ -97,7 +95,6 @@ final class TransactionTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         self::assertSame([], $this->identityMap());
@@ -108,7 +105,6 @@ final class TransactionTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'again'));
@@ -122,11 +118,9 @@ final class TransactionTest extends SharedKernelTestCase
         $this->commands()->dispatch(new WriteNote($id, 'first'));
 
         try {
-            // The same primary key: the flush fails and closes the entity manager.
             $this->commands()->dispatch(new WriteNote($id, 'second'));
             self::fail('The database should have refused the second note.');
         } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'third'));
@@ -159,7 +153,6 @@ final class TransactionTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->otherConnection()));

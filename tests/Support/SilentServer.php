@@ -2,10 +2,6 @@
 
 namespace App\Tests\Support;
 
-/**
- * A listening socket on the loopback interface that accepts connections and never answers: the
- * way a service behaves when it hangs.
- */
 final class SilentServer
 {
     /**

@@ -7,9 +7,6 @@ use App\Shared\Application\EventHandler;
 use App\Tests\Fixture\Command\AcknowledgeNote;
 use App\Tests\Fixture\Domain\NoteEdited;
 
-/**
- * Breaks Q3: a command inside the handler of a domain event.
- */
 final readonly class DispatchCommandWhenNoteEditedToSentinel implements EventHandler
 {
     public function __construct(

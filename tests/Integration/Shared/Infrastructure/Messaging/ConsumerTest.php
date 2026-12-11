@@ -12,9 +12,6 @@ use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
-/**
- * What a consumer does with an event: through the event bus, as if the module's queue had delivered it.
- */
 final class ConsumerTest extends MessagingTestCase
 {
     protected function setUp(): void
@@ -39,7 +36,6 @@ final class ConsumerTest extends MessagingTestCase
             $this->receive($id, 'another_module');
             self::fail('A consumed event that no handler hears has to fail.');
         } catch (UnrecoverableMessageHandlingException) {
-            // Expected.
         }
 
         self::assertFalse($this->note($id)->acknowledged);

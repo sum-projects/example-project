@@ -6,12 +6,10 @@ use App\Tests\Fixture\Command\WriteNote;
 use App\Tests\Support\MessagingTestCase;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 
-/**
- * A broker that cannot be reached is waited for. Any other error of the relay is retried a few
- * times and then the message goes to the failure transport.
- */
 final class RelayFailureTest extends MessagingTestCase
 {
+    private const int FIRST_ATTEMPT_AND_THREE_RETRIES = 4;
+
     protected function setUp(): void
     {
         $this->startMessagingTest();
@@ -21,8 +19,7 @@ final class RelayFailureTest extends MessagingTestCase
     {
         $this->aNoteIsWaitingInTheOutboxAndTheRelayFails();
 
-        // The first attempt and three retries.
-        $this->consume('outbox', 4, 30);
+        $this->consume('outbox', self::FIRST_ATTEMPT_AND_THREE_RETRIES, 30);
 
         self::assertCount(1, $this->failedRows());
         self::assertSame([], $this->outboxRows());
@@ -32,7 +29,7 @@ final class RelayFailureTest extends MessagingTestCase
     public function test_the_failed_row_of_the_relay_remembers_that_it_came_from_the_outbox(): void
     {
         $this->aNoteIsWaitingInTheOutboxAndTheRelayFails();
-        $this->consume('outbox', 4, 30);
+        $this->consume('outbox', self::FIRST_ATTEMPT_AND_THREE_RETRIES, 30);
 
         $stamp = $this->envelopeOf($this->failedRows()[0])->last(SentToFailureTransportStamp::class);
 

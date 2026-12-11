@@ -6,10 +6,6 @@ use App\Tests\Fixture\Event\NoteStatsPublished;
 use App\Tests\Support\MessagingTestCase;
 use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 
-/**
- * An event that arrives from a module's queue and that no handler hears is a fault. One that is
- * published in this process, or handled on its way out, is not.
- */
 final class UnhandledConsumedEventTest extends MessagingTestCase
 {
     protected function setUp(): void
@@ -19,7 +15,6 @@ final class UnhandledConsumedEventTest extends MessagingTestCase
 
     public function test_a_consumed_event_that_no_handler_listens_to_ends_as_one_row_in_the_failed_transport(): void
     {
-        // The queue is bound to this event and the fixture consumer handles the other one.
         $this->broker()->publish('tests.note_stats.v1', '{"id":"n","count":1,"ratio":0.5,"flag":true,"comment":null}', ['type' => 'tests.note_stats.v1']);
 
         $this->consume('tests', 1, 20);
@@ -36,7 +31,6 @@ final class UnhandledConsumedEventTest extends MessagingTestCase
 
         $this->consume('tests', 1, 20);
 
-        // A retry would put the message back on the queue, with a retry count, and keep it out of `failed`.
         self::assertTrue($this->broker()->isEmpty(self::QUEUE));
         self::assertCount(1, $this->failedRows());
     }

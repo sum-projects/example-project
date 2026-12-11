@@ -6,9 +6,6 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 
-/**
- * What a restart of the database or a failure of the network does to a connection: the server drops it.
- */
 final readonly class LostConnection
 {
     public static function of(Connection $connection): void

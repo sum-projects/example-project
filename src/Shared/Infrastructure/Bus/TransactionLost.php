@@ -2,11 +2,6 @@
 
 namespace App\Shared\Infrastructure\Bus;
 
-/**
- * The transaction a command runs in is gone: the connection was lost and closed, or a rollback
- * failed and left it in a state nobody can vouch for. Whatever the command wrote is not stored and
- * what it would write next must not be, so it stops before it writes anything more.
- */
 final class TransactionLost extends \RuntimeException
 {
     public static function duringQuery(\Throwable $rollbackFailure): self

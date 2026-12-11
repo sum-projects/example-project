@@ -9,14 +9,15 @@ use PHPUnit\Framework\TestCase;
 
 final class TracerProviderFactoryTest extends TestCase
 {
+    private const int MORE_SPANS_THAN_ONE_BATCH = 600;
+
     public function test_more_spans_than_one_batch_are_not_exported_before_the_flush_asks_for_it(): void
     {
         $collector = ServerProcess::http();
         $provider = $this->providerFor($collector);
         $tracer = $provider->getTracer('tests');
 
-        // The batch of the processor is 512 spans; a unit of work may well have more.
-        for ($i = 0; $i < 600; ++$i) {
+        for ($i = 0; $i < self::MORE_SPANS_THAN_ONE_BATCH; ++$i) {
             $tracer->spanBuilder('work')->startSpan()->end();
         }
 

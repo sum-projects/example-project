@@ -2,9 +2,6 @@
 
 namespace App\Tests\Support;
 
-/**
- * A message as the broker delivered it.
- */
 final readonly class ReceivedMessage
 {
     public string $body;

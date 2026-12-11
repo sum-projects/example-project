@@ -18,7 +18,6 @@ final readonly class AcknowledgeNoteHandler implements CommandHandler
     public function __invoke(AcknowledgeNote $command): void
     {
         $this->entities->find(Note::class, $command->id)?->acknowledge();
-        // Every run leaves a trace, so that a test can tell how often the command was handled.
         $this->connection->executeStatement('INSERT INTO tests_audit (entry) VALUES (?)', ['acknowledged:'.$command->id]);
     }
 }

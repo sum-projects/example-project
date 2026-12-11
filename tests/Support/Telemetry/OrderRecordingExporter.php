@@ -6,9 +6,6 @@ use OpenTelemetry\SDK\Common\Future\CancellationInterface;
 use OpenTelemetry\SDK\Common\Future\FutureInterface;
 use OpenTelemetry\SDK\Trace\SpanExporterInterface;
 
-/**
- * Keeps what it exports and notes that an export happened.
- */
 final readonly class OrderRecordingExporter implements SpanExporterInterface
 {
     public function __construct(private RecordedSpans $spans)

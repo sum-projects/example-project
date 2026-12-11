@@ -9,9 +9,6 @@ use App\Tests\Fixture\Query\FindNoteAndLoseConnection;
 use App\Tests\Fixture\Query\NoteView;
 use Doctrine\ORM\EntityManagerInterface;
 
-/**
- * Changes an aggregate, then asks a query whose transaction cannot be rolled back.
- */
 final readonly class WriteNoteAfterAQueryLostTheConnectionHandler implements CommandHandler
 {
     public function __construct(

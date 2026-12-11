@@ -52,7 +52,6 @@ final class ValidationTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNote($this->uuid(), ''));
         } catch (ValidationFailed) {
-            // Expected.
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->connection()));
@@ -67,7 +66,6 @@ final class ValidationTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNote('not-a-uuid', 'hello'));
         } catch (ValidationFailed) {
-            // Expected.
         }
 
         self::assertSame($level, $this->connection()->getTransactionNestingLevel());

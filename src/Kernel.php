@@ -13,9 +13,6 @@ final class Kernel extends BaseKernel
     use MicroKernelTrait;
 
     /**
-     * Restricts APP_ENV to these values. Declaring them up front also keeps the
-     * generated config/reference.php identical whichever environment compiled last.
-     *
      * @return list<string>
      */
     private function getAllowedEnvs(): array
@@ -23,10 +20,6 @@ final class Kernel extends BaseKernel
         return ['prod', 'dev', 'test'];
     }
 
-    /**
-     * What every module relies on and none configures: the bus a handler joins by its marker
-     * interface and the registry of integration event names.
-     */
     #[\Override]
     protected function build(ContainerBuilder $container): void
     {

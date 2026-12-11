@@ -17,10 +17,6 @@ use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 use App\Tests\Support\FixedClock;
 
-/**
- * Leads that reached their status through the operations of the aggregate, one hour per step,
- * and have no unreleased events, like a lead that was loaded.
- */
 final readonly class LeadMother
 {
     public const string ID = '0193a1b2-0000-7000-8000-000000000001';
@@ -36,9 +32,6 @@ final readonly class LeadMother
     public const string QUALIFIED_AT = '2026-11-14T13:00:00Z';
     public const string CLOSED_AT = '2026-11-14T14:00:00Z';
 
-    /**
-     * A new lead that nobody owns yet.
-     */
     public static function new(string $id = self::ID, string $email = self::EMAIL): Lead
     {
         $lead = Lead::capture(
@@ -90,9 +83,6 @@ final readonly class LeadMother
         return self::stored($lead);
     }
 
-    /**
-     * Disqualified straight after the capture, so it never had an owner.
-     */
     public static function disqualified(): Lead
     {
         $lead = self::new();

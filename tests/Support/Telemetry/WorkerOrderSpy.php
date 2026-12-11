@@ -6,10 +6,6 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 
-/**
- * Notes the moment the worker announces that a message is handled or failed. The worker
- * acknowledges the message after that announcement, so whatever is noted later happened after it.
- */
 final readonly class WorkerOrderSpy
 {
     public function __construct(private RecordedSpans $spans)

@@ -5,10 +5,6 @@ namespace App\Tests\Fixture\Domain;
 use App\Shared\Domain\AggregateRoot;
 use Doctrine\ORM\Mapping as ORM;
 
-/**
- * The aggregate of the shared kernel's tests: it records domain events and carries a version.
- * Its table is created by the test inside the test's transaction.
- */
 #[ORM\Entity]
 #[ORM\Table(name: 'tests_note')]
 final class Note extends AggregateRoot
@@ -51,9 +47,6 @@ final class Note extends AggregateRoot
         $this->record(new NoteEdited($this->id, $text, new \DateTimeImmutable('2026-01-01T00:00:01+00:00')));
     }
 
-    /**
-     * A change that records nothing.
-     */
     public function acknowledge(): void
     {
         $this->acknowledged = true;
