@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\Delivery\:
+        resource: '../'
+        exclude:
+            - '../config/'
+            # Values, not services.
+            - '../Api/Problem.php'
+            - '../Api/ResourceId.php'
+            - '../Api/Leads/Request/'
+
+    # Before the resolver of route attributes (priority 100), which would hand the controller the raw string.
+    App\Delivery\Api\ResourceIdValueResolver:
+        autoconfigure: false
+        tags:
+            - { name: controller.argument_value_resolver, priority: 150 }

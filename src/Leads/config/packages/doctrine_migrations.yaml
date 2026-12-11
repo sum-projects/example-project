@@ -1,0 +1,3 @@
+doctrine_migrations:
+    migrations_paths:
+        'App\Leads\Infrastructure\Persistence\Migrations': '%kernel.project_dir%/src/Leads/Infrastructure/Persistence/Migrations'

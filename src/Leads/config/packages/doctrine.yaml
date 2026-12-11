@@ -1,0 +1,13 @@
+doctrine:
+    dbal:
+        types:
+            leads_lead_id: App\Leads\Infrastructure\Persistence\Type\LeadIdType
+            leads_company_name: App\Leads\Infrastructure\Persistence\Type\CompanyNameType
+            leads_disqualification_reason: App\Leads\Infrastructure\Persistence\Type\DisqualificationReasonType
+    orm:
+        mappings:
+            Leads:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Leads/Infrastructure/Persistence/Mapping'
+                prefix: App\Leads\Domain
