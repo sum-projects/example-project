@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional infection audit qa
+.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz infection audit qa
 
 MAKEFLAGS += --no-print-directory
 PHP := docker compose exec php
@@ -96,6 +96,17 @@ test-functional: test-db ## Run the functional suite
 # Tests run against app_test, whose schema comes from the same migrations.
 test-db:
 	$(PHP) bin/console doctrine:migrations:migrate --env=test --no-interaction --allow-no-migration --quiet
+
+# Schemathesis generates requests from the OpenAPI description and checks every answer against it
+# (ADR 0025). It shares the network of the php container, where Caddy serves localhost over HTTPS with
+# its own certificate authority. A schema cannot state every rule on values (an active currency, no
+# control characters), so a valid-looking request that the API refuses with a 422 is no failure.
+SCHEMATHESIS_IMAGE := schemathesis/schemathesis:4.35.3
+PHP_CONTAINER = $(shell docker compose ps -q php)
+
+api-fuzz: ## Fuzz the Api channel from its OpenAPI description against the running stack
+	docker run --rm --network container:$(PHP_CONTAINER) $(SCHEMATHESIS_IMAGE) run https://localhost/api/doc.json \
+		--tls-verify false --checks all --exclude-checks positive_data_acceptance --max-examples 50 --no-color
 
 infection: ## Run mutation testing on Domain and Application
 	docker compose exec -e XDEBUG_MODE=coverage php vendor/bin/infection --threads=max --no-progress --show-mutations --with-uncovered

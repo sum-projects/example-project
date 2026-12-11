@@ -1,17 +1,12 @@
 <?php declare(strict_types=1);
 
-namespace App\Delivery\Api;
+namespace App\Delivery\Api\Resource;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
-/**
- * Where the channel checks the identifier in a path, once for every endpoint: the route takes any
- * segment, and a malformed identifier addresses nothing, so it is a 400 and not a 404 (ADR 0022).
- * A controller asks for it as `ResourceId $id`, named after the route parameter.
- */
 final readonly class ResourceIdValueResolver implements ValueResolverInterface
 {
     /**
@@ -24,8 +19,8 @@ final readonly class ResourceIdValueResolver implements ValueResolverInterface
             return [];
         }
 
-        $value = $request->attributes->get($argument->getName());
-        $id = \is_string($value) ? ResourceId::tryFromString($value) : null;
+        $routeParameter = $request->attributes->get($argument->getName());
+        $id = \is_string($routeParameter) ? ResourceId::tryFromString($routeParameter) : null;
 
         return [$id ?? throw new BadRequestHttpException('The identifier in the path is not a UUID v7.')];
     }

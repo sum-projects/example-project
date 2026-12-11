@@ -128,4 +128,11 @@ final class GetAndListLeadsEndpointTest extends ApiTestCase
         self::assertSame('/api/v1/leads', $problem['instance']);
         self::assertSame([['property' => 'status', 'message' => 'The value you selected is not a valid choice.']], $problem['violations']);
     }
+
+    public function test_a_filter_given_empty_is_a_422_that_names_the_filter(): void
+    {
+        $this->request('GET', '/api/v1/leads?status=');
+
+        self::assertSame([['property' => 'status', 'message' => 'The value you selected is not a valid choice.']], $this->problem(422)['violations']);
+    }
 }

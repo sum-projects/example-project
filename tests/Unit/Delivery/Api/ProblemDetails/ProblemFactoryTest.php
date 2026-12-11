@@ -1,8 +1,8 @@
 <?php declare(strict_types=1);
 
-namespace App\Tests\Unit\Delivery\Api;
+namespace App\Tests\Unit\Delivery\Api\ProblemDetails;
 
-use App\Delivery\Api\ProblemFactory;
+use App\Delivery\Api\ProblemDetails\ProblemFactory;
 use App\Shared\Application\Failure\ConcurrentModification;
 use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Application\Failure\Violation;
@@ -22,9 +22,6 @@ use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 
-/**
- * Every row of the table in ADR 0022, and the shape of what is said about it.
- */
 final class ProblemFactoryTest extends TestCase
 {
     private const string PATH = '/api/v1/leads/0193a1b2';
@@ -213,7 +210,7 @@ final class ProblemFactoryTest extends TestCase
         self::assertSame(500, $problem->status);
         self::assertNull($problem->detail);
         self::assertSame(self::PATH, $problem->instance);
-        self::assertStringNotContainsString('hunter2', (string) json_encode($problem->toArray()));
+        self::assertStringNotContainsString('hunter2', (string) json_encode($problem->jsonSerialize()));
     }
 
     public function test_the_document_has_its_members_in_the_order_of_the_rfc_and_omits_what_it_does_not_have(): void
@@ -221,8 +218,8 @@ final class ProblemFactoryTest extends TestCase
         $withViolations = new ProblemFactory()->create(ValidationFailed::withViolations([new Violation('email', 'Bad.')]), '/api/v1/leads');
         $unexpected = new ProblemFactory()->create(new \LogicException('x'), '/api/v1/leads');
 
-        self::assertSame(['type', 'title', 'status', 'detail', 'instance', 'violations'], array_keys($withViolations->toArray()));
-        self::assertSame([['property' => 'email', 'message' => 'Bad.']], $withViolations->toArray()['violations']);
-        self::assertSame(['type', 'title', 'status', 'instance'], array_keys($unexpected->toArray()));
+        self::assertSame(['type', 'title', 'status', 'detail', 'instance', 'violations'], array_keys($withViolations->jsonSerialize()));
+        self::assertSame([['property' => 'email', 'message' => 'Bad.']], $withViolations->jsonSerialize()['violations']);
+        self::assertSame(['type', 'title', 'status', 'instance'], array_keys($unexpected->jsonSerialize()));
     }
 }

@@ -4,51 +4,47 @@ namespace App\Tests\Support;
 
 use App\Shared\Application\CommandBus;
 use App\Shared\Application\QueryBus;
+use App\Shared\Application\UuidFactory;
 use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\Leads\LeadsThroughTheBus;
 use Doctrine\DBAL\Connection;
+use Osteel\OpenApi\Testing\ValidatorBuilder;
+use Osteel\OpenApi\Testing\ValidatorInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\RouterInterface;
 
-/**
- * The tests of a channel over the kernel browser. The browser reboots the kernel before every
- * request, which would drop the connection and the transaction that the test rolls back; here it
- * keeps the kernel, so that the requests and the test see the same database state and the test
- * leaves nothing behind.
- */
 abstract class ApiTestCase extends WebTestCase
 {
     use ClockSensitiveTrait;
     use LeadsThroughTheBus;
 
+    private const string DOCUMENTED_PATH_PREFIX = '/api/v1/';
+
+    private static ?ValidatorInterface $openApiContract = null;
+
     protected KernelBrowser $client;
-
-    /**
-     * Not the trait RollsBackTransaction: it rolls back in an #[After] method, which runs after
-     * tearDown(), when getContainer() would boot the kernel again and createClient() of the next
-     * test would refuse to boot it a second time.
-     */
-    protected function tearDown(): void
-    {
-        $connection = $this->connection();
-        while ($connection->isTransactionActive()) {
-            $connection->rollBack();
-        }
-
-        parent::tearDown();
-    }
 
     protected function setUp(): void
     {
         self::mockTime(LeadMother::CAPTURED_AT);
         $this->client = self::createClient();
-        $this->client->disableReboot();
+        $this->keepOneKernelSoTheRolledBackTransactionSpansEveryRequest();
         $this->connection()->beginTransaction();
     }
 
+    protected function tearDown(): void
+    {
+        $this->rollBackBeforeTheKernelShutsDown();
+
+        parent::tearDown();
+    }
+
     /**
-     * @param array<string, mixed>|list<mixed>|null $body sent as JSON
+     * @param array<string, mixed>|list<mixed>|null $body
      */
     protected function request(string $method, string $uri, ?array $body = null): void
     {
@@ -62,7 +58,10 @@ abstract class ApiTestCase extends WebTestCase
             $server['CONTENT_TYPE'] = $contentType;
         }
 
+        $contract = $this->openApiContract();
         $this->client->request($method, $uri, server: $server, content: $content);
+
+        $this->assertTheExchangeHonours($contract);
     }
 
     protected function responseStatus(): int
@@ -81,21 +80,17 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * The body of the answer, which must be a JSON object.
-     *
      * @return array<string, mixed>
      */
     protected function body(): array
     {
         $body = json_decode($this->content(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($body);
+        self::assertIsArray($body, 'The body is a JSON object.');
 
         return array_combine(array_map(strval(...), array_keys($body)), $body);
     }
 
     /**
-     * Asserts that the answer is the problem details of the status, and returns them.
-     *
      * @return array<string, mixed>
      */
     protected function problem(int $status): array
@@ -107,8 +102,6 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * The rows of a list in a body, such as the violations of a problem or the items of a page.
-     *
      * @return list<array<string, mixed>>
      */
     protected static function rows(mixed $list): array
@@ -124,8 +117,6 @@ abstract class ApiTestCase extends WebTestCase
     }
 
     /**
-     * The property of each violation of a problem.
-     *
      * @param array<string, mixed> $problem
      *
      * @return list<string>
@@ -152,6 +143,57 @@ abstract class ApiTestCase extends WebTestCase
 
     protected function uuid(): string
     {
-        return \Symfony\Component\Uid\Uuid::v7()->toRfc4122();
+        return self::getContainer()->get(UuidFactory::class)->create();
+    }
+
+    private function keepOneKernelSoTheRolledBackTransactionSpansEveryRequest(): void
+    {
+        $this->client->disableReboot();
+    }
+
+    private function rollBackBeforeTheKernelShutsDown(): void
+    {
+        $connection = $this->connection();
+        while ($connection->isTransactionActive()) {
+            $connection->rollBack();
+        }
+    }
+
+    private function assertTheExchangeHonours(ValidatorInterface $contract): void
+    {
+        $request = $this->client->getRequest();
+        $response = $this->client->getResponse();
+        $operationPath = $this->documentedPathOf($request);
+        if (null === $operationPath) {
+            return;
+        }
+
+        $contract->validate($response, $operationPath, $request->getMethod());
+
+        if ($response->isSuccessful()) {
+            $contract->validate($request, $operationPath, $request->getMethod());
+        }
+    }
+
+    private function documentedPathOf(Request $request): ?string
+    {
+        $routeName = $request->attributes->get('_route');
+        $routePath = \is_string($routeName)
+            ? self::getContainer()->get(RouterInterface::class)->getRouteCollection()->get($routeName)?->getPath()
+            : null;
+
+        return null !== $routePath && str_starts_with($routePath, self::DOCUMENTED_PATH_PREFIX) ? $routePath : null;
+    }
+
+    private function openApiContract(): ValidatorInterface
+    {
+        if (null === self::$openApiContract) {
+            $this->client->request('GET', '/api/doc.json');
+            $description = $this->client->getResponse();
+            self::assertSame(Response::HTTP_OK, $description->getStatusCode(), 'The OpenAPI description is served.');
+            self::$openApiContract = ValidatorBuilder::fromJsonString((string) $description->getContent())->getValidator();
+        }
+
+        return self::$openApiContract;
     }
 }

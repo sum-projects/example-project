@@ -6,3 +6,16 @@ api:
     type: attribute
     prefix: /api/v1
     name_prefix: api_
+
+# The OpenAPI description of the channel, in every environment.
+api_doc_json:
+    path: /api/doc.json
+    methods: GET
+    controller: nelmio_api_doc.controller.swagger_json
+
+when@dev:
+    # A browsable UI over the description, in development only.
+    api_doc_ui:
+        path: /api/doc
+        methods: GET
+        controller: nelmio_api_doc.controller.swagger_ui

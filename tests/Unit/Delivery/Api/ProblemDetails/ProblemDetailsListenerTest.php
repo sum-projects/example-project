@@ -1,16 +1,18 @@
 <?php declare(strict_types=1);
 
-namespace App\Tests\Unit\Delivery\Api;
+namespace App\Tests\Unit\Delivery\Api\ProblemDetails;
 
-use App\Delivery\Api\ProblemDetailsListener;
-use App\Delivery\Api\ProblemFactory;
+use App\Delivery\Api\ProblemDetails\ProblemDetailsListener;
+use App\Delivery\Api\ProblemDetails\ProblemFactory;
 use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Application\Failure\Violation;
+use App\Tests\Support\JsonReplies;
 use App\Tests\Support\TestFailures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -49,6 +51,13 @@ final class ProblemDetailsListenerTest extends TestCase
         self::assertSame(405, $response?->getStatusCode());
         self::assertSame('GET, POST', $response->headers->get('Allow'));
         self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
+    }
+
+    public function test_a_header_given_as_a_list_of_values_is_kept_as_one_joined_value(): void
+    {
+        $event = $this->handle(Request::create('/api/v1/leads'), new HttpException(429, 'Slow down.', headers: ['Link' => ['</a>', '</b>']]));
+
+        self::assertSame('</a>, </b>', $event->getResponse()?->headers->get('Link'));
     }
 
     public function test_a_server_error_of_the_framework_keeps_its_status_and_its_headers_and_has_no_detail(): void
@@ -145,7 +154,7 @@ final class ProblemDetailsListenerTest extends TestCase
     {
         $event = new ExceptionEvent(self::createStub(HttpKernelInterface::class), $request, $type, $throwable);
 
-        new ProblemDetailsListener(new ProblemFactory())($event);
+        new ProblemDetailsListener(new ProblemFactory(), JsonReplies::renderer())($event);
 
         return $event;
     }

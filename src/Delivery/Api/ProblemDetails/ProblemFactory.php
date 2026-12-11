@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace App\Delivery\Api;
+namespace App\Delivery\Api\ProblemDetails;
 
 use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Application\Failure\Violation;
@@ -13,23 +13,21 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 
-/**
- * What a client is told about a throwable (docs/04-api.md, "Errors"; ADR 0022).
- */
 final readonly class ProblemFactory
 {
     private const string BASE_URI = 'https://crm.example/problems/';
+    private const string NO_FAILURE_CODE = 'about:blank';
     private const string VALIDATION_DETAIL = 'The request contains invalid values.';
+    private const string CLASS_NAME_IN_A_TYPE_MESSAGE = '/(?<=of type )\\\\?\w+(?:\\\\\w+)+/';
 
     /**
-     * @param array<string, string> $requestProperties the name in the request of each property of the command
-     *                                                 or query, where the two differ; declared by the route
+     * @param array<string, string> $requestNameByProperty
      */
-    public function create(\Throwable $throwable, string $instance, array $requestProperties = []): Problem
+    public function create(\Throwable $throwable, string $instance, array $requestNameByProperty = []): Problem
     {
         if ($throwable instanceof ValidationFailed) {
             return $this->validationFailed($instance, array_map(
-                static fn (Violation $violation): Violation => new Violation($requestProperties[$violation->property] ?? $violation->property, $violation->message),
+                static fn (Violation $violation): Violation => new Violation($requestNameByProperty[$violation->property] ?? $violation->property, $violation->message),
                 $throwable->violations,
             ));
         }
@@ -37,8 +35,7 @@ final readonly class ProblemFactory
         if ($throwable instanceof HttpExceptionInterface && $throwable->getPrevious() instanceof ValidationFailedException) {
             $violations = [];
             foreach ($throwable->getPrevious()->getViolations() as $violation) {
-                // A type that is a class of the channel is "object" to the client.
-                $message = preg_replace('/(?<=of type )\\\\?\w+(?:\\\\\w+)+/', 'object', (string) $violation->getMessage());
+                $message = preg_replace(self::CLASS_NAME_IN_A_TYPE_MESSAGE, 'object', (string) $violation->getMessage());
                 $violations[] = new Violation($violation->getPropertyPath(), $message ?? '');
             }
 
@@ -48,20 +45,41 @@ final readonly class ProblemFactory
         }
 
         if ($throwable instanceof Failure && null !== ($status = $this->statusOf($throwable))) {
-            return new Problem(self::BASE_URI.$throwable->failureCode, $this->words($throwable->failureCode), $status, $throwable->getMessage(), $instance);
+            return new Problem(
+                type: self::BASE_URI.$throwable->failureCode,
+                title: $this->words($throwable->failureCode),
+                status: $status,
+                instance: $instance,
+                detail: $throwable->getMessage(),
+                violations: null,
+            );
         }
 
         if ($throwable instanceof HttpExceptionInterface) {
             $status = $throwable->getStatusCode();
 
-            // A server error tells the client nothing of what went wrong, whatever its status. Nor does the
-            // router: its message repeats the absolute URL as the application sees it and the Referer.
-            $detail = $status >= 500 || $throwable->getPrevious() instanceof RoutingException ? null : $throwable->getMessage();
+            $isServerError = $status >= Response::HTTP_INTERNAL_SERVER_ERROR;
+            $isRoutingError = $throwable->getPrevious() instanceof RoutingException;
+            $detail = $isServerError || $isRoutingError ? null : $throwable->getMessage();
 
-            return new Problem('about:blank', Response::$statusTexts[$status] ?? 'Error', $status, $detail, $instance);
+            return new Problem(
+                type: self::NO_FAILURE_CODE,
+                title: Response::$statusTexts[$status] ?? 'Error',
+                status: $status,
+                instance: $instance,
+                detail: $detail,
+                violations: null,
+            );
         }
 
-        return new Problem('about:blank', Response::$statusTexts[Response::HTTP_INTERNAL_SERVER_ERROR], Response::HTTP_INTERNAL_SERVER_ERROR, null, $instance);
+        return new Problem(
+            type: self::NO_FAILURE_CODE,
+            title: Response::$statusTexts[Response::HTTP_INTERNAL_SERVER_ERROR],
+            status: Response::HTTP_INTERNAL_SERVER_ERROR,
+            instance: $instance,
+            detail: null,
+            violations: null,
+        );
     }
 
     /**
@@ -69,7 +87,14 @@ final readonly class ProblemFactory
      */
     private function validationFailed(string $instance, array $violations): Problem
     {
-        return new Problem(self::BASE_URI.ValidationFailed::CODE, $this->words(ValidationFailed::CODE), Response::HTTP_UNPROCESSABLE_ENTITY, self::VALIDATION_DETAIL, $instance, $violations);
+        return new Problem(
+            type: self::BASE_URI.ValidationFailed::CODE,
+            title: $this->words(ValidationFailed::CODE),
+            status: Response::HTTP_UNPROCESSABLE_ENTITY,
+            instance: $instance,
+            detail: self::VALIDATION_DETAIL,
+            violations: $violations,
+        );
     }
 
     private function statusOf(Failure $failure): ?int

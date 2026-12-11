@@ -1,12 +1,9 @@
 <?php declare(strict_types=1);
 
-namespace App\Delivery\Api;
+namespace App\Delivery\Api\Resource;
 
 use Symfony\Component\Uid\UuidV7;
 
-/**
- * The identifier of the resource that a path addresses, known to be a UUID v7 in lower case.
- */
 final readonly class ResourceId
 {
     private function __construct(public string $value)
