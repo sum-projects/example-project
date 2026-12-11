@@ -47,6 +47,16 @@ final class EmailTest extends TestCase
         self::fail('The address was accepted.');
     }
 
+    public function test_an_address_is_at_most_254_characters_long(): void
+    {
+        $domain = str_repeat('b', 63).'.'.str_repeat('c', 63).'.'.str_repeat('d', 57).'.com';
+
+        self::assertSame(254, \strlen(new Email(str_repeat('a', 64).'@'.$domain)->value));
+
+        $this->expectException(InvalidEmail::class);
+        new Email(str_repeat('a', 64).'@'.$domain.'e');
+    }
+
     public function test_the_failure_does_not_repeat_the_address(): void
     {
         try {

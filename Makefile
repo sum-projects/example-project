@@ -43,10 +43,19 @@ migrate: ## Run pending database migrations
 MODULE_SCHEMA = $(shell echo '$(MODULE)' | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr '[:upper:]' '[:lower:]')
 MODULE_MIGRATIONS = src/$(MODULE)/Infrastructure/Persistence/Migrations
 
+# Doctrine filters tables and not schemas, so it wants to create every other module's schema
+# in down(). Those statements are removed, and a migration left without any is no migration.
+define DROP_FOREIGN_SCHEMAS
+file=$$(ls $(MODULE_MIGRATIONS)/Version*.php | tail -n 1); \
+sed -i "/addSql('CREATE SCHEMA /{/'CREATE SCHEMA $(MODULE_SCHEMA)'/!d}" "$$file"; \
+grep -q 'addSql(' "$$file" || { rm "$$file"; echo 'The mapping of $(MODULE) has no changes.'; exit 1; }
+endef
+
 migration: ## Generate a migration for one module from its mapping changes (MODULE=Name)
 	@test -n '$(MODULE)' || { echo 'Usage: make migration MODULE=<Module>'; exit 1; }
 	@test -d '$(MODULE_MIGRATIONS)' || { echo 'No migrations directory: $(MODULE_MIGRATIONS)'; exit 1; }
 	$(PHP) bin/console doctrine:migrations:diff --namespace='App\$(MODULE)\Infrastructure\Persistence\Migrations' --filter-expression='~^$(MODULE_SCHEMA)\.~'
+	@$(DROP_FOREIGN_SCHEMAS)
 	$(PHP) vendor/bin/php-cs-fixer fix $(MODULE_MIGRATIONS) --quiet
 
 messaging-setup: ## Declare the exchanges, queues and bindings on RabbitMQ (safe to repeat)

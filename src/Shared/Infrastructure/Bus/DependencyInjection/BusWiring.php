@@ -6,6 +6,7 @@ use App\Shared\Application\CommandHandler;
 use App\Shared\Application\EventHandler;
 use App\Shared\Application\QueryHandler;
 use App\Shared\Domain\DomainEvent;
+use App\Shared\Infrastructure\Bus\UniqueIndexFailures;
 use App\Shared\Infrastructure\Messaging\Transports;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -35,6 +36,10 @@ final readonly class BusWiring implements CompilerPassInterface
         foreach (self::BUSES as $marker => $bus) {
             $container->registerForAutoconfiguration($marker)->addTag(self::TAG, ['bus' => $bus]);
         }
+
+        // A module registers the failure of each unique index it owns (ADR 0020); the transaction
+        // middleware collects them by this tag.
+        $container->registerForAutoconfiguration(UniqueIndexFailures::class)->addTag('shared.unique_index_failures');
 
         $container->addCompilerPass(new self(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 10);
     }

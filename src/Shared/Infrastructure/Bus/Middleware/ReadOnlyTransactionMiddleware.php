@@ -39,7 +39,9 @@ final readonly class ReadOnlyTransactionMiddleware implements MiddlewareInterfac
         }
 
         try {
-            $this->connection->executeStatement('SET TRANSACTION READ ONLY');
+            // On its own a query reads one snapshot, so that its statements agree with each other (a
+            // count and a page). Inside a command it is a savepoint, whose isolation cannot change.
+            $this->connection->executeStatement(0 === $level ? 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY' : 'SET TRANSACTION READ ONLY');
             $handled = $stack->next()->handle($envelope, $stack);
         } catch (\Throwable $failure) {
             // The failure of the query is the one to report; a rollback that fails on top of it is

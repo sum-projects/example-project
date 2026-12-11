@@ -5,7 +5,9 @@ namespace App\Shared\Infrastructure\Bus\Middleware;
 use App\Shared\Application\Failure\ConcurrentModification;
 use App\Shared\Infrastructure\Bus\CommandTransaction;
 use App\Shared\Infrastructure\Bus\NestedCommandDispatch;
+use App\Shared\Infrastructure\Bus\UniqueIndexes;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use Doctrine\Persistence\ManagerRegistry;
@@ -31,6 +33,7 @@ final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
         private readonly Connection $connection,
         private readonly LoggerInterface $logger,
         private readonly CommandTransaction $transaction,
+        private readonly UniqueIndexes $uniqueIndexes,
     ) {
     }
 
@@ -60,7 +63,15 @@ final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
             } catch (\Throwable $e) {
                 $this->rollBackTo($level);
 
-                throw $this->lostRace($e) ? ConcurrentModification::duringWrite($e) : $e;
+                if ($this->lostRace($e)) {
+                    throw ConcurrentModification::duringWrite($e);
+                }
+
+                // Without the database error as previous: PostgreSQL repeats the value in it (ADR 0020).
+                $violation = $this->uniqueViolation($e);
+                $failure = null === $violation ? null : $this->uniqueIndexes->failureOf($violation);
+
+                throw $failure ?? $e;
             }
         } finally {
             $this->registry->getManager()->clear();
@@ -96,11 +107,19 @@ final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
 
     private function lostRace(\Throwable $e): bool
     {
-        if ($e instanceof HandlerFailedException) {
-            $e = array_first($e->getWrappedExceptions()) ?? $e;
-        }
+        return $this->unwrapped($e) instanceof OptimisticLockException;
+    }
 
-        return $e instanceof OptimisticLockException;
+    private function uniqueViolation(\Throwable $e): ?UniqueConstraintViolationException
+    {
+        $e = $this->unwrapped($e);
+
+        return $e instanceof UniqueConstraintViolationException ? $e : null;
+    }
+
+    private function unwrapped(\Throwable $e): \Throwable
+    {
+        return $e instanceof HandlerFailedException ? array_first($e->getWrappedExceptions()) ?? $e : $e;
     }
 
     private function discardIfClosed(): void

@@ -69,6 +69,11 @@ final class IdentifierTest extends TestCase
         self::fail('The value was accepted.');
     }
 
+    public function test_an_identifier_converts_to_its_value(): void
+    {
+        self::assertSame(self::UUID, (string) SalesRepId::fromString(self::UUID));
+    }
+
     public function test_identifiers_of_one_kind_are_equal_by_value(): void
     {
         $id = SalesRepId::fromString(self::UUID);

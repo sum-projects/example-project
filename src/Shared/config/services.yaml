@@ -8,8 +8,11 @@ services:
     # Shared\Domain and Shared\Application hold base classes and interfaces, not services.
     App\Shared\Infrastructure\:
         resource: '../Infrastructure/'
-        # Migrations are loaded by the migrations library, not by the container.
-        exclude: '../Infrastructure/Persistence/Migrations/'
+        # Migrations are loaded by the migrations library, not by the container; the types are
+        # created by DBAL, not by the container.
+        exclude:
+            - '../Infrastructure/Persistence/Migrations/'
+            - '../Infrastructure/Persistence/Type/'
 
     App\Shared\UserInterface\:
         resource: '../UserInterface/'

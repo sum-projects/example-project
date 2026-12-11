@@ -1,0 +1,8 @@
+# The DBAL types of the shared kernel's value objects (ADR 0021). A module registers the types of
+# its own identifiers in its own config/packages/doctrine.yaml.
+doctrine:
+    dbal:
+        types:
+            sales_rep_id: App\Shared\Infrastructure\Persistence\Type\SalesRepIdType
+            email: App\Shared\Infrastructure\Persistence\Type\EmailType
+            money: App\Shared\Infrastructure\Persistence\Type\MoneyType
