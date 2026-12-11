@@ -35,7 +35,9 @@ final class CaptureLeadEndpointTest extends ApiTestCase
         $this->request('POST', '/api/v1/leads', ['firstName' => 'Ada', 'lastName' => 'Nowak', 'email' => 'ada@example.com', 'source' => 'website', 'status' => 'converted', 'id' => 'x']);
 
         self::assertSame(201, $this->responseStatus(), $this->content());
-        self::assertSame('new', $this->view($this->body()['id'])->status); // @phpstan-ignore argument.type
+        $capturedId = $this->body()['id'];
+        self::assertIsString($capturedId);
+        self::assertSame('new', $this->view($capturedId)->status);
     }
 
     public function test_an_address_that_an_open_lead_has_is_a_409_with_the_code_of_the_failure(): void

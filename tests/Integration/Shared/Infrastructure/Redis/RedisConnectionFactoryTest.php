@@ -10,9 +10,6 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SilentServer;
 use PHPUnit\Framework\TestCase;
 
-/**
- * The cache pool and the health check connect through one factory, so a URL means the same to both.
- */
 final class RedisConnectionFactoryTest extends TestCase
 {
     private const string SELECT = '["SELECT","3"]';

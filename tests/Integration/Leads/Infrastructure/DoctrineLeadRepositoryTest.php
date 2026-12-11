@@ -107,7 +107,6 @@ final class DoctrineLeadRepositoryTest extends SharedKernelTestCase
         }
 
         self::assertNull($this->connection()->fetchOne('SELECT owner_id FROM leads.lead'));
-        // The command is rolled back with the simulated write of the other request, which ran inside it.
         self::assertSame(1, Sql::int($this->connection(), 'SELECT version FROM leads.lead'));
     }
 

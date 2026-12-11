@@ -8,10 +8,6 @@ use App\Tests\Support\ReceivedMessage;
 use App\Tests\Support\Sql;
 use App\Tests\Support\Telemetry\RecordedSpans;
 
-/**
- * One trace from the command that stores an event to the command the consumer dispatches, over the
- * outbox, the relay and the broker, with an in-memory exporter in place of the collector.
- */
 final class TraceAcrossMessagingTest extends MessagingTestCase
 {
     private const string EVENT = 'tests.note_written.v1';

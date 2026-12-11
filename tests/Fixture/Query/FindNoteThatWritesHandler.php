@@ -5,9 +5,6 @@ namespace App\Tests\Fixture\Query;
 use App\Shared\Application\QueryHandler;
 use Doctrine\DBAL\Connection;
 
-/**
- * A query handler that breaks Q1.
- */
 final readonly class FindNoteThatWritesHandler implements QueryHandler
 {
     public function __construct(private Connection $connection)

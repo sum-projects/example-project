@@ -29,11 +29,6 @@ final class ConvertLeadTest extends LeadsTestCase
         self::assertSame('2026-11-14T14:00:00Z', $view->updatedAt);
     }
 
-    /**
-     * M3 only. The integration event `leads.lead_converted.v1` (LeadConvertedV1) comes with M4: when it does,
-     * replace this test by one that finds one row in `shared.outbox` with that name and the payload of
-     * docs/02-domain-model.md ("Integration events").
-     */
     public function test_converting_a_lead_publishes_nothing_yet(): void
     {
         $id = $this->leadInStatus(LeadStatus::Qualified);

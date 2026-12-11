@@ -11,10 +11,6 @@ use App\Tests\Support\Telemetry\RecordedSpans;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OpenTelemetry\API\Trace\StatusCode;
 
-/**
- * A command that fails on a unique key: the message of the database exception holds the value of
- * the key, and no span of the trace may.
- */
 final class SpansOfAFailingCommandTest extends SharedKernelTestCase
 {
     use OverridesEnvironment;
@@ -37,7 +33,6 @@ final class SpansOfAFailingCommandTest extends SharedKernelTestCase
             $this->commands()->dispatch(new WriteNote($id, 'second'));
             self::fail('The second note should have been refused.');
         } catch (UniqueConstraintViolationException) {
-            // Expected: its message holds the id.
         }
 
         $spans = $this->spans()->all();
@@ -57,7 +52,6 @@ final class SpansOfAFailingCommandTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNote($id, 'second'));
         } catch (UniqueConstraintViolationException) {
-            // Expected.
         }
 
         $commands = array_values(array_filter($this->spans()->all(), static fn ($span): bool => 'command WriteNote' === $span->getName()));

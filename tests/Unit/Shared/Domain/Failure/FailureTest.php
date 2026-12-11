@@ -59,7 +59,6 @@ final class FailureTest extends TestCase
     {
         $this->expectException(\LogicException::class);
 
-        // The declared type forbids an empty code, so only an untyped call can pass one.
         new \ReflectionMethod(TestFailure::class, 'because')->invoke(null, '');
     }
 
@@ -100,9 +99,6 @@ final class FailureTest extends TestCase
     }
 }
 
-/**
- * @internal
- */
 final class TestFailure extends Failure
 {
     /**

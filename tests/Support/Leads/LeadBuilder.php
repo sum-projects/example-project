@@ -18,11 +18,6 @@ use App\Shared\Domain\SalesRepId;
 use App\Tests\Support\FixedClock;
 use Symfony\Component\Uid\Uuid;
 
-/**
- * A lead in any status with any of its optional values, made through the operations of the
- * aggregate, one hour per step from the time of the capture. It has no unreleased events, like a
- * lead that was loaded.
- */
 final class LeadBuilder
 {
     private string $id;
@@ -144,7 +139,6 @@ final class LeadBuilder
             new FixedClock($this->capturedAt),
         );
 
-        // The way to a status leads through an owner; a lead that is disqualified straight away may have none.
         $needsOwner = \in_array($this->status, [LeadStatus::Contacted, LeadStatus::Qualified, LeadStatus::Converted], true);
         $ownerId = $this->ownerId ?? ($needsOwner ? LeadMother::OWNER_ID : null);
         if (null !== $ownerId) {

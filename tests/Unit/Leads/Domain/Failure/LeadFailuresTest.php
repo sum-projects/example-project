@@ -24,9 +24,6 @@ use App\Tests\Support\Leads\LeadMother;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/**
- * The type and the code of a failure are what a client sees of it: the status and the problem type.
- */
 final class LeadFailuresTest extends TestCase
 {
     /**

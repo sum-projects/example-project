@@ -2,9 +2,6 @@
 
 namespace App\Tests\Support\Database;
 
-/**
- * How many of the next BEGINs fail.
- */
 final class BeginFailureSwitch
 {
     public int $failures = 0;

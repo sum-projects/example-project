@@ -6,10 +6,6 @@ use App\Tests\Fixture\Command\WriteNote;
 use App\Tests\Support\MessagingTestCase;
 use App\Tests\Support\Telemetry\RecordedSpans;
 
-/**
- * The spans of a message leave after the worker has announced the message as handled, which is
- * before it acknowledges it, and never in the middle of the handling.
- */
 final class TelemetryFlushTest extends MessagingTestCase
 {
     protected function setUp(): void

@@ -8,10 +8,6 @@ use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
-/**
- * The wire format of integration events (ADR 0013): a JSON object under a stable name, with plain
- * headers. Nothing it writes names a PHP class, and it reads only what the registry names.
- */
 final readonly class IntegrationEventSerializer implements SerializerInterface
 {
     private const string TYPE = 'type';
@@ -31,10 +27,8 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
     {
         $message = $envelope->getMessage();
 
-        // An undecodable message that is sent on again, for a retry, goes back as it came: its own
-        // bytes and headers, so that nothing about it changes on the way.
         if ($message instanceof MessageDecodingFailedException) {
-            /** @var array{body: string, headers?: array<string, string>} $original what the transport handed over */
+            /** @var array{body: string, headers?: array<string, string>} $original */
             $original = $message->encodedEnvelope;
 
             return $original;
@@ -50,8 +44,6 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
                 throw new InvalidArgumentException(\sprintf('Property "%s" of %s is a %s; an integration event carries scalars and null only.', $property, $message::class, get_debug_type($value)));
             }
 
-            // JSON has no infinity and no NaN: such an event cannot be written, and one written by
-            // another client as 1e999 cannot be read back into something that can be written again.
             if (\is_float($value) && !is_finite($value)) {
                 throw new InvalidArgumentException(\sprintf('Property "%s" of %s is not a finite number, which JSON cannot carry.', $property, $message::class));
             }
@@ -59,7 +51,6 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
             $properties[$property] = $value;
         }
 
-        // The sender moves Content-Type out of the headers and into the AMQP property of that name.
         $headers = [self::TYPE => $name, 'Content-Type' => 'application/json'];
 
         if (($id = $envelope->last(MessageIdStamp::class)) instanceof MessageIdStamp) {
@@ -78,15 +69,13 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
         }
 
         return [
-            // An object even when empty, so that the body is always a JSON object.
             'body' => json_encode((object) $properties, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_PRESERVE_ZERO_FRACTION),
             'headers' => $headers,
         ];
     }
 
     /**
-     * @param array<string, mixed> $encodedEnvelope what a transport hands over; a foreign client may
-     *                                              have written anything into it
+     * @param array<string, mixed> $encodedEnvelope
      */
     #[\Override]
     public function decode(array $encodedEnvelope): Envelope
@@ -96,7 +85,6 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
         } catch (MessageDecodingFailedException $e) {
             throw $e;
         } catch (\Throwable $e) {
-            // Whatever goes wrong, the message is undecodable and the transport has to treat it so.
             throw new MessageDecodingFailedException($e->getMessage(), 0, $e);
         }
     }
@@ -183,7 +171,6 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
             $arguments[$parameter->getName()] = $this->coerce($parameter, $name, $properties[$parameter->getName()]);
         }
 
-        // Properties the class does not know stay unread: a compatible addition needs no new version.
         return new $class(...$arguments);
     }
 
@@ -199,7 +186,6 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
         return match ($type->getName()) {
             'string' => \is_string($value) ? $value : throw $this->illTyped($parameter, $name, $type, $value),
             'int' => \is_int($value) ? $value : throw $this->illTyped($parameter, $name, $type, $value),
-            // JSON writes 1.0 as 1.0 and a client may write 1, so an integer is a valid float.
             'float' => match (true) {
                 \is_float($value) && !is_finite($value) => throw new MessageDecodingFailedException(\sprintf('Property "%s" of "%s" is not a finite number.', $parameter->getName(), $name)),
                 \is_int($value) || \is_float($value) => (float) $value,

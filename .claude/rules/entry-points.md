@@ -12,7 +12,7 @@ Before adding an entry point, place it with the selection rule (**E1**): several
 
 In the delivery layer, all invariants:
 
-- **E2.** Of a module, import only `Contracts\Command` and `Contracts\Query`. Never its `Application`, `Domain`, `Infrastructure`, facade or events. Besides that: `App\Shared\Domain`, `App\Shared\Application` and vendor code; no Doctrine.
+- **E2.** Of a module, import only `Contracts\Command` and `Contracts\Query`. Never its `Application`, `Domain`, `Infrastructure`, facade or events. Besides that: `App\Shared\Domain`, `App\Shared\Application`, `App\Shared\UserInterface\Http\Response` (ADR 0026) and vendor code; no Doctrine.
 - **E3.** No business logic: only the shape of the input, coarse-grained authorization, mapping and composition.
 - **E4.** One endpoint dispatches at most one command. A write that spans modules is done by events or by a process manager inside a module.
 - **E5.** Compose reads only by identifier and in batches.
@@ -23,9 +23,13 @@ In a module's `UserInterface`: import the module's own `Application`, `Contracts
 
 In the delivery layer and in a module's `UserInterface`, an entry point runs a use case:
 
-- A controller is invokable, one per endpoint: build the command or query, dispatch it on the bus (`dispatch($command)`, `ask($query, Result::class)`), shape the response. No repository access and no `try`/`catch`; failures are converted centrally by the channel, which recognises them by the shared failure types (`NotFound`, `Conflict`, `InvalidValue`, `ValidationFailed`) and never by a module's exception class.
-- Identifiers of new resources are generated here, before the command is dispatched (ADR 0005).
+- A controller is invokable, one per endpoint: build the command or query, dispatch it on the bus (`dispatch($command)`, `ask($query, Result::class)`), and return a response DTO (answered 200) or a `JsonReply` (`ok`, `created`, `accepted`, `noContent`, `withStatus`). Never build a `Response` by hand; `RenderControllerResultAsJson` renders both (ADR 0026). No repository access and no `try`/`catch`; failures are converted centrally by the channel, which recognises them by the shared failure types (`NotFound`, `Conflict`, `InvalidValue`, `ValidationFailed`) and never by a module's exception class.
+- Identifiers of new resources are generated here, before the command is dispatched, by the `UuidFactory` port (ADR 0005, ADR 0027).
 - Constraints on what a command accepts are declared on the command, not repeated on the request DTO.
+
+In a channel: `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor (`LeadResponse::fromView`). The channel's shared pieces live beside the resources: `ProblemDetails/`, `Resource/` (path identifiers, the created-resource body), `OpenApi/` (its attributes).
+
+In the `Api` channel every endpoint is described for OpenAPI (ADR 0025): `OA\Get`/`OA\Post` with a summary and a tag, an `OA\Response` for each success and a `ProblemResponse` for each problem it can answer, `ResourceIdInPath` for `{id}`, and `OA\Property` on its DTOs restating the rules of the command (lengths, enums, `UuidV7::PATTERN`). The channel tests validate every exchange against the description; `make api-fuzz` fuzzes it.
 
 In `src/Shared/UserInterface`: technical entry points of no module, such as the health endpoint in `Http/` and the broker topology command in `Cli/`. There is no use case to dispatch; they call the technical adapters in `Shared\Infrastructure` directly and hold no business logic.
 

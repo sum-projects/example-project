@@ -7,11 +7,6 @@ use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\TracerInterface;
 use Symfony\Component\Messenger\Envelope;
 
-/**
- * The span `publish <event name>` around the hand-over of an event to the broker. The relay
- * middleware lives outside this namespace and cannot create spans itself, so it passes the
- * hand-over here; the broker's message then carries the context of this span.
- */
 final readonly class PublishTracer
 {
     public function __construct(
@@ -21,7 +16,7 @@ final readonly class PublishTracer
     }
 
     /**
-     * @param \Closure(Envelope): void $publish receives the envelope with the context of the new span
+     * @param \Closure(Envelope): void $publish
      */
     public function publishing(Envelope $envelope, string $eventName, \Closure $publish): void
     {

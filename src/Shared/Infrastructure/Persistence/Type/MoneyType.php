@@ -11,9 +11,6 @@ use Doctrine\DBAL\Types\Exception\SerializationFailed;
 use Doctrine\DBAL\Types\Exception\ValueNotConvertible;
 use Doctrine\DBAL\Types\Type;
 
-/**
- * Money in one `jsonb` column, as {"amount": 150000, "currency": "EUR"} (ADR 0021).
- */
 final class MoneyType extends Type
 {
     public const string NAME = 'money';

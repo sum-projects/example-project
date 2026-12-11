@@ -7,10 +7,6 @@ use App\Leads\Domain\Lead;
 use App\Leads\Domain\LeadId;
 use App\Leads\Domain\LeadRepository;
 
-/**
- * Keeps and hands out copies, as a database does: a change that was not saved is not there
- * when the lead is read again.
- */
 final class InMemoryLeadRepository implements LeadRepository
 {
     /** @var array<string, Lead> */

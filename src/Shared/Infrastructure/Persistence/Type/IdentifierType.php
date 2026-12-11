@@ -9,11 +9,6 @@ use Doctrine\DBAL\Types\Exception\InvalidType;
 use Doctrine\DBAL\Types\Exception\ValueNotConvertible;
 use Doctrine\DBAL\Types\Type;
 
-/**
- * An identifier in a native `uuid` column. A module extends this class for each of its identifiers
- * and names the class; the column holds nothing else, so a value that is not a UUID v7 is a defect
- * in the data.
- */
 abstract class IdentifierType extends Type
 {
     /**

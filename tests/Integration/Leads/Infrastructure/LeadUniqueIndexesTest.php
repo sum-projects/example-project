@@ -9,10 +9,6 @@ use App\Tests\Support\SharedKernelTestCase;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- * The names that the module registers for ADR 0020 are the unique indexes that the database has,
- * and the one that guards the email covers the statuses that the domain says are open.
- */
 final class LeadUniqueIndexesTest extends SharedKernelTestCase
 {
     use RollsBackTransaction;

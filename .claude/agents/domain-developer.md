@@ -26,6 +26,7 @@ How to work:
 - Handlers orchestrate: load one aggregate, call one method, save. A condition on aggregate state in a handler belongs in the aggregate.
 - Command handlers return `void`. Query handlers return view DTOs through a read-model port that you define as an interface in Application; you do not implement it.
 - Time comes from `Clock`. Identifiers arrive in the command, as strings.
+- No comments (ADR 0023). Names carry the meaning: intention-revealing methods, constants and explaining variables. A doc comment declares types only. A reason no name can carry belongs in `docs/02-domain-model.md` or an ADR: report it.
 
 Boundaries:
 

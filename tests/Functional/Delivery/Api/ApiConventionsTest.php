@@ -4,11 +4,8 @@ namespace App\Tests\Functional\Delivery\Api;
 
 use App\Tests\Support\ApiTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Routing\RouterInterface;
 
-/**
- * What every endpoint of the channel does alike, shown once on the endpoints that need a body or
- * an identifier (docs/04-api.md, "Errors").
- */
 final class ApiConventionsTest extends ApiTestCase
 {
     private const string VALID_BODY = '{"firstName":"Ada","lastName":"Nowak","email":"ada@example.com","source":"website"}';
@@ -218,5 +215,25 @@ final class ApiConventionsTest extends ApiTestCase
 
         self::assertSame(404, $this->responseStatus());
         self::assertNotSame('application/problem+json', $this->header('Content-Type'));
+    }
+
+    public function test_every_route_of_the_channel_is_described_in_the_openapi_description(): void
+    {
+        $this->request('GET', '/api/doc.json');
+        self::assertSame(200, $this->responseStatus());
+        $paths = $this->body()['paths'];
+        self::assertIsArray($paths);
+
+        foreach (self::getContainer()->get(RouterInterface::class)->getRouteCollection() as $name => $route) {
+            if (!str_starts_with($route->getPath(), '/api/v1/')) {
+                continue;
+            }
+
+            $operations = $paths[$route->getPath()] ?? [];
+            self::assertIsArray($operations, $name);
+            foreach ($route->getMethods() as $method) {
+                self::assertArrayHasKey(strtolower($method), $operations, \sprintf('The route %s is described.', $name));
+            }
+        }
     }
 }

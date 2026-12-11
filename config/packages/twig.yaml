@@ -1,0 +1,4 @@
+# Twig renders the Swagger UI, served in development only (ADR 0025).
+when@dev:
+    twig:
+        file_name_pattern: '*.twig'

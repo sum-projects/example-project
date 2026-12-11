@@ -19,7 +19,6 @@ final readonly class EditNoteAfterAnotherWriterHandler implements CommandHandler
     {
         $note = $this->entities->find(Note::class, $command->id) ?? throw new \RuntimeException('No such note.');
         $note->edit($command->text);
-        // Another writer got there first: the version in the database moves on.
         $this->connection->executeStatement('UPDATE tests_note SET version = version + 1 WHERE id = ?', [$command->id]);
     }
 }

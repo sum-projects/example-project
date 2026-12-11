@@ -4,27 +4,27 @@ namespace App\Shared\UserInterface\Http;
 
 use App\Shared\Infrastructure\Health\HealthCheck;
 use App\Shared\Infrastructure\Health\HealthStatus;
-use Symfony\Component\HttpFoundation\JsonResponse;
+use App\Shared\UserInterface\Http\Response\JsonReply;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final readonly class HealthController
 {
     /**
-     * @param list<HealthCheck> $checks in the order they are reported
+     * @param list<HealthCheck> $checksInReportedOrder
      */
-    public function __construct(private array $checks)
+    public function __construct(private array $checksInReportedOrder)
     {
     }
 
     #[Route('/health', name: 'health', methods: ['GET'])]
-    public function __invoke(): JsonResponse
+    public function __invoke(): JsonReply
     {
         $results = [];
         $requiredFailed = false;
         $optionalFailed = false;
 
-        foreach ($this->checks as $check) {
+        foreach ($this->checksInReportedOrder as $check) {
             $status = $check->check();
             $results[$check->name()] = $status->value;
 
@@ -34,17 +34,16 @@ final readonly class HealthController
             }
         }
 
-        return new JsonResponse(
-            [
-                'status' => match (true) {
-                    $requiredFailed => 'fail',
-                    $optionalFailed => 'degraded',
-                    default => 'ok',
-                },
-                'checks' => $results,
-            ],
-            $requiredFailed ? Response::HTTP_SERVICE_UNAVAILABLE : Response::HTTP_OK,
-            ['Cache-Control' => 'no-store'],
+        $report = new HealthReport(
+            status: match (true) {
+                $requiredFailed => 'fail',
+                $optionalFailed => 'degraded',
+                default => 'ok',
+            },
+            checks: $results,
         );
+
+        return JsonReply::withStatus($report, $requiredFailed ? Response::HTTP_SERVICE_UNAVAILABLE : Response::HTTP_OK)
+            ->withHeader('Cache-Control', 'no-store');
     }
 }

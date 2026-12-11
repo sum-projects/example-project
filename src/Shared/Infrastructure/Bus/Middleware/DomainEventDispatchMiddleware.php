@@ -11,14 +11,8 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 
-/**
- * Runs inside the transaction, after the handler: writes what the handler changed, takes the
- * events the aggregate recorded and publishes them in the order they were recorded. The handlers
- * of those events may change things in turn, so it goes on until a pass finds nothing to publish.
- */
 final readonly class DomainEventDispatchMiddleware implements MiddlewareInterface
 {
-    // A chain of events that does not end is a bug that would otherwise hold the process forever.
     private const int MAX_PASSES = 10;
 
     public function __construct(
@@ -34,11 +28,9 @@ final readonly class DomainEventDispatchMiddleware implements MiddlewareInterfac
     {
         $envelope = $stack->next()->handle($envelope, $stack);
 
-        // Instances, not classes: two aggregates of one class are still two aggregates (Q3).
         $changed = new \SplObjectStorage();
 
         for ($pass = 1;; ++$pass) {
-            // Before the flush: an aggregate that was removed is gone from the unit of work after it.
             $aggregates = $this->aggregates->all();
             $this->transaction->assertActive();
             $this->registry->getManager()->flush();

@@ -24,7 +24,7 @@ final class RequestTracingTest extends WebTestCase
     public function test_a_request_gives_a_server_span_named_by_method_and_route(): void
     {
         $recorder = SpanRecorder::create();
-        $client = $this->tracedClient($recorder, static fn (): Response => new Response('done'));
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static fn (): Response => new Response('done'));
 
         $client->request('GET', '/traced');
 
@@ -41,7 +41,7 @@ final class RequestTracingTest extends WebTestCase
     public function test_a_request_without_traceparent_starts_a_new_trace(): void
     {
         $recorder = SpanRecorder::create();
-        $client = $this->tracedClient($recorder, static fn (): Response => new Response('done'));
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static fn (): Response => new Response('done'));
 
         $client->request('GET', '/traced');
 
@@ -53,7 +53,7 @@ final class RequestTracingTest extends WebTestCase
     public function test_a_request_with_a_traceparent_continues_the_trace_of_the_caller(): void
     {
         $recorder = SpanRecorder::create();
-        $client = $this->tracedClient($recorder, static fn (): Response => new Response('done'));
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static fn (): Response => new Response('done'));
 
         $client->request('GET', '/traced', server: [
             'HTTP_TRACEPARENT' => sprintf('00-%s-%s-01', self::TRACE_ID, self::PARENT_SPAN_ID),
@@ -68,7 +68,7 @@ final class RequestTracingTest extends WebTestCase
     {
         $recorder = SpanRecorder::create();
         $activeInside = null;
-        $client = $this->tracedClient($recorder, static function () use (&$activeInside): Response {
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static function () use (&$activeInside): Response {
             $activeInside = ActiveSpan::context()?->getSpanId();
 
             return new Response('done');
@@ -83,7 +83,7 @@ final class RequestTracingTest extends WebTestCase
     public function test_a_failing_request_sets_the_error_status_of_the_server_span(): void
     {
         $recorder = SpanRecorder::create();
-        $client = $this->tracedClient($recorder, static function (): never {
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static function (): never {
             throw new \RuntimeException('The controller failed.');
         });
 
@@ -102,7 +102,7 @@ final class RequestTracingTest extends WebTestCase
     public function test_a_request_that_ends_in_a_404_by_an_exception_is_no_error_of_the_server_span(): void
     {
         $recorder = SpanRecorder::create();
-        $client = $this->tracedClient($recorder, static function (): never {
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static function (): never {
             throw new NotFoundHttpException('No customer 4711.');
         });
 
@@ -119,7 +119,7 @@ final class RequestTracingTest extends WebTestCase
     public function test_a_client_error_does_not_set_the_error_status_of_the_server_span(): void
     {
         $recorder = SpanRecorder::create();
-        $client = $this->tracedClient($recorder, static fn (): Response => new Response('missing', Response::HTTP_NOT_FOUND));
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static fn (): Response => new Response('missing', Response::HTTP_NOT_FOUND));
 
         $client->request('GET', '/traced');
 
@@ -151,22 +151,18 @@ final class RequestTracingTest extends WebTestCase
     }
 
     /**
-     * Routes the request to a controller of the test, since the application has no route besides
-     * the health endpoint, which is not traced.
-     *
      * @param callable(): Response $controller
      */
-    private function tracedClient(SpanRecorder $recorder, callable $controller): KernelBrowser
+    private function clientWhoseOnlyRouteIsTheGivenController(SpanRecorder $recorder, callable $controller): KernelBrowser
     {
         $client = self::createClient();
         $this->subscribe($client, $recorder);
 
-        // The router listener leaves a request alone that already has a controller.
         $this->dispatcher($client)->addListener(
             KernelEvents::REQUEST,
             static function (RequestEvent $event) use ($controller): void {
-                // The error page of a failing request is a sub-request that keeps its own controller.
-                if (!$event->isMainRequest()) {
+                $isTheErrorPageSubRequestThatKeepsItsOwnController = !$event->isMainRequest();
+                if ($isTheErrorPageSubRequestThatKeepsItsOwnController) {
                     return;
                 }
 
@@ -183,7 +179,14 @@ final class RequestTracingTest extends WebTestCase
     {
         $subscriber = new RequestTracingSubscriber($recorder->tracer());
         $dispatcher = $this->dispatcher($client);
-        // The application's own subscriber works with a tracer that does nothing; two of them would nest scopes.
+        $this->removeTheApplicationsOwnTracingSubscriber($dispatcher);
+        $dispatcher->addListener(KernelEvents::REQUEST, $subscriber->onRequest(...), 4096);
+        $dispatcher->addListener(KernelEvents::EXCEPTION, $subscriber->onException(...), 4096);
+        $dispatcher->addListener(KernelEvents::RESPONSE, $subscriber->onResponse(...), -4096);
+    }
+
+    private function removeTheApplicationsOwnTracingSubscriber(EventDispatcherInterface $dispatcher): void
+    {
         foreach ([KernelEvents::REQUEST, KernelEvents::EXCEPTION, KernelEvents::RESPONSE] as $eventName) {
             foreach ($dispatcher->getListeners($eventName) as $listener) {
                 if (\is_array($listener) && $listener[0] instanceof RequestTracingSubscriber) {
@@ -191,9 +194,6 @@ final class RequestTracingTest extends WebTestCase
                 }
             }
         }
-        $dispatcher->addListener(KernelEvents::REQUEST, $subscriber->onRequest(...), 4096);
-        $dispatcher->addListener(KernelEvents::EXCEPTION, $subscriber->onException(...), 4096);
-        $dispatcher->addListener(KernelEvents::RESPONSE, $subscriber->onResponse(...), -4096);
     }
 
     private function dispatcher(KernelBrowser $client): EventDispatcherInterface

@@ -12,8 +12,7 @@ final readonly class Email
     {
         $normalised = $value |> trim(...) |> strtolower(...);
 
-        // The filter accepts a quoted local part, which would give one mailbox a second spelling.
-        if (str_contains($normalised, '"') || false === filter_var($normalised, \FILTER_VALIDATE_EMAIL)) {
+        if (self::hasQuotedLocalPart($normalised) || false === filter_var($normalised, \FILTER_VALIDATE_EMAIL)) {
             throw InvalidEmail::becauseMalformed();
         }
 
@@ -23,5 +22,10 @@ final readonly class Email
     public function equals(self $other): bool
     {
         return $other->value === $this->value;
+    }
+
+    private static function hasQuotedLocalPart(string $address): bool
+    {
+        return str_contains($address, '"');
     }
 }

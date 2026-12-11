@@ -15,9 +15,6 @@ use App\Tests\Support\Wiring\UnionTypeEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/**
- * What an integration event has to look like, checked when the cache is warmed.
- */
 final class IntegrationEventShapeTest extends TestCase
 {
     /**

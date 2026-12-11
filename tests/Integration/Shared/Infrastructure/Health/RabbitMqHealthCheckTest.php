@@ -56,14 +56,7 @@ final class RabbitMqHealthCheckTest extends KernelTestCase
     {
         $server = ServerProcess::resetting();
         $check = new RabbitMqHealthCheck('amqp://app:app@127.0.0.1:'.$server->port().'/app', new RecordingLogger());
-        // What the debug kernel does: a notice or a warning becomes an exception, unless it was silenced with @.
-        set_error_handler(static function (int $number, string $message, string $file, int $line): bool {
-            if (0 === (error_reporting() & $number)) {
-                return false;
-            }
-
-            throw new \ErrorException($message, 0, $number, $file, $line);
-        });
+        $this->turnNoticesAndWarningsIntoExceptionsLikeTheDebugKernel();
 
         try {
             $status = $check->check();
@@ -110,5 +103,16 @@ final class RabbitMqHealthCheckTest extends KernelTestCase
         self::assertIsString($url);
 
         return $url;
+    }
+
+    private function turnNoticesAndWarningsIntoExceptionsLikeTheDebugKernel(): void
+    {
+        set_error_handler(static function (int $number, string $message, string $file, int $line): bool {
+            if (0 === (error_reporting() & $number)) {
+                return false;
+            }
+
+            throw new \ErrorException($message, 0, $number, $file, $line);
+        });
     }
 }

@@ -6,10 +6,6 @@ use App\Tests\Fixture\Event\NoteWrittenIntegrationEvent;
 use App\Tests\Support\MessagingTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- * A message that has to go to the failure transport and cannot get there is not acknowledged:
- * it stays on its queue, and the next worker takes it.
- */
 final class NothingLostWhenStoringTheFailureFailsTest extends MessagingTestCase
 {
     protected function setUp(): void
@@ -39,7 +35,6 @@ final class NothingLostWhenStoringTheFailureFailsTest extends MessagingTestCase
         try {
             $this->consume('tests', 1, 20);
         } catch (\Throwable $failure) {
-            // Expected: the worker dies with the message in hand.
             $death = $failure;
         }
         self::assertNotNull($death, 'The worker should have died: the failure could not be stored.');
@@ -66,9 +61,6 @@ final class NothingLostWhenStoringTheFailureFailsTest extends MessagingTestCase
         $this->connection()->executeStatement('ALTER TABLE shared.failed_message_away RENAME TO failed_message');
     }
 
-    /**
-     * What a dead process does to its connection to the broker.
-     */
     private function theWorkerIsGone(): void
     {
         self::ensureKernelShutdown();

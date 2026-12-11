@@ -52,7 +52,6 @@ final class ElasticsearchTracingTest extends TestCase
             $recorder->inRootSpan('request', static fn (): mixed => $client->indices()->get(['index' => 'tests-index-that-does-not-exist']));
             self::fail('The request should have been refused.');
         } catch (ClientResponseException) {
-            // Expected.
         }
 
         $span = $recorder->spansBelow('request')[0];
@@ -70,7 +69,6 @@ final class ElasticsearchTracingTest extends TestCase
             $recorder->inRootSpan('request', static fn (): mixed => $client->info());
             self::fail('The cluster should not have been reached.');
         } catch (NoNodeAvailableException) {
-            // Expected.
         }
 
         $span = $recorder->spansBelow('request')[0];
@@ -78,7 +76,6 @@ final class ElasticsearchTracingTest extends TestCase
         self::assertSame('exception', $span->getEvents()[0]->getName());
         self::assertSame(Psr18NetworkException::class, $span->getEvents()[0]->getAttributes()->get('exception.type'));
         self::assertSame('', $span->getStatus()->getDescription());
-        // What the exception says about the failure stays in the log.
         self::assertStringNotContainsString('refused', RecordedSpans::everythingIn($span));
         self::assertStringNotContainsString('Failed to connect', RecordedSpans::everythingIn($span));
     }
@@ -91,7 +88,6 @@ final class ElasticsearchTracingTest extends TestCase
         try {
             $recorder->inRootSpan('request', static fn (): mixed => $client->search(['index' => 'tests-index', 'q' => 'secret-term']));
         } catch (NoNodeAvailableException) {
-            // Expected: only the span matters here.
         }
 
         $attributes = $recorder->spansBelow('request')[0]->getAttributes();

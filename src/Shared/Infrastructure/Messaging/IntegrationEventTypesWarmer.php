@@ -5,22 +5,17 @@ namespace App\Shared\Infrastructure\Messaging;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;
 
-/**
- * Checks the integration events of the whole application when the cache is warmed, so that a
- * mistake stops `cache:warmup` and the first boot of a new container, not the first event that
- * happens to be published or consumed. The registry checks the names when it is constructed;
- * injecting it is what runs that check. Here the classes are looked up, and each has to have a
- * shape that the wire format can carry in both directions.
- */
 final readonly class IntegrationEventTypesWarmer implements CacheWarmerInterface
 {
+    /**
+     * @param array<string, list<class-string>> $consumedEvents
+     * @param array<string, list<string>>       $bindings
+     */
     public function __construct(
         private IntegrationEventTypes $types,
         private IntegrationEventShape $shape = new IntegrationEventShape(),
-        /** @var array<string, list<class-string>> the integration events the handlers of each module transport take */
         #[Autowire(param: 'shared.consumed_events')]
         private array $consumedEvents = [],
-        /** @var array<string, list<string>> the exact names each module transport binds its queues to */
         #[Autowire(param: 'shared.transport_bindings')]
         private array $bindings = [],
     ) {
@@ -53,12 +48,6 @@ final readonly class IntegrationEventTypesWarmer implements CacheWarmerInterface
         return [];
     }
 
-    /**
-     * A queue receives only what is bound to it, and a handler hears only its module's queue. An
-     * event that a handler takes but its queue is not bound to is never delivered, and nothing
-     * says so; a binding that names no event, or catches several by a pattern, delivers messages
-     * the module cannot read (I6).
-     */
     private function checkBindings(): void
     {
         foreach ($this->bindings as $transport => $keys) {

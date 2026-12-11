@@ -39,7 +39,6 @@ final class OneCommandOneAggregateTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteTwoNotes($this->uuid(), $this->uuid()));
         } catch (MoreThanOneAggregateChanged) {
-            // Expected.
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->connection()));
@@ -69,7 +68,6 @@ final class OneCommandOneAggregateTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteFromHandler($this->uuid(), 'hello'));
         } catch (NestedCommandDispatch) {
-            // Expected.
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->connection()));
@@ -80,7 +78,6 @@ final class OneCommandOneAggregateTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteFromHandler($this->uuid(), 'hello'));
         } catch (NestedCommandDispatch) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'hello'));
@@ -93,7 +90,6 @@ final class OneCommandOneAggregateTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteTwoNotes($this->uuid(), $this->uuid()));
         } catch (MoreThanOneAggregateChanged) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'hello'));
@@ -119,7 +115,6 @@ final class OneCommandOneAggregateTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new EditNoteAfterAnotherWriter($id, 'changed'));
         } catch (ConcurrentModification) {
-            // Expected.
         }
 
         self::assertSame('hello', $this->connection()->fetchOne('SELECT text FROM tests_note WHERE id = ?', [$id]));

@@ -2,9 +2,6 @@
 
 namespace App\Tests\Support\Wiring;
 
-/**
- * An integration event that carries an array, which the wire format does not.
- */
 final readonly class ArrayPropertyEvent
 {
     /**

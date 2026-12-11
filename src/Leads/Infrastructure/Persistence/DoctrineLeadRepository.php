@@ -8,9 +8,6 @@ use App\Leads\Domain\LeadId;
 use App\Leads\Domain\LeadRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
-/**
- * Never flushes: the command pipeline does, once it has collected the events of the aggregates.
- */
 final readonly class DoctrineLeadRepository implements LeadRepository
 {
     public function __construct(private EntityManagerInterface $entityManager)

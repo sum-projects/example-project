@@ -8,7 +8,6 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
 {
     private const int TIMEOUT_SECONDS = 1;
 
-    // The header a client opens an AMQP 0-9-1 connection with; a broker answers it at once.
     private const string PROTOCOL_HEADER = "AMQP\x00\x00\x09\x01";
 
     public function __construct(
@@ -62,11 +61,6 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
         return HealthStatus::Ok;
     }
 
-    /**
-     * The extension waits 12 seconds for the handshake of a broker that accepts the connection
-     * and then stays silent, and no option of it changes that. So the first answer is awaited
-     * on a plain socket, where the timeout holds.
-     */
     private function assertBrokerAnswers(string $host, int $port): void
     {
         $socket = @stream_socket_client(\sprintf('tcp://%s:%d', $host, $port), $errorCode, $errorMessage, self::TIMEOUT_SECONDS);
@@ -76,8 +70,6 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
 
         try {
             stream_set_timeout($socket, self::TIMEOUT_SECONDS);
-            // A broker that resets the connection makes both calls raise a warning, which the debug
-            // kernel turns into an exception. The reset is the answer this check looks for.
             @fwrite($socket, self::PROTOCOL_HEADER);
             $answer = @fread($socket, 1);
         } finally {

@@ -14,14 +14,6 @@ use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
-/**
- * The first middleware of each bus. One class serves the three buses; the container builds one
- * service per bus, told which one it sits on.
- *
- * On the event bus the span depends on where the message is on its way: `store` when an
- * integration event is published, `relay` when the relay takes it from the outbox, `process` when
- * a consumer takes it from a module's queue and `event` for a domain event.
- */
 final readonly class TracingMiddleware implements MiddlewareInterface
 {
     public const string COMMAND = 'command';
@@ -68,7 +60,6 @@ final readonly class TracingMiddleware implements MiddlewareInterface
         $scope = $span->activate();
 
         try {
-            // The stored copy carries the context of the span that stored it.
             if ('store' === $verb) {
                 $envelope = $this->carrier->stamp($envelope);
             }

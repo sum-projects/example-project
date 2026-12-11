@@ -32,7 +32,6 @@ final readonly class DatabaseHealthCheck implements HealthCheck
         try {
             $this->connection->executeQuery('SELECT 1');
         } catch (DbalException $exception) {
-            // The response never says why, so the log is where an operator finds the cause.
             $this->logger->warning('The database health check failed.', ['exception' => $exception]);
 
             return HealthStatus::Fail;

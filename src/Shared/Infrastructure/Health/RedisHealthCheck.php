@@ -32,8 +32,6 @@ final readonly class RedisHealthCheck implements HealthCheck
     public function check(): HealthStatus
     {
         try {
-            // The connection is made as the cache pool makes it, so that credentials, TLS (rediss://),
-            // a query in the URL and the one-second bounds mean here what they mean there.
             $redis = $this->connections->create($this->redisUrl);
             if (!$redis instanceof \Redis) {
                 throw new \RedisException('REDIS_URL does not describe a single Redis server.');

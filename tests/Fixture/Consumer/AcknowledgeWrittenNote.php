@@ -8,9 +8,6 @@ use App\Tests\Fixture\Command\AcknowledgeNote;
 use App\Tests\Fixture\Event\NoteWrittenIntegrationEvent;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 
-/**
- * The consumer of the fixture integration event: it reacts with a command of its own.
- */
 final readonly class AcknowledgeWrittenNote implements EventHandler
 {
     public function __construct(

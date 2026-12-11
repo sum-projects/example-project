@@ -54,7 +54,6 @@ final class QueryBusTest extends SharedKernelTestCase
         try {
             $this->queries()->ask(new FindNoteThatWrites($this->uuid()), NoteView::class);
         } catch (DbalException) {
-            // Expected.
         }
 
         self::assertSame([], FixtureSchema::audit($this->connection()));
@@ -76,7 +75,6 @@ final class QueryBusTest extends SharedKernelTestCase
         try {
             $this->queries()->ask(new FindNoteThatWrites($this->uuid()), NoteView::class);
         } catch (DbalException) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'hello'));

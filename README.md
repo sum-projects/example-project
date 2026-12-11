@@ -5,7 +5,7 @@ A small CRM REST API that takes a sales lead from first contact to a won or lost
 - Domain-Driven Design with three bounded contexts in a modular monolith
 - CQRS on Symfony Messenger with a transactional outbox between modules
 - A fully Dockerized development environment
-- A strict quality gate: PHPStan at max level, Deptrac architecture rules, mutation testing
+- A strict quality gate: ECS coding standard, PHPStan at max level, Deptrac architecture rules, mutation testing, API fuzzing
 - AI-assisted development with a team of specialised Claude Code agents, each running on the model tier that fits its job
 
 ## Status
@@ -21,6 +21,7 @@ make up        # build and start the stack
 make install   # install Composer dependencies
 make migrate   # run the database migrations
 make qa        # run the quality gate
+make api-fuzz  # fuzz the API from its OpenAPI description (needs the running stack)
 ```
 
 `make up` starts these Compose services: `php` (the application), `relay` (moves integration events from the outbox to RabbitMQ), `database` (PostgreSQL), `rabbitmq`, `redis` and `elasticsearch`. `make up-observability` starts them together with the telemetry stack (`alloy`, `tempo`, `prometheus`, `loki`, `grafana`) and switches trace export on.
@@ -29,6 +30,8 @@ make qa        # run the quality gate
 | --- | --- |
 | The application | https://localhost |
 | The REST API, described in the [API document](docs/04-api.md) | https://localhost/api/v1 |
+| The OpenAPI description | https://localhost/api/doc.json |
+| Swagger UI (development) | https://localhost/api/doc |
 | Health check | https://localhost/health |
 | RabbitMQ management interface | http://localhost:15672 (user `app`) |
 | Grafana, after `make up-observability` | http://localhost:3000 |

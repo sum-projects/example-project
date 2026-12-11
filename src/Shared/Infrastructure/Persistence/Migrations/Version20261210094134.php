@@ -5,12 +5,6 @@ namespace App\Shared\Infrastructure\Persistence\Migrations;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-/**
- * The schema `shared` and the tables of the two Doctrine transports: the outbox and the failed
- * messages. The columns are the ones Messenger reads and writes; nothing else is needed for the
- * relay to be woken, because the transport sends the PostgreSQL notification itself, on the channel
- * named like the table, in the transaction of the insert.
- */
 final class Version20261210094134 extends AbstractMigration
 {
     public function getDescription(): string

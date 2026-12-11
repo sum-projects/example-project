@@ -43,7 +43,17 @@ return static function (ContainerConfigurator $container): void {
             ]],
         ],
         $layer('SharedTelemetry', $in('App', 'Shared', 'Infrastructure', 'Telemetry')),
-        $layer('SharedUserInterface', $in('App', 'Shared', 'UserInterface')),
+        // The JSON replies of every HTTP entry point are carved out of Shared\UserInterface, so that a
+        // channel of the delivery layer may use them without reaching the technical entry points.
+        [
+            'name' => 'SharedUserInterface',
+            'collectors' => [[
+                'type' => 'bool',
+                'must' => [$classes($in('App', 'Shared', 'UserInterface'))],
+                'must_not' => [$classes($in('App', 'Shared', 'UserInterface', 'Http', 'Response'))],
+            ]],
+        ],
+        $layer('SharedHttpResponse', $in('App', 'Shared', 'UserInterface', 'Http', 'Response')),
         $layer('Delivery', $in('App', 'Delivery')),
         // PostgreSQL. Symfony's bridge to Doctrine counts as Doctrine. The classes of the extension
         // are claimed by name, because Deptrac treats an extension's classes as PHP itself and PHP's
@@ -87,9 +97,10 @@ return static function (ContainerConfigurator $container): void {
         'SharedApplication' => ['SharedDomain'],
         'SharedInfrastructure' => [...$sharedKernel, 'SharedTelemetry', ...$vendor, ...$clients],
         'SharedTelemetry' => [...$sharedKernel, 'SharedInfrastructure', ...$vendor, ...$clients, 'OpenTelemetry'],
-        'SharedUserInterface' => [...$sharedKernel, 'SharedInfrastructure', ...$vendor],
+        'SharedUserInterface' => [...$sharedKernel, 'SharedInfrastructure', 'SharedHttpResponse', ...$vendor],
+        'SharedHttpResponse' => [...$vendor],
         // Of a module, the delivery layer sees only the use cases it exposes.
-        'Delivery' => [...$each($modules, 'ContractsUseCase'), ...$sharedKernel, ...$vendor],
+        'Delivery' => [...$each($modules, 'ContractsUseCase'), ...$sharedKernel, 'SharedHttpResponse', ...$vendor],
     ];
 
     foreach ($modules as $module) {

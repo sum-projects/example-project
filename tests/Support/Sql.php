@@ -4,9 +4,6 @@ namespace App\Tests\Support;
 
 use Doctrine\DBAL\Connection;
 
-/**
- * Typed answers to the plain questions a test asks the database.
- */
 final readonly class Sql
 {
     /**

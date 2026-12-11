@@ -1,15 +1,5 @@
 <?php declare(strict_types=1);
 
-/*
- * A small server that a test starts in a process of its own, for a service that has to answer, or
- * misbehave, while the test is busy talking to it from this side. Arguments: the mode, the file
- * that receives the port once it listens, and the file that receives what the server saw.
- *
- *   redis   answers the commands of a Redis client and notes each, as one JSON line
- *   http    answers every request with 200 and notes its request line
- *   reset   accepts a connection, waits for its data and closes it without reading it, which resets it
- */
-
 /** @var list<string> $arguments */
 $arguments = $_SERVER['argv'];
 [, $mode, $portFile, $logFile] = $arguments;
@@ -42,7 +32,6 @@ while (time() < $deadline) {
  */
 function resetConnection($connection): void
 {
-    // The client's bytes arrive and stay unread; closing with unread data resets the connection.
     usleep(300_000);
     fclose($connection);
 }

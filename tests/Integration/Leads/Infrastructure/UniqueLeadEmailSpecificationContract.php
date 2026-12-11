@@ -9,10 +9,6 @@ use App\Shared\Domain\Email;
 use App\Tests\Support\Leads\LeadBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- * What every implementation of the check says about an address: it is taken by a lead that is not
- * closed, and by no other. The test class says how to store a lead.
- */
 trait UniqueLeadEmailSpecificationContract
 {
     abstract protected function specification(): UniqueLeadEmailSpecification;

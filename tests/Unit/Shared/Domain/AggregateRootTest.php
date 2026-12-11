@@ -61,9 +61,6 @@ final class AggregateRootTest extends TestCase
     }
 }
 
-/**
- * @internal
- */
 final class RecordingAggregate extends AggregateRoot
 {
     public function happen(DomainEvent $event): void
@@ -72,9 +69,6 @@ final class RecordingAggregate extends AggregateRoot
     }
 }
 
-/**
- * @internal
- */
 final readonly class SomethingHappened implements DomainEvent
 {
     public function __construct(public \DateTimeImmutable $occurredAt)

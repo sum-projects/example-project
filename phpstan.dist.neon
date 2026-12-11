@@ -3,6 +3,12 @@ parameters:
     paths:
         - src
         - tests
+        - tools
+    # PHP_CodeSniffer, which the project's own sniff in tools/ extends, has its own autoloader and
+    # defines the token constants it adds to PHP's at runtime.
+    bootstrapFiles:
+        - vendor/squizlabs/php_codesniffer/autoload.php
+        - vendor/squizlabs/php_codesniffer/src/Util/Tokens.php
     # Declares Psr18NetworkException next to the client, where the autoloader does not find it.
     scanFiles:
         - vendor/symfony/http-client/Psr18Client.php

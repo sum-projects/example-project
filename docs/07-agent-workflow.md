@@ -30,6 +30,8 @@ Ownership of paths is exclusive while agents run in parallel: two agents never e
 
 The working mode in `CLAUDE.md` binds the orchestrator and every agent: read the rules for the area first, do not exceed the scope of the task, and end with feedback. Only the orchestrator can ask the user, through AskUserQuestion; a subagent has no such tool. A subagent that meets a question the rules do not answer stops and reports it with the options it sees, and the orchestrator asks.
 
+Every agent that writes PHP writes it without comments ([ADR 0023](adr/0023-code-explains-itself-without-comments.md)). The code explains itself: what a comment would say goes into a name, such as a class, a method, a constant, an explaining variable or a named argument. A doc comment declares types only. A reason that no name can carry goes into `docs/` or an ADR, and an agent that cannot place it there reports it to the orchestrator. ECS fails the gate on any comment, so this rule is checked by a tool and not left to review.
+
 A rule changes in `docs/03-architecture.md` first. The orchestrator then updates the digests in `CLAUDE.md` and `.claude/rules/` and the agent definitions in the same change, so that no file states an outdated rule.
 
 ## Standard feature flow
@@ -54,6 +56,7 @@ Steps 4 and 5 repeat until the gate is green and the review has no open findings
 - **Escalate, do not guess.** An agent that meets a design question outside its remit stops and reports it. Design questions go to `architect`; a deviation from a rule marked Invariant, a decision that changes scope or an accepted ADR, and a new dependency go to the user.
 - **Review is independent.** `code-reviewer` receives the diff and the docs, not the author's reasoning.
 - **Verify reports.** An agent's summary is a claim. The gate (`make qa`) and the review are the evidence.
+- **No comments in a brief's output.** A brief does not ask for explanatory comments in code. An agent that removes or avoids a comment lists the reasons it could not express in a name, with the doc section where each belongs.
 
 ## Escalation examples
 

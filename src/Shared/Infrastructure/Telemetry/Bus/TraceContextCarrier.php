@@ -7,15 +7,8 @@ use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\Context\ContextInterface;
 use Symfony\Component\Messenger\Envelope;
 
-/**
- * Moves the trace context between the current span and the stamp that travels with a message.
- * It is the one place where a message and the W3C headers meet.
- */
 final readonly class TraceContextCarrier
 {
-    /**
-     * The envelope with the context of the active span, or unchanged when no span is active.
-     */
     public function stamp(Envelope $envelope): Envelope
     {
         $carrier = [];
@@ -31,9 +24,6 @@ final readonly class TraceContextCarrier
             ->with(new TraceContextStamp($traceparent, $carrier['tracestate'] ?? null));
     }
 
-    /**
-     * The context the message carries, or the current one when it carries none.
-     */
     public function extract(Envelope $envelope): ?ContextInterface
     {
         $stamp = $envelope->last(TraceContextStamp::class);

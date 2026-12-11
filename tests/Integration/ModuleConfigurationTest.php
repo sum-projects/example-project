@@ -6,11 +6,6 @@ use App\Tests\Support\Structure\ModuleStructure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/**
- * The application imports the configuration of every top-level directory of src/
- * by file name pattern, and a file the pattern does not match is skipped without
- * an error. These tests turn such a file into a failure.
- */
 final class ModuleConfigurationTest extends TestCase
 {
     private const string IMPORTED = '#^(services\.yaml|routes\.yaml|packages/[^/]+\.yaml)$#';
@@ -44,7 +39,6 @@ final class ModuleConfigurationTest extends TestCase
     public function test_a_directory_with_a_controller_declares_its_routes(string $directory): void
     {
         if (!ModuleStructure::hasController($directory)) {
-            // Nothing to route: the directory legitimately has no routes.yaml.
             $this->addToAssertionCount(1);
 
             return;

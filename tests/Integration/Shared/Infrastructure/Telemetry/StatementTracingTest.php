@@ -84,7 +84,6 @@ final class StatementTracingTest extends KernelTestCase
             $recorder->inRootSpan('request', static fn (): mixed => $connection->executeQuery('SELECT * FROM table_that_does_not_exist'));
             self::fail('The statement should have failed.');
         } catch (DbalException) {
-            // Expected.
         }
 
         $statement = $recorder->spansBelow('request')[0];
@@ -103,7 +102,6 @@ final class StatementTracingTest extends KernelTestCase
             $recorder->inRootSpan('request', static fn (): mixed => $connection->executeStatement('INSERT INTO tests_unique (value) VALUES (?)', [self::SECRET]));
             self::fail('The second insert should have been refused.');
         } catch (UniqueConstraintViolationException) {
-            // Expected: the message of this exception holds the value.
         }
 
         foreach ($recorder->spans() as $span) {

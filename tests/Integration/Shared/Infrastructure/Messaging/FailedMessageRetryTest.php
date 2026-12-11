@@ -62,9 +62,6 @@ final class FailedMessageRetryTest extends MessagingTestCase
         self::assertSame([], $this->failedRows());
     }
 
-    /**
-     * Puts a message in the failed transport the way Messenger does when the relay gave up on it.
-     */
     private function failedFromTheOutbox(): int
     {
         $failed = $this->service('tests.failed_transport');

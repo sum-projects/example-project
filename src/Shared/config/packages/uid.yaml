@@ -1,0 +1,5 @@
+# Identifiers are UUID v7 (ADR 0005), whatever the framework's default becomes.
+framework:
+    uid:
+        default_uuid_version: 7
+        time_based_uuid_version: 7

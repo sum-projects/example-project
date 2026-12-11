@@ -39,7 +39,6 @@ use PHPUnit\Framework\TestCase;
 
 final class LeadTest extends TestCase
 {
-    /** Later than any step of the object mother. */
     private const string NOW = '2026-11-15T09:30:00Z';
 
     private const string OTHER_OWNER_ID = '0193a1b2-0000-7000-8000-0000000000a2';
@@ -209,9 +208,6 @@ final class LeadTest extends TestCase
     }
 
     /**
-     * Every combination of a status and an operation that the transition table does not allow.
-     * The arguments of the operations are valid, so only the status can be the cause.
-     *
      * @return iterable<string, array{LeadStatus, \Closure(Lead): void, class-string<Failure>, string, string}>
      */
     public static function refusedTransitions(): iterable
@@ -403,8 +399,6 @@ final class LeadTest extends TestCase
     }
 
     /**
-     * Runs the operation and checks that it failed and left the lead exactly as it was.
-     *
      * @param \Closure(Lead): void $operation
      */
     private static function assertRefused(Lead $lead, \Closure $operation): Failure

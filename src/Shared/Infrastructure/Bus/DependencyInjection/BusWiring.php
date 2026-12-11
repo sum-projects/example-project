@@ -12,14 +12,6 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
-/**
- * Declared once for the whole application: a service that implements a handler marker joins the
- * bus of that marker, so no module configures a bus and no handler names Messenger (ADR 0009).
- *
- * The markers autoconfigure a tag of this class, and the pass turns it into Messenger's own handler
- * tag. The pass runs after the autoconfiguration of services (priority 100) and before Messenger
- * reads the handler tags (priority 0).
- */
 final readonly class BusWiring implements CompilerPassInterface
 {
     private const string TAG = 'shared.bus_handler';
@@ -37,8 +29,6 @@ final readonly class BusWiring implements CompilerPassInterface
             $container->registerForAutoconfiguration($marker)->addTag(self::TAG, ['bus' => $bus]);
         }
 
-        // A module registers the failure of each unique index it owns (ADR 0020); the transaction
-        // middleware collects them by this tag.
         $container->registerForAutoconfiguration(UniqueIndexFailures::class)->addTag('shared.unique_index_failures');
 
         $container->addCompilerPass(new self(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 10);
@@ -47,9 +37,7 @@ final readonly class BusWiring implements CompilerPassInterface
     #[\Override]
     public function process(ContainerBuilder $container): void
     {
-        // The message class of each handler on a bus that allows exactly one: [bus][message] => service id.
         $handlerOf = [];
-        // The integration events handled for each module transport: [transport] => list of message classes.
         $consumed = [];
 
         foreach ($container->findTaggedServiceIds(self::TAG) as $id => $tags) {
@@ -78,8 +66,6 @@ final readonly class BusWiring implements CompilerPassInterface
                     $handlerOf[$bus][$message] = $id;
                 }
 
-                // A message from another module reaches the handler through the queue of the handler's
-                // own module and through no other: the handler hears that transport only.
                 if (self::BUSES[EventHandler::class] === $bus && !is_a($message, DomainEvent::class, true)) {
                     $transport = $this->transportOf($id, $class);
                     if (!$container->hasDefinition('messenger.transport.'.$transport)) {
@@ -94,15 +80,11 @@ final readonly class BusWiring implements CompilerPassInterface
             }
         }
 
-        // What the event registry has to be held against once it can be built, when the cache is
-        // warmed (IntegrationEventTypesWarmer): the registry is made of services and does not exist yet.
         $container->setParameter('shared.consumed_events', array_map(array_values(...), $consumed));
         $container->setParameter('shared.transport_bindings', $this->bindingKeysOfModuleTransports($container));
     }
 
     /**
-     * The exact names each module transport binds its queues to, as the configuration declares them.
-     *
      * @return array<string, list<string>>
      */
     private function bindingKeysOfModuleTransports(ContainerBuilder $container): array
@@ -154,10 +136,6 @@ final readonly class BusWiring implements CompilerPassInterface
         return $message;
     }
 
-    /**
-     * The snake case of the second namespace segment: App\Customers\... is "customers",
-     * App\CustomerCare\... is "customer_care".
-     */
     private function transportOf(string $id, string $class): string
     {
         $segments = explode('\\', $class);

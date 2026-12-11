@@ -4,10 +4,6 @@ namespace App\Tests\Support;
 
 use Doctrine\DBAL\Connection;
 
-/**
- * The tables of the fixture aggregate. They are created by the test, so that a test inside a
- * rolled-back transaction leaves nothing behind, and a test that commits drops them itself.
- */
 final readonly class FixtureSchema
 {
     public static function create(Connection $connection): void
@@ -23,7 +19,7 @@ final readonly class FixtureSchema
     }
 
     /**
-     * @return list<string> the entries of the audit, in the order they were written
+     * @return list<string>
      */
     public static function audit(Connection $connection): array
     {

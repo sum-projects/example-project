@@ -5,11 +5,6 @@ namespace App\Tests\Support;
 use PHPUnit\Framework\Attributes\After;
 use Symfony\Component\Messenger\Envelope;
 
-/**
- * A test of the asynchronous leg: it commits to the database of the test environment and talks
- * to the broker of the virtual host app_test, so it starts from a clean state and puts everything
- * back. No test of this kind touches the virtual host app or the development database.
- */
 abstract class MessagingTestCase extends SharedKernelTestCase
 {
     use OverridesEnvironment;
@@ -20,10 +15,6 @@ abstract class MessagingTestCase extends SharedKernelTestCase
 
     private bool $started = false;
 
-    /**
-     * Boots the kernel, clears what an earlier run may have left, creates the fixture tables and
-     * declares the topology.
-     */
     protected function startMessagingTest(): void
     {
         $url = $_SERVER['RABBITMQ_URL'] ?? null;
@@ -39,10 +30,6 @@ abstract class MessagingTestCase extends SharedKernelTestCase
         $this->emptyTheBroker();
     }
 
-    /**
-     * What a retry holds back in a delay queue goes first, so that nothing returns to the queue
-     * after it was emptied.
-     */
     protected function emptyTheBroker(): void
     {
         $broker = $this->broker();
@@ -55,9 +42,6 @@ abstract class MessagingTestCase extends SharedKernelTestCase
         return new Broker($this->brokerUrl);
     }
 
-    /**
-     * The kernel as it is booted again after the environment changed.
-     */
     protected function rebootKernel(): void
     {
         self::ensureKernelShutdown();
@@ -81,13 +65,10 @@ abstract class MessagingTestCase extends SharedKernelTestCase
     }
 
     /**
-     * The envelope that a row of the failed transport holds.
-     *
      * @param array<string, mixed> $row
      */
     protected function envelopeOf(array $row): Envelope
     {
-        // The failed transport keeps Messenger's own serialization, with the special characters escaped.
         $envelope = unserialize(stripcslashes(Sql::text($row, 'body')));
         self::assertInstanceOf(Envelope::class, $envelope);
 
@@ -102,7 +83,6 @@ abstract class MessagingTestCase extends SharedKernelTestCase
         }
 
         $this->restoreEnvironment();
-        // The kernel may have been booted against another broker: a clean one for the cleaning.
         self::ensureKernelShutdown();
         self::bootKernel();
 
@@ -114,7 +94,6 @@ abstract class MessagingTestCase extends SharedKernelTestCase
 
     private function clearDatabase(): void
     {
-        // A test that broke the failed transport on purpose may not have put its table back.
         if (null === $this->connection()->fetchOne("SELECT to_regclass('shared.failed_message')")) {
             $this->connection()->executeStatement('ALTER TABLE shared.failed_message_away RENAME TO failed_message');
         }

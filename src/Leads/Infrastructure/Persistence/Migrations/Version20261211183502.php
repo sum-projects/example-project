@@ -5,11 +5,6 @@ namespace App\Leads\Infrastructure\Persistence\Migrations;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-/**
- * The schema `leads` and the table of the Lead aggregate. The partial unique index is the guard of
- * the rule that no two open leads share an email address (ADR 0020); its WHERE is written as
- * PostgreSQL reports it, so that the schema comparison finds no difference.
- */
 final class Version20261211183502 extends AbstractMigration
 {
     public function getDescription(): string

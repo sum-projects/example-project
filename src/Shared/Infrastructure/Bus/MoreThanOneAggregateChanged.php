@@ -2,9 +2,6 @@
 
 namespace App\Shared\Infrastructure\Bus;
 
-/**
- * More than one aggregate recorded events during one command (Q3).
- */
 final class MoreThanOneAggregateChanged extends \LogicException
 {
     /**

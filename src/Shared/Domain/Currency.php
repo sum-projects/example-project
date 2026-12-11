@@ -4,12 +4,6 @@ namespace App\Shared\Domain;
 
 use App\Shared\Domain\Failure\UnknownCurrency;
 
-/*
- * The active currencies of ISO 4217, from the list published on 2026-09-17
- * (https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml).
- * Left out are the codes nobody pays with: funds, units of account, precious metals,
- * the testing code and "no currency".
- */
 enum Currency: string
 {
     case AED = 'AED';

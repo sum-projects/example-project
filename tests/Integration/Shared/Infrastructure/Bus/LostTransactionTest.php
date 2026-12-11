@@ -18,10 +18,6 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Monolog\Level;
 
-/**
- * The database drops the connection while a query runs: the transaction of the command it runs in
- * is gone, and nothing may be written around that.
- */
 final class LostTransactionTest extends MessagingTestCase
 {
     protected function setUp(): void
@@ -42,7 +38,6 @@ final class LostTransactionTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAfterAQueryLostTheConnection($this->uuid(), 'hello'));
         } catch (TransactionLost) {
-            // Expected.
         }
 
         $other = $this->otherConnection();
@@ -90,7 +85,6 @@ final class LostTransactionTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAfterAQueryLostTheConnection($this->uuid(), 'hello'));
         } catch (TransactionLost) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));
@@ -103,7 +97,6 @@ final class LostTransactionTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAfterSwallowingALostTransaction($this->uuid(), 'hello'));
         } catch (TransactionLost) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));
@@ -116,7 +109,6 @@ final class LostTransactionTest extends MessagingTestCase
         try {
             $this->queries()->ask(new FindNoteThenFail($this->uuid()), NoteView::class);
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));

@@ -16,7 +16,6 @@ final readonly class AuditNoteWritten implements EventHandler
 
     public function __invoke(NoteWritten $event): void
     {
-        // What the audit sees tells where the handler runs: the note is already written, and the level is that of the command's transaction.
         $exists = Sql::int($this->connection, 'SELECT COUNT(*) FROM tests_note WHERE id = ?', [$event->noteId]);
         $this->connection->executeStatement('INSERT INTO tests_audit (entry) VALUES (?)', [\sprintf('written:%s:exists=%d:level=%d', $event->text, $exists, $this->connection->getTransactionNestingLevel())]);
     }

@@ -9,10 +9,6 @@ use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-/**
- * Checks a command or a query against the constraints declared on it, before any transaction is
- * opened, and reports every violation at once as the shared failure type.
- */
 final readonly class ValidationMiddleware implements MiddlewareInterface
 {
     public function __construct(private ValidatorInterface $validator)

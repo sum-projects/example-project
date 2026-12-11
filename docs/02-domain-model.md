@@ -39,12 +39,12 @@ Leads ──LeadConverted──► Customers   (registers a customer)
 
 Kept minimal, in `Shared\Domain`:
 
-- `AggregateRoot`: the base class of every aggregate. It records domain events and releases them
+- `AggregateRoot`: the base class of every aggregate. It records domain events and releases them. It declares no constructor, because the ORM hydrates an aggregate without calling one; the default of its property starts the recording
 - `DomainEvent`: the interface of every domain event, with one read-only property, `occurredAt`
-- `Identifier`: the base class of every identifier. Built from a string, accepts only a UUID v7; identifiers of two different classes are never equal. It converts to its string, which the ORM needs to keep track of an aggregate
+- `Identifier`: the base class of every identifier. Built from a string, accepts only a UUID v7; identifiers of two different classes are never equal. Each aggregate has an identifier class of its own, so one identifier cannot be passed where another is expected. It converts to its string, which the ORM needs to keep track of an aggregate
 - `Email`: trimmed and normalised to lower case, validated; ASCII only, no quoted local part
 - `Money`: integer amount in minor units plus a `Currency`; immutable; arithmetic and comparison only within one currency. The amount may be zero or negative: an aggregate that needs a positive value checks it
-- `Currency`: enum of the active ISO 4217 currencies, without funds, precious metals and other special codes
+- `Currency`: enum of the active ISO 4217 currencies, without funds, precious metals and other special codes. The list is ISO 4217 List One, published on 2026-09-17 by SIX (`https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`)
 - `SalesRepId`: identifier of a sales representative
 - `Clock`: interface for the current time, in UTC
 - Failure types, in `Shared\Domain\Failure`: the base exceptions that every domain exception extends, each carrying a stable code (see [error handling](03-architecture.md#error-handling))
@@ -97,7 +97,7 @@ The value objects of the module:
 | `DisqualificationReason` | Trimmed, 1 to 500 characters, no control characters except tab and line breaks | `InvalidDisqualificationReason`, `invalid-disqualification-reason` |
 | `LeadSource` | One of the values in the ubiquitous language | `UnknownLeadSource`, `unknown-lead-source` |
 
-Trimming removes what Unicode calls whitespace, and a NUL character at either end (`mb_trim`). A length is counted in characters, not bytes. Text that is not valid UTF-8 is refused.
+Trimming removes what Unicode calls whitespace, and a NUL character at either end (`mb_trim`). A length is counted in characters, not bytes. Text that is not valid UTF-8 is refused, and the encoding is checked before the trimming, because `mb_trim` replaces bytes that are not UTF-8 with question marks.
 
 Status transitions:
 
@@ -120,6 +120,8 @@ Invariants:
 5. Only a `Qualified` lead can be converted.
 6. Assigning the current owner again is a no-op and records no event.
 7. No two non-terminal leads share an email address. This is a set-based rule, so it is checked by the domain service `UniqueLeadEmailSpecification` (interface in Domain, implementation in Infrastructure), which `Lead::capture` takes as an argument, and backed by a partial unique index. Two captures that run at the same time both pass the check; the index stops the second one, which fails exactly as if the check had refused it ([ADR 0020](adr/0020-unique-index-violations-become-domain-failures.md)).
+
+An assigned owner and an estimated value are never removed, and the only way to `Qualified` leads through both (`markContacted` needs the owner, `qualify` sets the value). A `Qualified` lead therefore always has both, which `convert` relies on.
 
 Any violated transition throws a domain exception that names the rule:
 

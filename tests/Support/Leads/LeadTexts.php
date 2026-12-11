@@ -2,16 +2,12 @@
 
 namespace App\Tests\Support\Leads;
 
-/**
- * Texts at the edge of what a name, a company name or a reason may be. The value objects and
- * the constraints on the commands are tested with the same ones, because they have to agree.
- */
 final readonly class LeadTexts
 {
     /**
      * @param positive-int $maxLength
      *
-     * @return iterable<string, array{string, string}> the text and what is left of it after trimming
+     * @return iterable<string, array{string, string}>
      */
     public static function accepted(int $maxLength): iterable
     {
@@ -48,9 +44,6 @@ final readonly class LeadTexts
     }
 
     /**
-     * Not text at all. The database refuses them, and no constraint can: its normaliser has
-     * replaced the broken bytes before it looks.
-     *
      * @return iterable<string, array{string}>
      */
     public static function notUtf8(): iterable

@@ -10,11 +10,6 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\ORM\EntityManagerInterface;
 
-/**
- * Saves a note, and then the database drops the connection under the command, as a restart or a
- * network failure would, and the handler fails. The transaction cannot be rolled back, because
- * there is nothing left to roll it back on.
- */
 final readonly class WriteNoteAndLoseConnectionHandler implements CommandHandler
 {
     public function __construct(

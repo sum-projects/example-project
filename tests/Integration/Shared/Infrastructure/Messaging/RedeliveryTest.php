@@ -11,10 +11,6 @@ use App\Tests\Support\Sql;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\RejectRedeliveredMessageMiddleware;
 
-/**
- * A message that a worker took and did not answer, because it died, comes back from the broker
- * marked as redelivered. It is no reason to reject it: the worker did not finish it.
- */
 final class RedeliveryTest extends MessagingTestCase
 {
     protected function setUp(): void
@@ -50,10 +46,6 @@ final class RedeliveryTest extends MessagingTestCase
         self::assertTrue($this->broker()->isEmpty(self::QUEUE));
     }
 
-    /**
-     * The event bus lists Messenger's default middleware itself, to leave one out. The command bus
-     * takes the defaults as they are, so a default that an upgrade adds shows up here.
-     */
     public function test_the_event_bus_leaves_out_only_the_middleware_that_rejects_a_redelivered_message(): void
     {
         $defaults = $this->messengerMiddlewareOf('tests.command_bus');
@@ -80,12 +72,11 @@ final class RedeliveryTest extends MessagingTestCase
     {
         $broker = $this->broker();
         self::assertTrue($broker->takeWithoutAnswering(self::QUEUE), 'There is no message to take.');
-        // The consumer dies with the message in hand: its connection goes, and the broker hands the message out again.
         $broker->disconnect();
     }
 
     /**
-     * @return list<string> the classes of the bus's middleware, in order, without the project's own
+     * @return list<string>
      */
     private function messengerMiddlewareOf(string $busId): array
     {

@@ -18,14 +18,8 @@ use OpenTelemetry\SemConv\Attributes\ServiceAttributes;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
 
-/**
- * Builds the tracer provider as a container service instead of registering the SDK
- * globally, so a test can replace it. Nothing here connects anywhere: with telemetry off the
- * provider does nothing, and with it on the exporter connects only when it exports.
- */
 final readonly class TracerProviderFactory
 {
-    // The collector is a development tool; an export that it does not answer must not hold up a request.
     private const float EXPORT_TIMEOUT_SECONDS = 1.0;
 
     public function create(bool $disabled, string $endpoint, string $serviceName): TracerProviderInterface
@@ -47,8 +41,6 @@ final readonly class TracerProviderFactory
         );
 
         return new TracerProvider(
-            // Spans are exported when TelemetryFlusher asks, at the end of the unit of work, and never
-            // in the middle of it. Above the queue of 2048 spans a unit of work loses the rest.
             new BatchSpanProcessor(new SpanExporter($transport), Clock::getDefault(), autoFlush: false),
             resource: ResourceInfoFactory::defaultResource()->merge(
                 ResourceInfo::create(Attributes::create([ServiceAttributes::SERVICE_NAME => $serviceName])),

@@ -9,9 +9,6 @@ use App\Tests\Fixture\Event\UnregisteredEvent;
 use App\Tests\Support\SharedKernelTestCase;
 use App\Tests\Support\Sql;
 
-/**
- * Without the rollback trait: the guard looks at the real transaction of the connection.
- */
 final class EventBusTest extends SharedKernelTestCase
 {
     protected function setUp(): void
@@ -33,7 +30,6 @@ final class EventBusTest extends SharedKernelTestCase
         try {
             $this->events()->publish(new NoteWrittenIntegrationEvent($this->uuid(), 'hello'));
         } catch (IntegrationEventOutsideTransaction) {
-            // Expected.
         }
 
         self::assertSame(0, Sql::int($this->connection(), 'SELECT COUNT(*) FROM shared.outbox'));
@@ -54,7 +50,6 @@ final class EventBusTest extends SharedKernelTestCase
             $this->events()->publish(new UnregisteredEvent($this->uuid()));
             self::fail('The event should have been refused.');
         } catch (UnknownEvent) {
-            // Expected.
         } finally {
             $this->connection()->rollBack();
         }

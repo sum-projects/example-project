@@ -8,10 +8,6 @@ use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
-/**
- * The tests of the module through its contract: the commands and the queries on the buses, in a
- * transaction that is rolled back, at a time the test sets.
- */
 abstract class LeadsTestCase extends SharedKernelTestCase
 {
     use ClockSensitiveTrait;
@@ -26,8 +22,6 @@ abstract class LeadsTestCase extends SharedKernelTestCase
     }
 
     /**
-     * What the bus throws at the dispatch, which the test then looks at; a dispatch that succeeds is a failure of the test.
-     *
      * @param \Closure(): mixed $dispatch
      */
     protected function refusal(\Closure $dispatch): \Throwable
@@ -42,7 +36,7 @@ abstract class LeadsTestCase extends SharedKernelTestCase
     }
 
     /**
-     * @return list<array{string, string}> the property and the message of each violation
+     * @return list<array{string, string}>
      */
     protected static function violationsOf(ValidationFailed $failure): array
     {

@@ -37,6 +37,12 @@ jobs:
       - name: Mutation testing
         run: make infection
 
+      - name: Migrate the development database
+        run: make migrate
+
+      - name: API fuzzing
+        run: make api-fuzz
+
       - name: Dependency audit
         run: make audit
 

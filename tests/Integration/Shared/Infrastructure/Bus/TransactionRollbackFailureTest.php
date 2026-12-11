@@ -9,10 +9,6 @@ use App\Tests\Support\Logging\CapturedLogs;
 use App\Tests\Support\MessagingTestCase;
 use Monolog\Level;
 
-/**
- * The database drops the connection under a command, which then fails: the transaction cannot be
- * rolled back, and the caller still has to learn what went wrong first.
- */
 final class TransactionRollbackFailureTest extends MessagingTestCase
 {
     protected function setUp(): void
@@ -36,7 +32,6 @@ final class TransactionRollbackFailureTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndLoseConnection($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         $errors = array_values(array_filter(
@@ -52,7 +47,6 @@ final class TransactionRollbackFailureTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndLoseConnection($this->uuid(), 'hello'));
         } catch (\RuntimeException) {
-            // Expected.
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));

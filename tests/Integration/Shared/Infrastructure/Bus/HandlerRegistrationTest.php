@@ -15,10 +15,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 
-/**
- * The compiler pass that joins a handler to a bus, run on a container of its own: a container
- * that fails to build cannot be a test of the application's.
- */
 final class HandlerRegistrationTest extends TestCase
 {
     public function test_two_handlers_for_the_same_command_make_the_container_fail_to_build(): void
@@ -135,7 +131,7 @@ final class HandlerRegistrationTest extends TestCase
     }
 
     /**
-     * @param array<string, class-string> $handlers service id => class
+     * @param array<string, class-string> $handlers
      */
     private function containerWith(array $handlers, string $bus): ContainerBuilder
     {

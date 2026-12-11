@@ -9,13 +9,16 @@ services:
         resource: '../'
         exclude:
             - '../config/'
-            # Values, not services.
-            - '../Api/Problem.php'
-            - '../Api/ResourceId.php'
-            - '../Api/Leads/Request/'
+            # Values and attributes, not services.
+            - '../Api/*/Request/'
+            - '../Api/*/Response/'
+            - '../Api/OpenApi/'
+            - '../Api/ProblemDetails/Problem.php'
+            - '../Api/Resource/ResourceId.php'
+            - '../Api/Resource/CreatedResourceResponse.php'
 
     # Before the resolver of route attributes (priority 100), which would hand the controller the raw string.
-    App\Delivery\Api\ResourceIdValueResolver:
+    App\Delivery\Api\Resource\ResourceIdValueResolver:
         autoconfigure: false
         tags:
             - { name: controller.argument_value_resolver, priority: 150 }

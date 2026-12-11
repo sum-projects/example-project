@@ -16,19 +16,10 @@ use App\Tests\Support\Leads\LeadBuilder;
 use App\Tests\Support\Leads\LeadMother;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- * What every implementation of the repository does the same: it keeps a lead with every value
- * object and hands it back as it was stored. The in-memory and the Doctrine one run these; a test
- * class uses this trait and says how to store a lead.
- */
 trait LeadRepositoryContract
 {
     abstract protected function repository(): LeadRepository;
 
-    /**
-     * Saves the lead and makes what was saved the only thing the repository knows, as a request
-     * that ended and a new one that starts.
-     */
     abstract protected function store(Lead $lead): void;
 
     /**
