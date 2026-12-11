@@ -9,6 +9,7 @@
 | Application server | FrankenPHP (Caddy plus PHP in one container) |
 | Database | PostgreSQL 17 |
 | ORM and SQL | Doctrine ORM (write side), Doctrine DBAL (read side), Doctrine Migrations |
+| Request mapping | Symfony Serializer, PropertyAccess and PropertyInfo, behind `#[MapRequestPayload]` and `#[MapQueryString]` |
 | Messaging | Symfony Messenger: a transactional outbox on PostgreSQL (Doctrine transport) with RabbitMQ behind it (AMQP transport, `ext-amqp`) |
 | Cache | Redis for the `cache.app` pool, through `ext-redis` |
 | Search | Elasticsearch with the official PHP client; no index yet |
@@ -72,7 +73,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 | `sh` | Shell in the `php` container |
 | `install` | `composer install` |
 | `migrate` | Run migrations; succeeds when there is nothing to run |
-| `migration` | Generate a migration for one module (`MODULE=Leads`) from its mapping changes, limited to the module's schema, and format it; fails when the mapping has none. `MODULE=Shared` does the same for the schema `shared` |
+| `migration` | Generate a migration for one module (`MODULE=Leads`) from its mapping changes, limited to the module's schema, and format it; fails and leaves no file when the mapping has none. `MODULE=Shared` does the same for the schema `shared` |
 | `messaging-setup` | Declare the exchanges and every queue and binding on RabbitMQ; safe to repeat |
 | `cs`, `cs-fix` | PHP-CS-Fixer dry run, fix |
 | `stan` | PHPStan; compiles the dev container first, because the Symfony extension reads it |
@@ -113,7 +114,8 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 - The first migration of a module creates its schema. The generated `down()` does not drop it, so that statement is added by hand.
 - Migrations are forward-only and safe to run against a live database.
 - A connection that the server does not accept gives up after three seconds instead of the driver's default thirty, so a database outage fails requests fast instead of holding them.
-- The uniqueness of active lead emails is enforced by a partial unique index in addition to the domain check.
+- The uniqueness of active lead emails is enforced by a partial unique index in addition to the domain check. A violation of it becomes the failure of the domain check ([ADR 0020](adr/0020-unique-index-violations-become-domain-failures.md)).
+- Identifiers are `uuid` columns. Timestamps are `timestamp with time zone`, to the second. Money is a `jsonb` column `{"amount": 150000, "currency": "EUR"}` ([ADR 0021](adr/0021-money-in-one-jsonb-column.md)).
 
 ## Messaging
 

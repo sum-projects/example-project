@@ -31,7 +31,7 @@ src/
       Command/ Query/        private commands and queries, and the handlers of all of them
       EventHandler/          reactions to domain events and to other modules' integration events
     Infrastructure/
-      Persistence/           Doctrine repositories, Mapping/ (XML), Migrations/, custom DBAL types
+      Persistence/           Doctrine repositories, Mapping/ (XML), Migrations/, Type/ (custom DBAL types), the failures of unique indexes
       ReadModel/             DBAL implementations of the read ports
       Messaging/             the names of the integration events the module publishes
       Acl/                   adapters to other modules' facades
@@ -46,7 +46,7 @@ src/
     Infrastructure/
       Bus/                   Messenger bus adapters, middleware, handler wiring
       Messaging/             outbox relay, wire format and names of integration events
-      Persistence/           Migrations/ for the tables of the shared schema
+      Persistence/           Migrations/ for the tables of the shared schema, Type/ for the shared value objects
       Telemetry/             tracing and log correlation
       Health/ Elasticsearch/ health checks, the search client
       Clock/                 the implementation of the Clock port
@@ -210,6 +210,8 @@ interface EventBus
 
 The unit of work is empty when the command is done, whether it succeeded or failed. A lost optimistic lock surfaces as `ConcurrentModification`.
 
+A uniqueness rule is checked before the write and backed by a unique index, and two commands that run at the same time can both pass the check. A module therefore names the failure each of its unique indexes stands for, in a class in `Infrastructure/Persistence/` that implements `UniqueIndexFailures`. When the write breaks such an index, the command fails with that failure instead of a database error. An index nobody named stays an unexpected error ([ADR 0020](adr/0020-unique-index-violations-become-domain-failures.md)).
+
 Before every write the pipeline checks that the transaction it opened is still there. When the connection was lost on the way, the command fails with `TransactionLost` instead of writing on a new connection without a transaction. The check covers what the ORM writes; a handler that catches the loss and then sends SQL through DBAL itself is not stopped, which is one more reason why a handler catches no infrastructure exception.
 
 Handlers orchestrate; they do not decide. A conditional on aggregate state in a handler is a rule that belongs in the aggregate.
@@ -218,7 +220,7 @@ Handlers orchestrate; they do not decide. A conditional on aggregate state in a 
 
 `Application` defines the read port (for example `LeadReadModel`); `Infrastructure/ReadModel` implements it with SQL against the module's own tables and maps rows to immutable DTOs. Lists are paginated: the result DTO carries the items together with `page`, `perPage` and `total`. A result exposed in `Contracts` declares that page shape itself, because `Contracts` may not name a type from `Shared`.
 
-The query bus validates the query like a command and then runs its handler in a transaction that the database treats as read-only, so a query that writes to PostgreSQL fails there (Q1).
+The query bus validates the query like a command and then runs its handler in a transaction that the database treats as read-only, so a query that writes to PostgreSQL fails there (Q1). A query of its own runs at the isolation level `REPEATABLE READ`, so that all its statements read one snapshot: the `total` of a list and its items agree. A query inside a command reads what the command sees.
 
 ### Dispatching from a handler
 
@@ -343,7 +345,7 @@ The names of the exchanges and queues, the retry settings and the worker process
 ## Persistence
 
 - PostgreSQL with Doctrine ORM for aggregates. Mapping is XML in `Infrastructure/Persistence/Mapping`, so Domain classes carry no ORM metadata ([ADR 0004](adr/0004-doctrine-xml-mapping.md)).
-- Value objects map as embeddables or custom DBAL types.
+- Value objects map as embeddables or custom DBAL types. The types of the shared kernel's value objects, and the base class for identifiers, live in `Shared/Infrastructure/Persistence/Type`. `Money` is one `jsonb` column, because Doctrine cannot read an embeddable as `null` ([ADR 0021](adr/0021-money-in-one-jsonb-column.md)). The name of a DBAL type is global, so a module's own types carry its name as a prefix (`leads_company_name`); only the types of the shared kernel have none.
 - A module's tables live in its own schema, named after the module in snake case (`leads.lead`, `sales.deal`). Tables that belong to no module are owned by `Shared` on the same terms: the outbox and the failed messages live in the schema `shared` and are created by migrations in `Shared/Infrastructure/Persistence/Migrations`.
 - A module's migrations live in `Infrastructure/Persistence/Migrations`, in that namespace, and touch only its own schema. A migration never relies on another module's migration having run: across modules the order of execution is alphabetical by namespace, not chronological.
 - Aggregates carry a version column for optimistic locking.
@@ -375,7 +377,7 @@ UUID v7, generated at the entry point before a command is dispatched and passed 
 
 - A domain rule violation throws a specific exception. Each one extends a failure type of the shared kernel and carries a stable, machine-readable code such as `lead-not-qualified`.
 - A failure crosses a module boundary only as those shared types. The delivery layer never names a module's exception class.
-- Each channel decides how a failure looks to its client. The `Api` channel has one listener that converts failures to RFC 9457 problem details: the failure type gives the status and the code gives the problem `type`, as described in the [API document](04-api.md). Controllers contain no `try`/`catch`.
+- Each channel decides how a failure looks to its client. The `Api` channel has one listener that converts failures to RFC 9457 problem details: the failure type gives the status and the code gives the problem `type`, as described in the [API document](04-api.md) and [ADR 0022](adr/0022-request-mapping-and-problem-details-in-the-api-channel.md). Controllers contain no `try`/`catch`. A failure, and a request the channel refuses to map, is logged at the level `info`, so that a refused request does not look like a defect.
 
 The failure types ([ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md)):
 
@@ -394,7 +396,7 @@ The first four are abstract, and a module's exception extends one of the three c
 
 Two levels with different jobs:
 
-- **Input validation** (shape, types, formats). Constraints are attributes on the command or query and are checked by the bus, so they hold for every entry point, not only for HTTP. A request DTO in an entry point checks only what the channel adds, such as how the payload is read. The bus reports every violation at once, as `ValidationFailed`; a violation names the property by its path on the command or query. Failures return 422.
+- **Input validation** (shape, types, formats). Constraints are attributes on the command or query and are checked by the bus, so they hold for every entry point, not only for HTTP. A request DTO in an entry point checks only what the channel adds, such as how the payload is read. The bus reports every violation at once, as `ValidationFailed`; a violation names the property by its path on the command or query. Failures return 422. A constraint may accept a value that the value object then refuses, where the exact rule cannot be declared (an unknown currency code, a rare malformed address); the failure of the value object has the same status, without a violation. It may also be a little narrower: an address at an IP literal, which `Email` accepts, is refused by the constraint.
 - **Invariants** in value objects and aggregates. Failures return 409 or 422 depending on the rule. The domain never relies on input validation having run.
 
 Events are not validated: a domain event is built by an aggregate, and an integration event either by a module or from a message whose shape the wire format already checked.
@@ -406,13 +408,14 @@ Every rule should be enforced automatically where that is possible. This table i
 | Enforced by | Rules |
 | --- | --- |
 | Deptrac (`make deptrac`, part of `make qa` and CI) | L2, with the fence around the backing-service clients; L3 in part (what `Shared` may import); B1, B5, C1, C4, D1, Q2, E2; I1 in part (only ACL adapters reach a facade); the OpenTelemetry API only in `Shared\Infrastructure\Telemetry` |
-| `ModuleConfigurationTest` | Every top-level directory of `src/` has its `config/services.yaml` and no configuration file the application would skip |
+| `ModuleConfigurationTest` | Every top-level directory of `src/` has its `config/services.yaml` and no configuration file the application would skip, and one that has controllers has its `config/routes.yaml` |
+| `ModulePersistenceTest` | B2 for foreign keys in the database and for ORM associations; B3 and B4: every mapped table is in the schema of its module, and a migration names no schema of another top-level directory |
 | PHP-CS-Fixer, Rector, PHPStan | Language-level coding rules; see [06-quality-standards.md](06-quality-standards.md) |
 | The container build and the cache warmup | One handler per command and per query: two handlers for one command or one query fail the build of the container (`BusWiring`). I7 in part: a malformed event name (not `<module>.<event>.v<version>` in lower-case snake case), a name or a class registered twice, a registered class that does not exist, and an event whose public properties are not exactly its promoted constructor parameters of scalar types fail the cache warmup (`IntegrationEventTypes`, `IntegrationEventTypesWarmer`). I6 in part: a handler of an integration event whose module declares no transport fails the build, and one whose event is missing from the `binding_keys` of that transport, or a binding key that is a pattern or no registered name, fails the cache warmup |
 | The buses, at run time, with integration tests that prove each guard | Q1 for state in PostgreSQL (read-only transaction); Q3 in part (one aggregate records events, no command inside a command); D6 (events are published after the write, inside the transaction); I3 (an integration event is stored only inside a transaction, and a failed command leaves the outbox empty); I6 in part (a consumer hears only its module's queue); I7 in part (an event without a registered name cannot be published) |
 | Unit tests | Domain invariants; idempotency of consumers (I4), one test per consumer |
-| Review | L1, L4, B2, B3, B4, C2, C3, D2 to D5, Q1 for state outside PostgreSQL, Q3 where no event is recorded, Q4 to Q6, E1, E3 to E7, I2, I5, the rest of I6 and I7 |
+| Review | L1, L4, B2 for joins in SQL, C2, C3, D2 to D5, Q1 for state outside PostgreSQL, Q3 where no event is recorded, Q4 to Q6, E1, E3 to E7, I2, I5, the rest of I6 and I7 |
 
-`make migration MODULE=` limits a generated diff to the module's schema. That keeps a correct mapping's migration clean; it does not check that the mapping puts a table in the right schema, so B3 and B4 stay under review.
+`make migration MODULE=` limits a generated diff to the module's schema. That keeps a correct mapping's migration clean; that the mapping puts a table in the right schema is checked by `ModulePersistenceTest`.
 
 Which of the reviewed rules a tool could check, and what that needs, is tracked in [06-quality-standards.md](06-quality-standards.md#architecture-rules-without-automatic-enforcement).

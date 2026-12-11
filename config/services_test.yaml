@@ -17,20 +17,8 @@ services:
         # The aggregate and the events it records are built by the tests and by the handlers, never injected.
         exclude: '../tests/Fixture/Domain/'
 
-    # Nothing in the application depends on the buses and the clock until a module does, so the container would
-    # remove them. The tests reach them through these.
-    App\Shared\Domain\Clock:
-        alias: App\Shared\Infrastructure\Clock\SymfonyClock
-        public: true
-    App\Shared\Application\CommandBus:
-        alias: App\Shared\Infrastructure\Bus\MessengerCommandBus
-        public: true
-    App\Shared\Application\QueryBus:
-        alias: App\Shared\Infrastructure\Bus\MessengerQueryBus
-        public: true
-    App\Shared\Application\EventBus:
-        alias: App\Shared\Infrastructure\Bus\MessengerEventBus
-        public: true
+    # The buses and the clock are used by the modules and the channel and aliased in src/Shared/config/services.yaml,
+    # so the test container reaches them without any wiring here.
 
     # The bus a worker dispatches on and the transport of the failed messages, as a test needs them.
     tests.event_bus:
@@ -63,6 +51,14 @@ services:
         arguments:
             $events: '@messenger.transport.events'
             $failing: '%env(bool:default::TESTS_RELAY_FAILS)%'
+
+    # The check of a unique email that a test can make miss, to let the unique index decide (ADR 0020).
+    App\Tests\Support\Leads\BlindableUniqueLeadEmailSpecification:
+        arguments:
+            $inner: '@App\Leads\Infrastructure\Persistence\DoctrineUniqueLeadEmailSpecification'
+        public: true
+
+    App\Leads\Domain\UniqueLeadEmailSpecification: '@App\Tests\Support\Leads\BlindableUniqueLeadEmailSpecification'
 
     App\Shared\Infrastructure\Messaging\OutboxRelayMiddleware:
         arguments:

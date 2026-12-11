@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Leads\Domain\Lead" table="lead" schema="leads">
+        <indexes>
+            <index name="lead_created_at_id_idx" columns="created_at,id"/>
+            <index name="lead_owner_id_idx" columns="owner_id"/>
+        </indexes>
+        <unique-constraints>
+            <!-- The WHERE is written as PostgreSQL reports it; any other spelling is a difference on every diff. -->
+            <unique-constraint name="lead_active_email_uniq" columns="email">
+                <options>
+                    <option name="where">(((status)::text &lt;&gt; 'converted'::text) AND ((status)::text &lt;&gt; 'disqualified'::text))</option>
+                </options>
+            </unique-constraint>
+        </unique-constraints>
+
+        <id name="id" type="leads_lead_id"/>
+
+        <embedded name="name" class="App\Leads\Domain\PersonName" use-column-prefix="false"/>
+        <field name="email" type="email"/>
+        <field name="companyName" type="leads_company_name" nullable="true"/>
+        <field name="source" type="string" length="20" enum-type="App\Leads\Domain\LeadSource"/>
+        <field name="status" type="string" length="20" enum-type="App\Leads\Domain\LeadStatus"/>
+        <field name="ownerId" type="sales_rep_id" nullable="true"/>
+        <field name="estimatedValue" type="money" nullable="true"/>
+        <field name="disqualificationReason" type="leads_disqualification_reason" nullable="true"/>
+        <field name="createdAt" type="datetimetz_immutable"/>
+        <field name="updatedAt" type="datetimetz_immutable"/>
+        <field name="version" type="integer" version="true"/>
+    </entity>
+</doctrine-mapping>

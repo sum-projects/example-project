@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    # Domain and Contracts hold no services; the handlers of Application join their bus by their marker.
+    App\Leads\Application\:
+        resource: '../Application/'
+
+    App\Leads\Infrastructure\:
+        resource: '../Infrastructure/'
+        # Migrations are loaded by the migrations library, not by the container; the types are
+        # created by DBAL, not by the container.
+        exclude:
+            - '../Infrastructure/Persistence/Migrations/'
+            - '../Infrastructure/Persistence/Type/'
+
+    App\Leads\Domain\LeadRepository: '@App\Leads\Infrastructure\Persistence\DoctrineLeadRepository'
+    App\Leads\Domain\UniqueLeadEmailSpecification: '@App\Leads\Infrastructure\Persistence\DoctrineUniqueLeadEmailSpecification'
+    App\Leads\Application\Query\LeadReadModel: '@App\Leads\Infrastructure\ReadModel\DbalLeadReadModel'

@@ -1,0 +1,14 @@
+# A failure of the domain is an answer, not a defect, and neither is a request that the channel
+# refuses to read: the framework logs them at the level info (docs/03-architecture.md, "Error
+# handling"). The listener of the Api channel renders them. A route that is missing or a method that
+# is not allowed keeps the framework's level.
+framework:
+    exceptions:
+        App\Shared\Domain\Failure\Failure:
+            log_level: info
+        Symfony\Component\HttpKernel\Exception\BadRequestHttpException:
+            log_level: info
+        Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException:
+            log_level: info
+        Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException:
+            log_level: info

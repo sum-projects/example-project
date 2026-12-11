@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../vendor/symfony/routing/Loader/schema/routing.schema.json
+
+# The Api channel: its controllers, under the versioned base path (docs/04-api.md).
+api:
+    resource: '../Api/'
+    type: attribute
+    prefix: /api/v1
+    name_prefix: api_
