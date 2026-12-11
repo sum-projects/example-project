@@ -6,8 +6,7 @@ The project is developed with Claude Code. The main session acts as the orchestr
 
 | Tier | Strength | Given to |
 | --- | --- | --- |
-| Fable | Deepest reasoning, highest cost | Decisions that shape everything after them: domain modelling, architecture |
-| Opus | Strong reasoning on complex code | Business logic and independent review |
+| Opus | Deepest reasoning in use here, highest cost | Decisions that shape everything after them (domain modelling, architecture), business logic and independent review |
 | Sonnet | Fast and reliable on well-specified work | Adapters, tests, documentation that follow established patterns |
 | Haiku | Fastest and cheapest | Running tools and reporting, mechanical fixes |
 
@@ -17,7 +16,7 @@ The question when routing a task is: how expensive is a subtle mistake here, and
 
 | Agent | Model | Writes to | Responsibility |
 | --- | --- | --- | --- |
-| `architect` | fable | `docs/` only | Domain modelling, cross-module design, ADRs, resolving conflicts between docs and code |
+| `architect` | opus | `docs/` only | Domain modelling, cross-module design, ADRs, resolving conflicts between docs and code |
 | `domain-developer` | opus | `src/*/Domain`, `src/*/Application`, `src/*/Contracts`, `src/Shared/Domain`, `src/Shared/Application`, their unit tests | Aggregates, value objects, events, commands, queries, handlers, facades and contract DTOs |
 | `code-reviewer` | opus | nothing | Reviews a change against the docs, ADRs and quality standards |
 | `infrastructure-developer` | sonnet | `src/*/Infrastructure`, `src/*/UserInterface`, `src/Delivery`, `src/*/config`, `src/Kernel.php`, `config/` except the test-only wiring, `docker/`, build files | Persistence, migrations, read models, ACL adapters, entry points, messaging, telemetry, Docker, tooling configuration |

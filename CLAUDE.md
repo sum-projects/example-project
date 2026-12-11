@@ -103,4 +103,4 @@ Conventional Commits with the module as scope, e.g. `feat(leads): qualify a lead
 
 ## Agents
 
-Subagents in `.claude/agents/` each pin their own model, so pick the agent and never pass a model override: `architect` (fable), `domain-developer` and `code-reviewer` (opus), `infrastructure-developer`, `test-engineer` and `docs-writer` (sonnet), `qa-runner` (haiku). Do trivial edits directly. A subagent cannot ask the user: it reports the question, and the main session asks.
+Subagents in `.claude/agents/` each pin their own model, so pick the agent and never pass a model override: `architect`, `domain-developer` and `code-reviewer` (opus), `infrastructure-developer`, `test-engineer` and `docs-writer` (sonnet), `qa-runner` (haiku). Do trivial edits directly. A subagent cannot ask the user: it reports the question, and the main session asks.
