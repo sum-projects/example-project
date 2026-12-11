@@ -56,16 +56,17 @@ migration: ## Generate a migration for one module from its mapping changes (MODU
 	@test -d '$(MODULE_MIGRATIONS)' || { echo 'No migrations directory: $(MODULE_MIGRATIONS)'; exit 1; }
 	$(PHP) bin/console doctrine:migrations:diff --namespace='App\$(MODULE)\Infrastructure\Persistence\Migrations' --filter-expression='~^$(MODULE_SCHEMA)\.~'
 	@$(DROP_FOREIGN_SCHEMAS)
-	$(PHP) vendor/bin/php-cs-fixer fix $(MODULE_MIGRATIONS) --quiet
+	$(PHP) vendor/bin/ecs check --no-blink --no-progress-bar --fix $(MODULE_MIGRATIONS) > /dev/null
 
 messaging-setup: ## Declare the exchanges, queues and bindings on RabbitMQ (safe to repeat)
 	$(PHP) bin/console shared:messaging:setup
 
-cs: ## Check code style (PHP-CS-Fixer dry run)
-	$(PHP) vendor/bin/php-cs-fixer check --diff --show-progress=none
+# The PHP engine, not ECS's experimental Go engine, which would skip the project's own sniff.
+cs: ## Check coding standard (ECS dry run)
+	$(PHP) vendor/bin/ecs check --no-blink --no-progress-bar
 
-cs-fix: ## Fix code style
-	$(PHP) vendor/bin/php-cs-fixer fix
+cs-fix: ## Apply the fixable coding standard changes
+	$(PHP) vendor/bin/ecs check --no-blink --no-progress-bar --fix
 
 stan: ## Run PHPStan
 	$(PHP) bin/console cache:warmup --env=dev
