@@ -10,7 +10,7 @@ Each milestone ends with a green `make qa` and updated docs. Milestones are impl
 | M2 | Rest of the shared kernel | The identifier base class, `Money` with `Currency`, `Email`, `SalesRepId`, `Clock` (done) |
 | M3 | Leads module | `Lead` aggregate with all transitions, commands and queries, persistence, its endpoints in the `Api` channel with problem-details error handling, full test pyramid (done) |
 | M4 | Customers module | The integration event contract `LeadConvertedV1` with its name, the queue of `Customers` and the `worker` service that consumes it, `Customer` aggregate, registration on `LeadConvertedV1` (done) |
-| M5 | Sales module | `Deal` aggregate, its queue, opening on `LeadConvertedV1`, pipeline endpoints, end-to-end conversion test |
+| M5 | Sales module | `Deal` aggregate, its queue, opening on `LeadConvertedV1`, pipeline endpoints, end-to-end conversion test (done) |
 | M6 | Hardening | Production image without development defaults, credentials and encryption for the backing services, stateless authentication, mutation score at threshold across modules |
 
 ## What M1b delivers
@@ -30,7 +30,7 @@ M1b was added at the user's request, between M1 and M2. It takes the buses from 
 What M1b does not deliver, and where it stays:
 
 - The identifier base class, `Money`, `Email`, `SalesRepId` and `Clock` came with M2.
-- No integration event, no queue and no consumer came with it: `LeadConvertedV1`, the queue of `Customers` and the `worker` service came with M4, and the queue of `Sales` comes with M5. The `worker` arrived with the first queue, because a worker without one cannot start.
+- No integration event, no queue and no consumer came with it: `LeadConvertedV1`, the queue of `Customers` and the `worker` service came with M4, and the queue of `Sales` with M5. The `worker` arrived with the first queue, because a worker without one cannot start.
 - No index and no read model in Elasticsearch. The first one belongs to the module that needs it.
 - The problem-details listener of the `Api` channel came with M3.
 

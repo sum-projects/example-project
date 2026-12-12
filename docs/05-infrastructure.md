@@ -115,6 +115,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 - A module's migrations live in `src/<Module>/Infrastructure/Persistence/Migrations` and are registered in the module's `config/packages/doctrine_migrations.yaml`. There is no root `migrations/` directory.
 - `Shared` owns the schema `shared`, with the tables `shared.outbox` and `shared.failed_message` of the two Doctrine transports. Its migrations live in `src/Shared/Infrastructure/Persistence/Migrations` and are registered in `src/Shared/config/packages/doctrine_migrations.yaml`.
 - `Customers` owns the schema `customers`, with the table `customers.customer`, and a non-unique index on `(created_at, id)` for the list. The column `lead_id` holds the identifier of the lead the customer came from, without a foreign key (B2). Its migrations are in `src/Customers/Infrastructure/Persistence/Migrations`.
+- `Sales` owns the schema `sales`, with the table `sales.deal`, its primary key `deal_pkey` and three non-unique indexes: `deal_created_at_id_idx` on `(created_at, id)` for the list, `deal_customer_id_idx` on `customer_id` and `deal_owner_id_idx` on `owner_id` for the filters. The columns `customer_id` and `lead_id` hold identifiers of other modules' aggregates, without a foreign key (B2). The deal's value is the `jsonb` column `value`. Its migrations are in `src/Sales/Infrastructure/Persistence/Migrations`.
 - The first migration of a module creates its schema. The generated `down()` does not drop it, so that statement is added by hand.
 - Migrations are forward-only and safe to run against a live database.
 - A connection that the server does not accept gives up after three seconds instead of the driver's default thirty, so a database outage fails requests fast instead of holding them.
@@ -134,7 +135,7 @@ The rules are in the [architecture document](03-architecture.md#communication-be
 | (none) | In-process | Commands, queries and domain events: handled synchronously by the bus that received them |
 | `outbox` | Doctrine, table `shared.outbox` | Integration events, from the commit until the relay has published them |
 | `events` | RabbitMQ, the exchange `crm.events`; publishes only | Integration events on their way to the consumers |
-| `<module>` | RabbitMQ, the queue `crm.<module>`; one per consuming module, declared in that module's `config/packages/messenger.yaml` (today `customers`) | The integration events that module handles |
+| `<module>` | RabbitMQ, the queue `crm.<module>`; one per consuming module, declared in that module's `config/packages/messenger.yaml` (today `customers` and `sales`) | The integration events that module handles |
 | `failed` | Doctrine, table `shared.failed_message` | Messages that exhausted their retries or cannot be decoded, with the error that stopped them; an undecodable message keeps its original body and headers |
 
 `event.bus` is the default bus: whatever a worker receives is dispatched there. The relay is woken by a PostgreSQL notification when a row is stored in the outbox, so an event leaves within moments of its commit.
@@ -190,7 +191,7 @@ Messages in `failed` are inspected and retried with Messenger's `messenger:faile
 
 ### A module's transport
 
-A consuming module declares its queue as a transport in its `config/packages/messenger.yaml`, named after the module in snake case. The example is the file of `Customers`, `src/Customers/config/packages/messenger.yaml`; under `when@test` the module uses the test virtual host, as `Shared` does.
+A consuming module declares its queue as a transport in its `config/packages/messenger.yaml`, named after the module in snake case. The example is the file of `Customers`, `src/Customers/config/packages/messenger.yaml`; `Sales` declares the same, with the transport `sales` and the queue `crm.sales`, bound to the same event. Under `when@test` the module uses the test virtual host, as `Shared` does.
 
 ```yaml
 framework:
