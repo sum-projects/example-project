@@ -44,7 +44,7 @@ The deals list of `Sales` is read from an Elasticsearch projection, at the user'
 
 ## M6 in parts
 
-M6 is delivered in four pull requests, each from `master` after the previous one merged: the production image, credentials and encryption for the backing services, stateless authentication, the mutation score per module. Done so far: the production image, configured only by its environment and checked by `make prod-check` ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md)).
+M6 is delivered in four pull requests, each from `master` after the previous one merged: the production image, credentials and encryption for the backing services, stateless authentication, the mutation score per module. Done so far: the production image, configured only by its environment and checked by `make prod-check` ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md)); credentials and TLS for the four backing services, in development as in a deployment ([ADR 0033](adr/0033-credentials-and-tls-for-the-backing-services.md)).
 
 ## Order rationale
 
