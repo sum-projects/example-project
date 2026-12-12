@@ -12,6 +12,8 @@
 | Disqualify | Close the lead as not worth pursuing, with a reason |
 | Convert | Close a qualified lead by turning it into a customer with an open deal |
 | Customer | A person or company the team is selling to, or has sold to |
+| Register (a customer) | Record a customer, from a converted lead |
+| Archive | Set a customer aside as no longer worked with; the customer stays on record |
 | Deal | One sales opportunity with a customer, with a value and a stage |
 | Stage | A deal's position in the pipeline |
 | Win / Lose | Close a deal as successful or unsuccessful |
@@ -26,11 +28,11 @@ Code uses exactly these words. If a new concept appears, add it here first.
 | Customer registry | `Customers` | Who the customers are | `Customer` |
 | Sales pipeline | `Sales` | Deals and their progress | `Deal` |
 
-Context map: `Leads` is upstream of `Customers` and `Sales`. Both consume the `LeadConverted` integration event published by `Leads` and translate it into their own model. No context reads another context's tables or classes; what one context may see of another is its `Contracts` (see the [architecture document](03-architecture.md#contracts)).
+Context map: `Leads` is upstream of `Customers` and `Sales`. Both consume the integration event `LeadConvertedV1` published by `Leads` and translate it into their own model. No context reads another context's tables or classes; what one context may see of another is its `Contracts` (see the [architecture document](03-architecture.md#contracts)).
 
 ```
-Leads ──LeadConverted──► Customers   (registers a customer)
-      └─LeadConverted──► Sales       (opens a deal)
+Leads ──LeadConvertedV1──► Customers   (registers a customer)
+      └─LeadConvertedV1──► Sales       (opens a deal)
 ```
 
 `Sales` stores only the `CustomerId` and never loads a `Customer`.
@@ -159,16 +161,77 @@ The domain events. Each also carries `leadId` and `occurredAt`:
 
 ### Customer (aggregate root)
 
-State: `CustomerId`, `PersonName`, `Email`, optional `CompanyName`, `CustomerStatus` (`Active`, `Archived`), origin `LeadId`, timestamps.
+State: `CustomerId`, `PersonName` (first and last name), `Email`, optional `CompanyName`, `CustomerStatus`, origin `LeadId`, `createdAt` and `updatedAt`.
 
-Operations: `registerFromLead` (factory), `archive`.
+`createdAt` is the time of the registration, which is when `Customers` handles the conversion: moments after the lead was converted, or later when the worker was away. `updatedAt` starts equal to it and moves when the customer is archived. Both come from the `Clock` and are the `occurredAt` of the event. They are stored to the second.
+
+The value objects of the module:
+
+| Value object | Rule | Exception and code |
+| --- | --- | --- |
+| `CustomerId`, `LeadId` | A UUID v7, see `Identifier`. `LeadId` names the lead the customer came from, an aggregate of `Leads`; `Customers` has a class of its own for it | `InvalidIdentifier`, `invalid-identifier` |
+| `PersonName` | First and last name: surrounding whitespace is trimmed, 1 to 100 characters each, no control characters | `InvalidPersonName`, `invalid-person-name` |
+| `CompanyName` | Trimmed, 1 to 200 characters, no control characters. A customer without a company has no `CompanyName`, never an empty one | `InvalidCompanyName`, `invalid-company-name` |
+
+Trimming, length and encoding are handled exactly as in the Leads context. `PersonName` and `CompanyName` are classes of `Customers` with the same rules as those of `Leads`, not classes shared with it ([ADR 0028](adr/0028-each-context-owns-the-value-objects-of-its-language.md)). Their failures carry the same codes, because to a client they mean the same thing.
+
+`CustomerStatus` is an enum of `Active` and `Archived`, stored and shown as `active` and `archived`. Only the aggregate sets it, so it has no failure of its own.
+
+Status transitions:
+
+| From | Operation | To |
+| --- | --- | --- |
+| (none) | `registerFromLead` | `Active` |
+| `Active` | `archive` | `Archived` |
 
 Invariants:
 
-1. A customer is always registered with a name and an email.
+1. A customer is always registered with a name and an email: `registerFromLead` requires both, and no operation removes or replaces them.
 2. Archiving an archived customer is rejected.
 
-Domain events: `CustomerRegistered`, `CustomerArchived`.
+`Customers` has no rule about email addresses. Two customers may share one: a converted lead is closed, so a new lead with the same address can be captured and converted later, and it registers a second customer.
+
+Any violated rule throws a domain exception that names it:
+
+| Exception | Type | Code | Raised when |
+| --- | --- | --- | --- |
+| `CustomerNotFound` | `NotFound` | `customer-not-found` | No customer has the identifier |
+| `CustomerAlreadyArchived` | `Conflict` | `customer-already-archived` | `archive` on an `Archived` customer |
+| `CustomerAlreadyRegistered` | `Conflict` | `customer-already-registered` | A customer with the identifier was written by a registration that ran at the same time. Raised only by the primary key, see [registration from a lead](#registration-from-a-lead) |
+
+No message contains personal data: messages reach the log and the client.
+
+The domain events. Each also carries `customerId` and `occurredAt`:
+
+| Event | Further payload |
+| --- | --- |
+| `CustomerRegistered` | `leadId`, `name`, `email`, optional `companyName` |
+| `CustomerArchived` | |
+
+No handler reacts to them yet, and `Customers` publishes no integration event.
+
+### Registration from a lead
+
+`Customers` registers a customer when it handles `LeadConvertedV1` from its queue `crm.customers`. The handler `RegisterCustomerOnLeadConverted` translates the event into the module's private command `RegisterCustomerFromLead` and dispatches it; the command runs in a transaction of its own and calls `Customer::registerFromLead`.
+
+| `LeadConvertedV1` | `Customer` |
+| --- | --- |
+| `customerId` | `CustomerId`, the identifier of the new customer |
+| `leadId` | `LeadId`, the origin |
+| `firstName`, `lastName` | `PersonName` |
+| `email` | `Email` |
+| `companyName` | `CompanyName`, or none when it is `null` |
+| `dealId`, `ownerId`, `estimatedValueAmount`, `estimatedValueCurrency`, `occurredAt` | Not used |
+
+The value objects of `Customers` check what arrives, as they check any input. `Leads` accepted the same values under the same rules, so a refusal means the rules of the two contexts have drifted apart: the handler fails, is retried, and the message waits in the failure transport for a decision.
+
+Registration is idempotent through the identifier the event carries ([ADR 0029](adr/0029-consumers-are-idempotent-through-the-carried-identifier.md)):
+
+- The handler of `RegisterCustomerFromLead` does nothing when the repository already has a customer with the carried `CustomerId`: the event was handled before. The check runs inside the command's transaction. It protects against a repeated message and is not a business rule, so it lives in the handler and not in the aggregate.
+- Two deliveries handled at the same time both pass the check. The primary key of `customers.customer`, `customer_pkey`, stops the second write, and the module names that violation `CustomerAlreadyRegistered` through its `UniqueIndexFailures` ([ADR 0020](adr/0020-unique-index-violations-become-domain-failures.md)). The consumer retries the message, finds the customer and does nothing.
+- A repeated message never changes an existing customer: one that was archived in the meantime stays archived.
+
+`LeadConvertedV1` is the only event `Customers` handles, so there is no order between events that registration depends on.
 
 ## Sales context
 
@@ -207,7 +270,22 @@ Outside PHP an event is known by its name, `<module>.<event>.v<version>` in lowe
 | --- | --- | --- | --- | --- |
 | `LeadConvertedV1` | `leads.lead_converted.v1` | Leads | `leadId`, `customerId`, `dealId`, `firstName`, `lastName`, `email`, `companyName`, `ownerId`, `estimatedValueAmount`, `estimatedValueCurrency`, `occurredAt` | Customers: register customer. Sales: open deal |
 
-Consumers are idempotent: handling the same event twice finds the aggregate already created under the carried identifier and does nothing. Delivery is at-least-once and unordered, so a consumer also never assumes that an earlier event was handled first.
+The payload of `LeadConvertedV1`, built from the domain event `LeadConverted`:
+
+| Property | Type | From `LeadConverted` |
+| --- | --- | --- |
+| `leadId`, `customerId`, `dealId` | `string` | The identifiers |
+| `firstName`, `lastName` | `string` | `name` |
+| `email` | `string` | `email` |
+| `companyName` | `?string` | `companyName`; `null` when the lead has no company |
+| `ownerId` | `string` | `ownerId` |
+| `estimatedValueAmount` | `int` | `estimatedValue`, the amount in minor units |
+| `estimatedValueCurrency` | `string` | `estimatedValue`, the ISO 4217 code |
+| `occurredAt` | `string` | `occurredAt`, in the API's timestamp format: ISO 8601 in UTC, to the second, with the suffix `Z` (`2026-11-14T12:30:00Z`) |
+
+`Leads` publishes it from `PublishLeadConverted`, a handler of its domain event `LeadConverted`, inside the transaction of the conversion, and registers its name in `LeadsIntegrationEvents` in its `Infrastructure/Messaging/`.
+
+Consumers are idempotent: handling the same event twice finds the aggregate already created under the carried identifier and does nothing ([ADR 0029](adr/0029-consumers-are-idempotent-through-the-carried-identifier.md)). Delivery is at-least-once and unordered, so a consumer also never assumes that an earlier event was handled first.
 
 The deal's title defaults to `"<company or full name> - initial deal"`.
 

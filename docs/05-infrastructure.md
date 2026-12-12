@@ -29,7 +29,7 @@ The project tracks the newest stable PHP and Symfony releases rather than an LTS
 | --- | --- |
 | `php` | FrankenPHP serving the API on `https://localhost` |
 | `relay` | Same image, with a cache directory of its own (`/tmp/relay/cache`), because the quality gate rebuilds the one in the shared source tree. Waits for the installed dependencies and the migrations, declares the broker topology, then runs `messenger:consume outbox`: moves integration events from the outbox to RabbitMQ. It ends on SIGTERM after the message in hand, through `pcntl`, and after an hour or at 128 MB |
-| `worker` | Same image. Consumes the modules' queues. Added with the first consuming module (milestone M4), because a worker without a queue cannot start |
+| `worker` | Same image, with a cache directory of its own (`/tmp/worker/cache`). Waits like the relay, runs `shared:messaging:setup`, then `messenger:consume --all`, excluding the transports `outbox`, `events` and `failed`: runs the handlers of every module's queue. It ends on SIGTERM after the message in hand, and after an hour or at 128 MB |
 | `database` | PostgreSQL with a named volume and a health check |
 | `rabbitmq` | RabbitMQ with the management and Prometheus plugins, a named volume and a health check |
 | `redis` | Redis as a cache: no persistence, a memory limit, least-recently-used eviction; a health check |
@@ -58,8 +58,8 @@ Working with the stack:
 - After a fresh clone run `make up`, then `make install` and `make migrate`.
 - Always start the stack through `make`. It passes the host user's uid and gid to the build, so the `dev` container runs as that user and the files it creates in the mounted source stay owned by the developer.
 - Host ports can be changed with `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`, `POSTGRES_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, `REDIS_PORT`, `ELASTICSEARCH_PORT` and `GRAFANA_PORT`. Every backing service and Grafana are published on `127.0.0.1` only.
-- The stack runs between `make up` and `make down`, which removes the containers. Only the `relay` has `restart: always`: while the stack is up a relay that exits is started again, and it is also started again when the Docker daemon restarts, without `make up`. No other service comes back by itself.
-- The `relay` does not need a finished installation to start. Until the dependencies are installed and the migrations have run it waits; then it declares the broker topology and begins to consume.
+- The stack runs between `make up` and `make down`, which removes the containers. Only the `relay` and the `worker` have `restart: always`: while the stack is up one that exits is started again, and it is also started again when the Docker daemon restarts, without `make up`. No other service comes back by itself.
+- The `relay` and the `worker` do not need a finished installation to start. Until the dependencies are installed and the migrations have run they wait; then they declare the broker topology and begin to consume.
 - Caddy executes only the front controller `public/index.php`; every other file in `public/` is served as a static file and other PHP files are never executed or exposed.
 - The settings of Elasticsearch, Redis, RabbitMQ and Grafana are development defaults: no TLS, well-known passwords, anonymous access to Grafana. A deployment replaces them.
 
@@ -114,6 +114,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 - Schema changes go through migrations only; `doctrine:schema:update` is never used, and no Messenger transport creates or alters its own table.
 - A module's migrations live in `src/<Module>/Infrastructure/Persistence/Migrations` and are registered in the module's `config/packages/doctrine_migrations.yaml`. There is no root `migrations/` directory.
 - `Shared` owns the schema `shared`, with the tables `shared.outbox` and `shared.failed_message` of the two Doctrine transports. Its migrations live in `src/Shared/Infrastructure/Persistence/Migrations` and are registered in `src/Shared/config/packages/doctrine_migrations.yaml`.
+- `Customers` owns the schema `customers`, with the table `customers.customer`, and a non-unique index on `(created_at, id)` for the list. The column `lead_id` holds the identifier of the lead the customer came from, without a foreign key (B2). Its migrations are in `src/Customers/Infrastructure/Persistence/Migrations`.
 - The first migration of a module creates its schema. The generated `down()` does not drop it, so that statement is added by hand.
 - Migrations are forward-only and safe to run against a live database.
 - A connection that the server does not accept gives up after three seconds instead of the driver's default thirty, so a database outage fails requests fast instead of holding them.
@@ -133,7 +134,7 @@ The rules are in the [architecture document](03-architecture.md#communication-be
 | (none) | In-process | Commands, queries and domain events: handled synchronously by the bus that received them |
 | `outbox` | Doctrine, table `shared.outbox` | Integration events, from the commit until the relay has published them |
 | `events` | RabbitMQ, the exchange `crm.events`; publishes only | Integration events on their way to the consumers |
-| `<module>` | RabbitMQ, the queue `crm.<module>`; one per consuming module, declared in that module's `config/packages/messenger.yaml` | The integration events that module handles |
+| `<module>` | RabbitMQ, the queue `crm.<module>`; one per consuming module, declared in that module's `config/packages/messenger.yaml` (today `customers`) | The integration events that module handles |
 | `failed` | Doctrine, table `shared.failed_message` | Messages that exhausted their retries or cannot be decoded, with the error that stopped them; an undecodable message keeps its original body and headers |
 
 `event.bus` is the default bus: whatever a worker receives is dispatched there. The relay is woken by a PostgreSQL notification when a row is stored in the outbox, so an event leaves within moments of its commit.
@@ -150,7 +151,7 @@ A module binds exact names, never a pattern: a pattern such as `leads.#` would d
 
 There is no dead-letter exchange for given-up messages: `failed` is the only place they go. That is why a queue is declared with `x-delivery-limit: -1`. A quorum queue otherwise drops a message silently once the broker has redelivered it as often as its default limit allows, and with no dead-letter exchange nothing would catch it.
 
-The command `shared:messaging:setup`, also available as `make messaging-setup`, declares everything in this table from the application's configuration. The relay runs it before it starts, so a queue exists before the first event that should reach it is published. It tries every AMQP transport and reports all that failed at the end, and it can be repeated until a declaration changes: the broker's refusal of a changed declaration is the signal.
+The command `shared:messaging:setup`, also available as `make messaging-setup`, declares everything in this table from the application's configuration. The relay and the worker run it before they start. The relay declares the topology only when it starts, so the worker's run is what creates the queue of a module added to a stack that is already running; and a queue exists before the first event that should reach it is published. It tries every AMQP transport and reports all that failed at the end, and it can be repeated until a declaration changes: the broker's refusal of a changed declaration is the signal.
 
 ### Wire format
 
@@ -189,7 +190,7 @@ Messages in `failed` are inspected and retried with Messenger's `messenger:faile
 
 ### A module's transport
 
-A consuming module declares its queue as a transport in its `config/packages/messenger.yaml`, named after the module in snake case. The example is for a module `Customers`; under `when@test` the module uses the test virtual host, as `Shared` does.
+A consuming module declares its queue as a transport in its `config/packages/messenger.yaml`, named after the module in snake case. The example is the file of `Customers`, `src/Customers/config/packages/messenger.yaml`; under `when@test` the module uses the test virtual host, as `Shared` does.
 
 ```yaml
 framework:
@@ -219,12 +220,14 @@ when@test:
 
 `auto_setup: false` is required: `shared:messaging:setup` declares the queue. `confirm_timeout` makes the worker wait until the broker has confirmed the copy of a message it sends for a retry, before it acknowledges the original. The application does not start when a module handles an integration event and declares no transport under its own name, or leaves the event's name out of `binding_keys`. The fixture consumer of the tests has the same transport, named `tests`, with shorter pauses (`config/packages/test/messenger.yaml`).
 
+The worker consumes every transport except the three it excludes by name. A new transport therefore has to be either a queue of a module, which the worker then serves, or one that the exclusion list in the `worker` service of `compose.yaml` names.
+
 ### Worker processes
 
 | Process | Service | Runs | Exists |
 | --- | --- | --- | --- |
 | Relay | `relay` | `shared:messaging:setup`, then `messenger:consume outbox` | From milestone M1b |
-| Consumer worker | `worker` | `messenger:consume` on every module's queue | With the first consuming module |
+| Consumer worker | `worker` | `shared:messaging:setup`, then `messenger:consume --all --exclude-receivers=outbox --exclude-receivers=events --exclude-receivers=failed`, so every module's queue | From milestone M4 |
 
 A worker ends itself after an hour or when it has outgrown its memory limit, and is started again. More than one relay may run; they do not take the same row. Neither the relay nor a consumer keeps events in order (I4).
 

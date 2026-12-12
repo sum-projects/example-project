@@ -52,7 +52,7 @@ Converting answers `202` because the customer and the deal are created asynchron
 }
 ```
 
-The linked resources may answer `404` for a short moment until the event is processed. Until the modules `Customers` (milestone M4) and `Sales` (M5) exist they always do: a lead can be converted already, but nothing publishes the conversion yet, and a lead converted now does not get its customer and deal later.
+The customer link answers `404` for a short moment, until `Customers` has handled the conversion. The deal link answers `404` until the module `Sales` exists (milestone M5): the conversion is published, but no queue of `Sales` is bound to it yet, so the broker drops the deal's copy, and a lead converted now does not get its deal later. A lead converted before `Customers` existed got neither, because nothing published the conversion then.
 
 What a request accepts:
 
@@ -95,7 +95,25 @@ Lead representation:
 | GET | `/customers/{id}` | | 200 | `GetCustomer` |
 | POST | `/customers/{id}/archive` | | 204 | `ArchiveCustomer` |
 
-Customers are created only by converting a lead.
+Customers are created only by converting a lead, and appear once the module `Customers` has handled the conversion.
+
+The list takes one filter. `status` is `active` or `archived`; a filter that is given empty (`?status=`) is invalid and answered with `validation-failed`, so leave it out instead. The list is paginated and sorted like every other.
+
+Customer representation. `companyName` is `null` for a customer without a company, and `leadId` is the lead the customer was converted from:
+
+```json
+{
+  "id": "0193a1b2-...",
+  "firstName": "Ada",
+  "lastName": "Nowak",
+  "email": "ada@example.com",
+  "companyName": "Example Ltd",
+  "status": "active",
+  "leadId": "0193a1b2-...",
+  "createdAt": "2026-11-14T12:30:01Z",
+  "updatedAt": "2026-11-14T12:30:01Z"
+}
+```
 
 ### Deals
 
