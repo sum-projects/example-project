@@ -10,6 +10,7 @@ use App\Shared\Infrastructure\Elasticsearch\SearchIndexOutcome;
 use App\Shared\Infrastructure\Elasticsearch\SearchIndexSetup;
 use App\Shared\Infrastructure\Elasticsearch\SearchIndexState;
 use Elastic\Elasticsearch\Client;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, SearchIndexSetup
 {
@@ -20,6 +21,7 @@ final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, Se
 
     public function __construct(
         private Client $client,
+        #[Target('maintenanceClient')]
         private Client $maintenanceClient,
         private DealIndex $index,
         private Clock $clock,
