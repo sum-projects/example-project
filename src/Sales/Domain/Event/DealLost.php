@@ -4,9 +4,8 @@ namespace App\Sales\Domain\Event;
 
 use App\Sales\Domain\DealId;
 use App\Sales\Domain\LossReason;
-use App\Shared\Domain\DomainEvent;
 
-final readonly class DealLost implements DomainEvent
+final readonly class DealLost implements DealEvent
 {
     public function __construct(
         public DealId $dealId,

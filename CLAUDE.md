@@ -55,7 +55,7 @@ A task is finished only when `make qa` passes.
 
 ## Architecture rules
 
-This is a digest. The binding text, the reasoning and the defaults are in [docs/03-architecture.md](docs/03-architecture.md); the identifiers match. `L1` to `I7` are rules; `M1` to `M6`, and `M1b`, are roadmap milestones.
+This is a digest. The binding text, the reasoning and the defaults are in [docs/03-architecture.md](docs/03-architecture.md); the identifiers match. `L1` to `I8` are rules; `M1` to `M6`, and `M1b`, are roadmap milestones.
 
 **Invariants.** Deviating from one needs the user's approval before the change.
 
@@ -73,7 +73,7 @@ This is a digest. The binding text, the reasoning and the defaults are in [docs/
 - **E2** to **E7** Of a module, the delivery layer sees only the commands and queries in `Contracts`; it holds no business logic; dispatches at most one command per endpoint; composes reads only by identifier and in batches; leaves cross-module lists to a read model in one module; and maps contract DTOs to the channel's response itself.
 - **I3** An integration event is stored in the same transaction as the aggregate change (outbox). **I4** Consumers are idempotent and tolerate out-of-order messages. **I5** No transaction spans several modules.
 
-**Defaults** (L4, B4, C3, C4, D2 to D6, Q2 to Q6, I1, I2, I6, I7). A better solution for the case at hand may replace one; report the deviation with its reasoning and record it as an ADR.
+**Defaults** (L4, B4, C3, C4, D2 to D6, Q2 to Q7, I1, I2, I6 to I8). A better solution for the case at hand may replace one; report the deviation with its reasoning and record it as an ADR.
 
 ## Where an entry point goes (E1)
 
@@ -87,10 +87,10 @@ Decide in order:
 
 ## Rules that are easy to break
 
-- Command handlers return nothing and change one aggregate per transaction; query handlers return DTOs via DBAL, never aggregates.
+- Command handlers return nothing and change one aggregate per transaction; query handlers return DTOs via DBAL, never aggregates. The deals list of `Sales` reads an Elasticsearch projection instead (ADR 0030); a projection (Q7) is fed only through the outbox, written under the aggregate's version, never written by a query, and rebuilt from the module's tables.
 - A query is asked with `ask($query, Result::class)` and answers with one `readonly` DTO; a missing resource is a `NotFound` failure, never `null`.
 - No command is dispatched inside another command, neither from its handler nor from a handler of its domain events. A second aggregate changes in reaction to an integration event, in a transaction of its own.
-- An integration event is published through `EventBus` from a handler of a domain event, never outside a transaction. Its name (`<module>.<event>.v<version>`) is registered in the module's `Infrastructure/Messaging/` and never changes.
+- An integration event is published through `EventBus` from a handler of a domain event, never outside a transaction. Its name (`<module>.<event>.v<version>`) is registered in the module's `Infrastructure/Messaging/` and never changes. A module-private message (I8, ADR 0031) travels the same way, lives in the module's `Application/`, never in `Contracts`, and only its own module binds and handles it.
 - Aggregates change only through intention-revealing methods that guard invariants; no setters.
 - `Application` and `Contracts` name no vendor code except validation constraints as attributes on commands and queries; handlers join a bus by marker interface, not by `#[AsMessageHandler]`.
 - A module wires itself in `src/<Module>/config/`; the application's `config/` registers no module services or routes. A consuming module declares its queue there, in `packages/messenger.yaml`, bound to exact event names.

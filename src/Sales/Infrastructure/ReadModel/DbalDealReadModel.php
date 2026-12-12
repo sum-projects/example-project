@@ -10,15 +10,6 @@ use Doctrine\DBAL\Connection;
 
 final readonly class DbalDealReadModel implements DealReadModel
 {
-    private const string COLUMNS = <<<'SQL'
-        id, customer_id, lead_id, title, stage, owner_id, loss_reason,
-        (value ->> 'amount')::bigint AS value_amount,
-        value ->> 'currency' AS value_currency,
-        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
-        to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at,
-        to_char(closed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS closed_at
-        SQL;
-
     public function __construct(private Connection $connection)
     {
     }
@@ -27,7 +18,7 @@ final readonly class DbalDealReadModel implements DealReadModel
     public function find(string $dealId): ?DealView
     {
         $row = $this->connection->fetchAssociative(
-            'SELECT '.self::COLUMNS.' FROM sales.deal WHERE id = :id',
+            'SELECT '.DealColumns::SELECT.' FROM sales.deal WHERE id = :id',
             ['id' => $dealId],
         );
 
@@ -57,10 +48,10 @@ final readonly class DbalDealReadModel implements DealReadModel
 
         $where = [] === $conditions ? '' : ' WHERE '.implode(' AND ', $conditions);
 
-        $total = (int) self::string($this->connection->fetchOne('SELECT count(*) FROM sales.deal'.$where, $parameters));
+        $total = (int) DealColumns::text($this->connection->fetchOne('SELECT count(*) FROM sales.deal'.$where, $parameters));
 
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT '.self::COLUMNS.' FROM sales.deal'.$where.' ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset',
+            'SELECT '.DealColumns::SELECT.' FROM sales.deal'.$where.' ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset',
             $parameters + ['limit' => $query->perPage, 'offset' => ($query->page - 1) * $query->perPage],
         );
 
@@ -73,23 +64,18 @@ final readonly class DbalDealReadModel implements DealReadModel
     private function view(array $row): DealView
     {
         return new DealView(
-            self::string($row['id']),
-            self::string($row['customer_id']),
-            self::string($row['lead_id']),
-            self::string($row['title']),
-            (int) self::string($row['value_amount']),
-            self::string($row['value_currency']),
-            self::string($row['stage']),
-            self::string($row['owner_id']),
-            null === $row['loss_reason'] ? null : self::string($row['loss_reason']),
-            self::string($row['created_at']),
-            self::string($row['updated_at']),
-            null === $row['closed_at'] ? null : self::string($row['closed_at']),
+            DealColumns::text($row['id']),
+            DealColumns::text($row['customer_id']),
+            DealColumns::text($row['lead_id']),
+            DealColumns::text($row['title']),
+            (int) DealColumns::text($row['value_amount']),
+            DealColumns::text($row['value_currency']),
+            DealColumns::text($row['stage']),
+            DealColumns::text($row['owner_id']),
+            null === $row['loss_reason'] ? null : DealColumns::text($row['loss_reason']),
+            DealColumns::text($row['created_at']),
+            DealColumns::text($row['updated_at']),
+            null === $row['closed_at'] ? null : DealColumns::text($row['closed_at']),
         );
-    }
-
-    private static function string(mixed $value): string
-    {
-        return \is_string($value) || \is_int($value) ? (string) $value : throw new \UnexpectedValueException('A column of a deal is not a scalar.');
     }
 }

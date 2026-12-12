@@ -1,6 +1,6 @@
 # 0015. Health reports every backing service and fails only on a required one
 
-Status: Accepted (2026-11-15)
+Status: Accepted (2026-11-15). Elasticsearch stays optional after the first read from it: the deals list falls back to PostgreSQL, by [0030](0030-deals-list-from-an-elasticsearch-projection.md).
 
 ## Context
 

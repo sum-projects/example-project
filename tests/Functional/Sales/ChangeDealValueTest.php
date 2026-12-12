@@ -9,8 +9,8 @@ use App\Sales\Domain\Failure\DealCurrencyMismatch;
 use App\Sales\Domain\Failure\DealNotFound;
 use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Domain\Failure\UnknownCurrency;
+use App\Tests\Support\Sales\DealsIndex;
 use App\Tests\Support\Sales\SalesTestCase;
-use App\Tests\Support\Sql;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ChangeDealValueTest extends SalesTestCase
@@ -49,13 +49,25 @@ final class ChangeDealValueTest extends SalesTestCase
         self::assertEquals($before, $this->deal($id));
     }
 
-    public function test_changing_the_value_publishes_no_integration_event(): void
+    public function test_changing_the_value_stores_one_request_to_project_the_deal_and_no_integration_event(): void
     {
         $id = $this->opened();
+        $this->emptyTheOutbox();
 
         $this->commands()->dispatch(new ChangeDealValue($id, 220000, 'EUR'));
 
-        self::assertSame(0, Sql::int($this->connection(), 'SELECT COUNT(*) FROM shared.outbox'));
+        self::assertSame([['name' => DealsIndex::DEAL_PROJECTION_DUE, 'body' => ['dealId' => $id]]], $this->outboxMessages());
+    }
+
+    public function test_sending_the_value_the_deal_already_has_stores_nothing_in_the_outbox(): void
+    {
+        $id = $this->opened();
+        $before = $this->deal($id);
+        $this->emptyTheOutbox();
+
+        $this->commands()->dispatch(new ChangeDealValue($id, $before->valueAmount, $before->valueCurrency));
+
+        self::assertSame([], $this->outboxMessages());
     }
 
     public function test_a_value_in_another_currency_is_refused_and_the_deal_keeps_its_value(): void

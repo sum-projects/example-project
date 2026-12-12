@@ -8,8 +8,8 @@ use App\Sales\Domain\Failure\DealAlreadyClosed;
 use App\Sales\Domain\Failure\DealAlreadyInNegotiation;
 use App\Sales\Domain\Failure\DealNotFound;
 use App\Shared\Application\Failure\ValidationFailed;
+use App\Tests\Support\Sales\DealsIndex;
 use App\Tests\Support\Sales\SalesTestCase;
-use App\Tests\Support\Sql;
 
 final class AdvanceDealTest extends SalesTestCase
 {
@@ -39,13 +39,14 @@ final class AdvanceDealTest extends SalesTestCase
         self::assertSame('negotiation', $this->deal($id)->stage);
     }
 
-    public function test_advancing_a_deal_publishes_no_integration_event(): void
+    public function test_advancing_a_deal_stores_one_request_to_project_it_and_no_integration_event(): void
     {
         $id = $this->opened();
+        $this->emptyTheOutbox();
 
         $this->commands()->dispatch(new AdvanceDeal($id));
 
-        self::assertSame(0, Sql::int($this->connection(), 'SELECT COUNT(*) FROM shared.outbox'));
+        self::assertSame([['name' => DealsIndex::DEAL_PROJECTION_DUE, 'body' => ['dealId' => $id]]], $this->outboxMessages());
     }
 
     public function test_a_deal_in_negotiation_cannot_be_advanced_and_stays_there(): void

@@ -59,6 +59,8 @@ final readonly class IntegrationEventTypesWarmer implements CacheWarmerInterface
                 if (!$this->types->hasName($key)) {
                     throw new \LogicException(\sprintf('The transport "%s" binds its queue to "%s", which is not the name of a registered integration event.', $transport, $key));
                 }
+
+                $this->checkOwnership($transport, $key);
             }
         }
 
@@ -74,5 +76,19 @@ final readonly class IntegrationEventTypesWarmer implements CacheWarmerInterface
                 }
             }
         }
+    }
+
+    private function checkOwnership(string $transport, string $name): void
+    {
+        $class = $this->types->classOf($name);
+        $segments = explode('\\', $class);
+        $owner = $segments[1] ?? '';
+        $consumer = str_replace('_', '', ucwords($transport, '_'));
+
+        if ($owner === $consumer || ('Contracts' === ($segments[2] ?? null) && 'Event' === ($segments[3] ?? null))) {
+            return;
+        }
+
+        throw new \LogicException(\sprintf('The transport "%s" binds its queue to "%s", the private message %s of module %s. Only that module hears it (I8).', $transport, $name, $class, $owner));
     }
 }

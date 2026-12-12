@@ -25,7 +25,7 @@ final readonly class ListDealsController
     #[OA\Get(summary: 'List deals, newest first', tags: ['Deals'])]
     #[OA\Response(
         response: 200,
-        description: 'A page of the deals that match the filters. A page past the last one is empty and still carries the total.',
+        description: 'A page of the deals that match the filters. A page past the last one is empty and still carries the total. The list is a projection and lags behind writes by moments, so a deal may show up later, or in an older state, than in GET /deals/{id}, which is always current.',
         content: new OA\JsonContent(ref: new Model(type: DealListResponse::class)),
     )]
     #[ProblemResponse(422, 'A filter or the paging is invalid.')]

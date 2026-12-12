@@ -12,11 +12,13 @@ abstract class CommittingApiTestCase extends ApiTestCase
 
         $this->console('shared:messaging:setup');
         $this->emptyTheModulesOfTheFlow();
+        $this->recreateTheDealsIndex();
     }
 
     protected function tearDown(): void
     {
         $this->emptyTheModulesOfTheFlow();
+        $this->recreateTheDealsIndex();
 
         parent::tearDown();
     }

@@ -42,7 +42,7 @@ final class TopologySetupTest extends MessagingTestCase
         $bindings = $this->bindingsOfTheEventsExchange();
 
         self::assertSame(['crm.customers', 'crm.sales', 'crm.tests'], $bindings['queues']);
-        self::assertSame(['leads.lead_converted.v1', 'tests.note_stats.v1', 'tests.note_written.v1'], $bindings['routingKeys']);
+        self::assertSame(['leads.lead_converted.v1', 'sales.deal_projection_due.v1', 'tests.note_stats.v1', 'tests.note_written.v1'], $bindings['routingKeys']);
     }
 
     public function test_one_transport_that_cannot_be_set_up_is_named_alone_and_the_others_are_set_up(): void

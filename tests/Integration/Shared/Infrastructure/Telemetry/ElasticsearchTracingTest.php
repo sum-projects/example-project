@@ -102,6 +102,6 @@ final class ElasticsearchTracingTest extends TestCase
     {
         self::assertIsString($url);
 
-        return new ElasticsearchClientFactory(new TracingHttpClientFactory($recorder->tracer()))->create($url);
+        return new ElasticsearchClientFactory(new TracingHttpClientFactory($recorder->tracer()))->create($url, 1.0);
     }
 }

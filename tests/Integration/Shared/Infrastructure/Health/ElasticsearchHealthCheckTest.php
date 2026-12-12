@@ -101,6 +101,6 @@ final class ElasticsearchHealthCheckTest extends KernelTestCase
 
     private function clientFor(string $url): Client
     {
-        return new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create($url);
+        return new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create($url, 1.0);
     }
 }

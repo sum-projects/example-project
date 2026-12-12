@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Shared\Infrastructure\Bus\DependencyInjection\BusWiring;
+use App\Shared\Infrastructure\Elasticsearch\DependencyInjection\SearchWiring;
 use App\Shared\Infrastructure\Messaging\DependencyInjection\MessagingWiring;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -25,5 +26,6 @@ final class Kernel extends BaseKernel
     {
         BusWiring::register($container);
         MessagingWiring::register($container);
+        SearchWiring::register($container);
     }
 }

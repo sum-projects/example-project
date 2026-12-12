@@ -15,8 +15,8 @@
 | [0011](0011-middleware-that-enforces-the-write-and-read-rules.md) | Middleware that enforces the write and read rules | Accepted |
 | [0012](0012-rabbitmq-behind-the-outbox.md) | RabbitMQ behind the outbox, with a relay and module-owned queues | Accepted; refines 0003 |
 | [0013](0013-wire-format-of-integration-events.md) | Wire format and stable names of integration events | Accepted |
-| [0014](0014-redis-and-elasticsearch-ahead-of-need.md) | Redis and Elasticsearch in the stack ahead of need | Accepted |
-| [0015](0015-health-reports-every-backing-service.md) | Health reports every backing service and fails only on a required one | Accepted |
+| [0014](0014-redis-and-elasticsearch-ahead-of-need.md) | Redis and Elasticsearch in the stack ahead of need | Accepted; Elasticsearch got its first index with 0030 |
+| [0015](0015-health-reports-every-backing-service.md) | Health reports every backing service and fails only on a required one | Accepted; Elasticsearch stays optional after its first read, by 0030 |
 | [0016](0016-observability-with-opentelemetry.md) | Observability with OpenTelemetry, instrumented by hand, and a Grafana stack on demand | Accepted |
 | [0017](0017-test-only-wiring-in-the-application-configuration.md) | Test-only wiring lives in the application's test configuration | Accepted |
 | [0018](0018-only-infrastructure-names-backing-service-clients.md) | Only Infrastructure names the clients of the backing services | Accepted; tightens the dependency rules under L2 with the user's approval |
@@ -31,6 +31,8 @@
 | [0027](0027-uuid-factory-port.md) | A UuidFactory port for identifiers | Accepted; names the generator of 0005 |
 | [0028](0028-each-context-owns-the-value-objects-of-its-language.md) | Each context owns the value objects of its language | Accepted |
 | [0029](0029-consumers-are-idempotent-through-the-carried-identifier.md) | Consumers are idempotent through the carried identifier | Accepted |
+| [0030](0030-deals-list-from-an-elasticsearch-projection.md) | The deals list is read from an Elasticsearch projection | Accepted; deviates from Q4 and Q5, adds Q7 |
+| [0031](0031-module-private-messages-through-the-outbox.md) | Module-private messages through the outbox | Accepted; adds I8 |
 
 ## When to write one
 

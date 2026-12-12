@@ -19,5 +19,6 @@ Digest for these paths. The binding text is `docs/03-architecture.md` ("Contract
 - A query result is always one DTO class, which the caller names in `QueryBus::ask`; a list is a DTO that carries its items.
 - An integration event contains scalars only, as promoted public constructor parameters and nothing else (the cache warmup checks it), and carries its version in the class name (`LeadConvertedV1`). A published event is never changed; a different payload is a new version.
 - **I7.** Outside PHP an integration event is known by a stable name, `<module>.<event>.v<version>` (`leads.lead_converted.v1`), registered by the module's `Infrastructure/Messaging/`. The name never changes, even when the class is renamed or moved.
+- A message a module sends only to itself is a module-private message (I8) in its `Application`, never an event here.
 - The facade is narrow and reads only. A side effect in another module is an integration event (I2).
 - Adding to `Contracts` widens the public surface: say so in the feedback.

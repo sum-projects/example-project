@@ -1,5 +1,9 @@
 # yaml-language-server: $schema=../../../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
 
+parameters:
+    # The environment is part of the name, so dev and test share a cluster without sharing documents.
+    sales.deals_index_alias: 'crm_%kernel.environment%_sales_deals'
+
 services:
     _defaults:
         autowire: true
@@ -11,6 +15,9 @@ services:
         # A command is a message, not a service; this one is private to the module, so it sits in Application.
         exclude:
             - '../Application/Command/OpenDealFromLead.php'
+            # Messages and values, not services.
+            - '../Application/Projection/DealProjectionDue.php'
+            - '../Application/Projection/DealDocument.php'
 
     App\Sales\Infrastructure\:
         resource: '../Infrastructure/'
@@ -20,5 +27,10 @@ services:
             - '../Infrastructure/Persistence/Migrations/'
             - '../Infrastructure/Persistence/Type/'
 
+    App\Sales\UserInterface\:
+        resource: '../UserInterface/'
+
     App\Sales\Domain\DealRepository: '@App\Sales\Infrastructure\Persistence\DoctrineDealRepository'
-    App\Sales\Application\Query\DealReadModel: '@App\Sales\Infrastructure\ReadModel\DbalDealReadModel'
+    App\Sales\Application\Query\DealReadModel: '@App\Sales\Infrastructure\Search\SearchFirstDealReadModel'
+    App\Sales\Application\Projection\DealDocuments: '@App\Sales\Infrastructure\ReadModel\DbalDealDocuments'
+    App\Sales\Application\Projection\DealSearchIndex: '@App\Sales\Infrastructure\Search\ElasticsearchDealSearchIndex'

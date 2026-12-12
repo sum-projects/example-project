@@ -3,12 +3,13 @@ framework:
         transports:
             sales:
                 dsn: '%env(RABBITMQ_URL)%'
-                retry_strategy: { max_retries: 3, delay: 1000, multiplier: 2 }
+                # max_delay caps the pause of the projector's recoverable retries; the three ordinary retries stay below it.
+                retry_strategy: { max_retries: 3, delay: 1000, multiplier: 2, max_delay: 60000 }
                 options:
                     exchange: { name: crm.events, type: topic }
                     queues:
                         crm.sales:
-                            binding_keys: [leads.lead_converted.v1]
+                            binding_keys: [leads.lead_converted.v1, sales.deal_projection_due.v1]
                             arguments: { x-queue-type: quorum, x-delivery-limit: -1 }
                     delay: { exchange_name: crm.delays }
                     confirm_timeout: 5

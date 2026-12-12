@@ -92,3 +92,24 @@ services:
     # What the application logged, for the tests that look at it.
     App\Tests\Support\Logging\CapturedLogs:
         public: true
+
+    # The adapters of the deals index, built by the container as in production, for the tests that read them directly.
+    tests.elasticsearch_deal_search_index:
+        alias: App\Sales\Infrastructure\Search\ElasticsearchDealSearchIndex
+        public: true
+
+    tests.elasticsearch_deal_listing:
+        alias: App\Sales\Infrastructure\Search\ElasticsearchDealListing
+        public: true
+
+    tests.search_first_deal_read_model:
+        alias: App\Sales\Infrastructure\Search\SearchFirstDealReadModel
+        public: true
+
+    tests.dbal_deal_documents:
+        alias: App\Sales\Infrastructure\ReadModel\DbalDealDocuments
+        public: true
+
+    tests.elasticsearch_maintenance_client:
+        alias: shared.elasticsearch.maintenance_client
+        public: true

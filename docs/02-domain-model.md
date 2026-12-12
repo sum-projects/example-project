@@ -308,7 +308,9 @@ The domain events. Each also carries `dealId` and `occurredAt`:
 | `DealWon` | |
 | `DealLost` | `reason` |
 
-No handler reacts to them yet, and `Sales` publishes no integration event.
+Every one of them implements `DealEvent`, an interface of the module that extends `DomainEvent` and exposes `dealId`, so whatever happens to a deal can be handled as one kind of event. A new event of the deal implements it as well; a unit test fails otherwise.
+
+`Sales` publishes no integration event. One handler reacts to every `DealEvent`: it sends the module's private message `DealProjectionDue` through the outbox, which brings the deal's entry in the deals list up to date after the commit ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md), [ADR 0031](adr/0031-module-private-messages-through-the-outbox.md)). The projection is a read model, not part of the domain: it holds no rule and changes no deal. A no-op records no event and therefore sends no message.
 
 ### Opening from a lead
 
@@ -358,6 +360,8 @@ The payload of `LeadConvertedV1`, built from the domain event `LeadConverted`:
 | `occurredAt` | `string` | `occurredAt`, in the API's timestamp format: ISO 8601 in UTC, to the second, with the suffix `Z` (`2026-11-14T12:30:00Z`) |
 
 `Leads` publishes it from `PublishLeadConverted`, a handler of its domain event `LeadConverted`, inside the transaction of the conversion, and registers its name in `LeadsIntegrationEvents` in its `Infrastructure/Messaging/`.
+
+The table above is the published language. A module-private message, such as `sales.deal_projection_due.v1` of `Sales`, travels the same way but is not part of it: no other context may consume it ([ADR 0031](adr/0031-module-private-messages-through-the-outbox.md)).
 
 Consumers are idempotent: handling the same event twice finds the aggregate already created under the carried identifier and does nothing ([ADR 0029](adr/0029-consumers-are-idempotent-through-the-carried-identifier.md)). Delivery is at-least-once and unordered, so a consumer also never assumes that an earlier event was handled first. How each consumer translates the event is described in its context: [registration from a lead](#registration-from-a-lead) and [opening from a lead](#opening-from-a-lead).
 

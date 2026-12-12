@@ -8,6 +8,7 @@ use App\Tests\Support\Customers\CustomersThroughTheBus;
 use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\Leads\LeadsThroughTheBus;
 use App\Tests\Support\MessagingTestCase;
+use App\Tests\Support\Sales\DealsIndex;
 use App\Tests\Support\Sales\SalesThroughTheBus;
 use PHPUnit\Framework\Attributes\After;
 
@@ -62,7 +63,11 @@ final class ConversionReachesSalesTest extends MessagingTestCase
 
         self::assertSame([], $this->failedRows());
         self::assertTrue($this->broker()->isEmpty(self::SALES_QUEUE));
-        self::assertSame(1, $this->dealCount());
+        self::assertSame(
+            [DealsIndex::DEAL_PROJECTION_DUE],
+            array_column($this->outboxMessages(), 'name'),
+            'Only the request to project the new deal is left; the conversion has left the outbox.',
+        );
     }
 
     public function test_the_broker_gives_each_of_the_two_modules_a_copy_of_the_conversion(): void

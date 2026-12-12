@@ -85,3 +85,15 @@ services:
         factory: ['@App\Shared\Infrastructure\Elasticsearch\ElasticsearchClientFactory', 'create']
         arguments:
             $url: '%env(ELASTICSEARCH_URL)%'
+            # Optional service: a slow cluster costs a request one second before the list falls back.
+            $timeoutSeconds: 1.0
+
+    # Setup and rebuild: a bulk write or an index creation outlasts the limit above.
+    shared.elasticsearch.maintenance_client:
+        class: Elastic\Elasticsearch\Client
+        factory: ['@App\Shared\Infrastructure\Elasticsearch\ElasticsearchClientFactory', 'create']
+        arguments:
+            $url: '%env(ELASTICSEARCH_URL)%'
+            $timeoutSeconds: 60.0
+
+    Elastic\Elasticsearch\Client $maintenanceClient: '@shared.elasticsearch.maintenance_client'
