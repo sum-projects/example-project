@@ -35,14 +35,14 @@ final class TopologySetupTest extends MessagingTestCase
         self::assertSame($rows, $this->outboxRows());
     }
 
-    public function test_the_exchange_of_the_events_has_no_queue_bound_except_the_one_of_the_fixture_consumer(): void
+    public function test_the_exchange_of_the_events_has_no_queue_bound_except_those_of_the_consumers(): void
     {
         $this->console('shared:messaging:setup');
 
         $bindings = $this->bindingsOfTheEventsExchange();
 
-        self::assertSame(['crm.tests'], $bindings['queues']);
-        self::assertSame(['tests.note_stats.v1', 'tests.note_written.v1'], $bindings['routingKeys']);
+        self::assertSame(['crm.customers', 'crm.tests'], $bindings['queues']);
+        self::assertSame(['leads.lead_converted.v1', 'tests.note_stats.v1', 'tests.note_written.v1'], $bindings['routingKeys']);
     }
 
     public function test_one_transport_that_cannot_be_set_up_is_named_alone_and_the_others_are_set_up(): void

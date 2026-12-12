@@ -1,0 +1,23 @@
+framework:
+    messenger:
+        transports:
+            customers:
+                dsn: '%env(RABBITMQ_URL)%'
+                retry_strategy: { max_retries: 3, delay: 1000, multiplier: 2 }
+                options:
+                    exchange: { name: crm.events, type: topic }
+                    queues:
+                        crm.customers:
+                            binding_keys: [leads.lead_converted.v1]
+                            arguments: { x-queue-type: quorum, x-delivery-limit: -1 }
+                    delay: { exchange_name: crm.delays }
+                    confirm_timeout: 5
+                    auto_setup: false
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                customers:
+                    options:
+                        vhost: app_test

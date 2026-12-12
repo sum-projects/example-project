@@ -22,6 +22,15 @@ services:
     volumes:
       - ./:/app
 
+  worker:
+    build:
+      target: dev
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    volumes:
+      - ./:/app
+
   database:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"

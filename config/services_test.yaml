@@ -60,6 +60,14 @@ services:
 
     App\Leads\Domain\UniqueLeadEmailSpecification: '@App\Tests\Support\Leads\BlindableUniqueLeadEmailSpecification'
 
+    # The check that a customer was registered before, which a test can make miss, to let the primary key decide (ADR 0029).
+    App\Tests\Support\Customers\BlindableCustomerRepository:
+        arguments:
+            $inner: '@App\Customers\Infrastructure\Persistence\DoctrineCustomerRepository'
+        public: true
+
+    App\Customers\Domain\CustomerRepository: '@App\Tests\Support\Customers\BlindableCustomerRepository'
+
     App\Shared\Infrastructure\Messaging\OutboxRelayMiddleware:
         arguments:
             $events: '@App\Tests\Support\Messaging\SwitchableEventsSender'

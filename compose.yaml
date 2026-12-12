@@ -73,6 +73,53 @@ services:
         bin/console shared:messaging:setup --no-interaction || exit 1
         exec bin/console messenger:consume outbox --time-limit=3600 --memory-limit=128M
 
+  # Runs the handlers of every module's queue. Started by `make up` before the dependencies are
+  # installed on a fresh clone, so it waits for them, as the relay does.
+  worker:
+    build: *app-build
+    # The image's check probes Caddy, which this container does not run.
+    healthcheck:
+      disable: true
+    # PID 1 is the shell until the worker replaces it; an init process hands SIGTERM on, so that a
+    # stop is prompt while it waits and graceful while it consumes.
+    init: true
+    # A worker that has run for an hour, or has outgrown its memory, ends itself and is started again.
+    restart: always
+    depends_on:
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      <<: *app-environment
+      OTEL_SERVICE_NAME: crm-worker
+      # Its own cache: the one in the shared source tree is rebuilt under it by the quality gate.
+      APP_CACHE_DIR: /tmp/worker/cache
+    command:
+      - bash
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        # On a fresh clone the container starts before `make install` and `make migrate`. It says why it
+        # waits, once for each reason, so that a build that never becomes ready shows up in the logs.
+        last=
+        while :; do
+          if [ ! -f vendor/autoload_runtime.php ]; then
+            reason='the dependencies are not installed (make install)'
+          elif out=$$(bin/console doctrine:migrations:up-to-date --no-interaction 2>&1); then
+            break
+          else
+            # The console prints "In File.php line N:", a blank line, then the message, which is the line that helps.
+            reason="the application is not ready: $$(printf '%s' "$$out" | grep -v '^{' | awk '/^ +[[:alpha:]]/ { sub(/^ +/, ""); print; exit } !f && /[[:alpha:]]/ { f = $$0 } END { if (NR && !found) print f }' | head -1 | cut -c1-300)"
+          fi
+          if [ "$$reason" != "$$last" ]; then echo "worker: waiting, $$reason"; last=$$reason; fi
+          sleep 2 & wait $$!
+        done
+        # Declared here as well as by the relay, so that the queues exist whichever starts first; it is safe to repeat.
+        bin/console shared:messaging:setup --no-interaction || exit 1
+        # `outbox` is the relay's, `events` has no queue to read, and `failed` is handled by hand.
+        exec bin/console messenger:consume --all --exclude-receivers=outbox --exclude-receivers=events --exclude-receivers=failed --time-limit=3600 --memory-limit=128M
+
   database:
     image: postgres:17-alpine
     environment:
