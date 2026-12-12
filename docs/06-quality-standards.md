@@ -98,14 +98,16 @@ The [architecture document](03-architecture.md#enforcement) lists what the tools
 | D2, `readonly` | A PHPStan rule or a sniff that requires `readonly` on value objects, commands, queries, events and DTOs | A decision by the user on the rule |
 | Q1, state outside PostgreSQL | Review. The read-only transaction on `query.bus` covers PostgreSQL; a query that writes to the cache or to a search index is not stopped by it | |
 | Q3, a change that records no event | Review. The command pipeline stops a second aggregate that records an event and a command inside a command; an aggregate changed silently is not seen | |
-| I6, bindings | A functional test per consumer that publishes the event through the broker and sees the module's handler run | The first consuming module |
-| I7, names | A test per publishing module that every class in its `Contracts\Event` has a registered name that follows the convention | The first publishing module |
 | A backing-service client that is installed and not fenced | Review of every change that adds a package or an extension: a new client of a backing service is added to the fence in the same change. Deptrac checks the list it is given, not that the list is complete | |
 | Every other rule under "Review" | Review only: these are judgments about meaning and design, not about structure | |
 
 Closed by the buses ([ADR 0011](adr/0011-middleware-that-enforces-the-write-and-read-rules.md)): Q1 for PostgreSQL, Q3 for aggregates that record events, D6, and I3, which has both a guard on the event bus and an integration test that makes a command fail and finds the outbox empty.
 
 Closed with the first module and the first channel, by `ModulePersistenceTest` and `ModuleConfigurationTest`: B2 for foreign keys and for ORM relations; B3 and B4, as far as a mapping or a migration names the schema; a controller in a directory without a `config/routes.yaml`.
+
+Closed with the first consuming module, by `ConversionReachesCustomersTest`: I6 for bindings. The test converts a lead and runs the relay and the consumer of `Customers` in-process against the real broker, so the customer appears only if the queue `crm.customers` is bound to the event's name and its handler runs. A future consumer needs such a test of its own.
+
+Closed with the first publishing module, by `ContractEventNamesTest`: I7 for names. It globs `src/*/Contracts/Event/*.php` and asserts that each class has a registered name. A new event's name must be the one its class name implies (`LeadConvertedV1` of `Leads` is `leads.lead_converted.v1`) and must then be added to the test's list of names published so far. Every name on that list must stay registered, so a class may be renamed or moved but its name never changes or disappears. A module's event is covered without a test of its own.
 
 Closed by ECS ([ADR 0024](adr/0024-ecs-runs-the-coding-standard.md)): the `final` part of D2, by Slevomat's `RequireAbstractOrFinal`.
 

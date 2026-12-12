@@ -29,6 +29,8 @@
 | [0025](0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md) | OpenAPI from attributes, enforced by the channel's tests and by fuzzing | Accepted |
 | [0026](0026-json-replies-through-the-shared-kernel.md) | JSON replies of every HTTP entry point through the shared kernel | Accepted; changes the dependency rules under L2 with the user's approval |
 | [0027](0027-uuid-factory-port.md) | A UuidFactory port for identifiers | Accepted; names the generator of 0005 |
+| [0028](0028-each-context-owns-the-value-objects-of-its-language.md) | Each context owns the value objects of its language | Accepted |
+| [0029](0029-consumers-are-idempotent-through-the-carried-identifier.md) | Consumers are idempotent through the carried identifier | Accepted |
 
 ## When to write one
 

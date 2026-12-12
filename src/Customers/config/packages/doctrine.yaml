@@ -1,0 +1,13 @@
+doctrine:
+    dbal:
+        types:
+            customers_customer_id: App\Customers\Infrastructure\Persistence\Type\CustomerIdType
+            customers_lead_id: App\Customers\Infrastructure\Persistence\Type\LeadIdType
+            customers_company_name: App\Customers\Infrastructure\Persistence\Type\CompanyNameType
+    orm:
+        mappings:
+            Customers:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Customers/Infrastructure/Persistence/Mapping'
+                prefix: App\Customers\Domain

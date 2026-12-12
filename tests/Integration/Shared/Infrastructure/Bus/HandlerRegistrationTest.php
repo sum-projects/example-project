@@ -113,8 +113,8 @@ final class HandlerRegistrationTest extends TestCase
 
         new BusWiring()->process($container);
 
-        self::assertSame(['tests' => [NoteWrittenIntegrationEvent::class]], $container->getParameter('shared.consumed_events'));
-        self::assertSame(['tests' => ['tests.note_written.v1', 'tests.note_stats.v1']], $container->getParameter('shared.transport_bindings'));
+        self::assertSame(['tests' => [NoteWrittenIntegrationEvent::class]], $this->parameter($container, 'shared.consumed_events'));
+        self::assertSame(['tests' => ['tests.note_written.v1', 'tests.note_stats.v1']], $this->parameter($container, 'shared.transport_bindings'));
     }
 
     public function test_several_handlers_for_the_same_domain_event_are_accepted(): void
@@ -141,5 +141,10 @@ final class HandlerRegistrationTest extends TestCase
         }
 
         return $container;
+    }
+
+    private function parameter(ContainerBuilder $container, string $name): mixed
+    {
+        return $container->getParameter($name);
     }
 }

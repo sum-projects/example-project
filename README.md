@@ -10,7 +10,7 @@ A small CRM REST API that takes a sales lead from first contact to a won or lost
 
 ## Status
 
-Early implementation. The design is complete; milestones M1, M1b, M2 and M3 are done. In place are the Docker environment, the Symfony skeleton with Doctrine, the quality tooling, the three buses with their middleware, the transactional outbox with its relay and RabbitMQ, Redis, Elasticsearch, observability, a health endpoint that reports every backing service, the shared kernel with its value objects, and the first module, `Leads`, with its REST endpoints: a lead can be captured, assigned, contacted, qualified, disqualified and converted. The modules that react to a conversion, `Customers` and `Sales`, follow the [roadmap](docs/08-roadmap.md).
+Early implementation. The design is complete; milestones M1, M1b, M2, M3 and M4 are done. In place are the Docker environment, the Symfony skeleton with Doctrine, the quality tooling, the three buses with their middleware, the transactional outbox with its relay and RabbitMQ, Redis, Elasticsearch, observability, a health endpoint that reports every backing service, the shared kernel with its value objects, and the first module, `Leads`, with its REST endpoints: a lead can be captured, assigned, contacted, qualified, disqualified and converted. Converting a lead publishes the first integration event, and the second module, `Customers`, registers a customer from it and exposes it through its own endpoints. The module `Sales` follows the [roadmap](docs/08-roadmap.md).
 
 ## Getting started
 
@@ -24,7 +24,7 @@ make qa        # run the quality gate
 make api-fuzz  # fuzz the API from its OpenAPI description (needs the running stack)
 ```
 
-`make up` starts these Compose services: `php` (the application), `relay` (moves integration events from the outbox to RabbitMQ), `database` (PostgreSQL), `rabbitmq`, `redis` and `elasticsearch`. `make up-observability` starts them together with the telemetry stack (`alloy`, `tempo`, `prometheus`, `loki`, `grafana`) and switches trace export on.
+`make up` starts these Compose services: `php` (the application), `relay` (moves integration events from the outbox to RabbitMQ), `worker` (runs the handlers of the modules' queues), `database` (PostgreSQL), `rabbitmq`, `redis` and `elasticsearch`. `make up-observability` starts them together with the telemetry stack (`alloy`, `tempo`, `prometheus`, `loki`, `grafana`) and switches trace export on.
 
 | What | Where |
 | --- | --- |

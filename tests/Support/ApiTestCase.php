@@ -5,6 +5,7 @@ namespace App\Tests\Support;
 use App\Shared\Application\CommandBus;
 use App\Shared\Application\QueryBus;
 use App\Shared\Application\UuidFactory;
+use App\Tests\Support\Customers\CustomersThroughTheBus;
 use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\Leads\LeadsThroughTheBus;
 use Doctrine\DBAL\Connection;
@@ -20,6 +21,7 @@ use Symfony\Component\Routing\RouterInterface;
 abstract class ApiTestCase extends WebTestCase
 {
     use ClockSensitiveTrait;
+    use CustomersThroughTheBus;
     use LeadsThroughTheBus;
 
     private const string DOCUMENTED_PATH_PREFIX = '/api/v1/';
@@ -139,6 +141,11 @@ abstract class ApiTestCase extends WebTestCase
     protected function connection(): Connection
     {
         return self::getContainer()->get(Connection::class);
+    }
+
+    protected function service(string $id): object
+    {
+        return self::getContainer()->get($id);
     }
 
     protected function uuid(): string
