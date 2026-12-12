@@ -29,11 +29,19 @@ The project tracks the newest stable PHP and Symfony releases rather than an LTS
 | --- | --- |
 | `php` | FrankenPHP serving the API on `https://localhost` |
 | `relay` | Same image, with a cache directory of its own (`/tmp/relay/cache`), because the quality gate rebuilds the one in the shared source tree. Waits for the installed dependencies and the migrations, declares the broker topology, then runs `messenger:consume outbox`: moves integration events from the outbox to RabbitMQ. It ends on SIGTERM after the message in hand, through `pcntl`, and after an hour or at 128 MB |
-| `worker` | Same image, with a cache directory of its own (`/tmp/worker/cache`). Waits like the relay, runs `shared:messaging:setup`, waits for Elasticsearch (`curl`, up to 15 tries, each at most 2 seconds followed by a 2-second pause, at most a minute), runs `shared:search:setup`, whose failure it reports and survives because Elasticsearch is optional, then `messenger:consume --all`, excluding the transports `outbox`, `events` and `failed`: runs the handlers of every module's queue. It ends on SIGTERM after the message in hand, and after an hour or at 128 MB |
-| `database` | PostgreSQL with a named volume and a health check |
-| `rabbitmq` | RabbitMQ with the management and Prometheus plugins, a named volume and a health check |
-| `redis` | Redis as a cache: no persistence, a memory limit, least-recently-used eviction; a health check |
-| `elasticsearch` | A single Elasticsearch node with development settings: security and TLS off, the disk threshold off, a capped heap; a named volume `elasticsearch_data`, so `make down` and `make up` keep the index; a health check |
+| `worker` | Same image, with a cache directory of its own (`/tmp/worker/cache`). Waits like the relay, runs `shared:messaging:setup`, waits for Elasticsearch (`curl` with `--cacert "$ELASTICSEARCH_CA_FILE"`, up to 15 tries, each at most 2 seconds followed by a 2-second pause, at most a minute), runs `shared:search:setup`, whose failure it reports and survives because Elasticsearch is optional, then `messenger:consume --all`, excluding the transports `outbox`, `events` and `failed`: runs the handlers of every module's queue. It ends on SIGTERM after the message in hand, and after an hour or at 128 MB |
+| `database` | PostgreSQL over TLS only, with the roles `app` and `monitor` beside its superuser; a named volume and a health check |
+| `rabbitmq` | RabbitMQ over TLS only, with the management and Prometheus plugins, the user `app` and the virtual hosts `app` and `app_test` loaded from rendered definitions at boot; a named volume and a health check |
+| `redis` | Redis as a cache, over TLS only, with the ACL user `app` and the default user off: no persistence, a memory limit, least-recently-used eviction; a health check |
+| `elasticsearch` | A single Elasticsearch node with security on: TLS on HTTP and transport, the file-realm user `app` with the role `crm_app`; the disk threshold off and a capped heap; a named volume `elasticsearch_data`, so `make down` and `make up` keep the index; a health check |
+
+The volume `credentials` holds one directory per consumer, and each consumer mounts only its own, read-only, through Compose's `subpath`: `php`, `relay`, `worker` and `alloy` mount `public` at `/run/credentials`, which holds the authority's certificate and nothing else, so no private key is ever visible to the application or the collector; `database`, `rabbitmq` and `redis` mount their own directory at `/run/credentials`, and `elasticsearch` its own at `config/credentials`. See [Credentials and TLS](#credentials-and-tls).
+
+One service belongs to the Compose profile `tools` and is never started by `make up`:
+
+| Service | Purpose |
+| --- | --- |
+| `credentials` | A one-shot run of the `base` image as root, by `make credentials`: creates the certificate authority and the server certificates, renders the credential files of PostgreSQL, RabbitMQ and Redis, writes `docker/local/revisions.env`, and copies the authority's certificate to `docker/local/ca.crt` |
 
 The services of the `observability` profile start only with `make up-observability`:
 
@@ -56,13 +64,14 @@ The Dockerfile is multi-stage:
 
 Working with the stack:
 
-- After a fresh clone run `make up`, then `make install` and `make migrate`. The worker sets up the search index when it starts, and fills it from the deals that exist.
-- Always start the stack through `make`. It passes the host user's uid and gid to the build, so the `dev` container runs as that user and the files it creates in the mounted source stay owned by the developer.
-- Host ports can be changed with `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`, `POSTGRES_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, `REDIS_PORT`, `ELASTICSEARCH_PORT` and `GRAFANA_PORT`. Every backing service and Grafana are published on `127.0.0.1` only.
+- After a fresh clone run `make up`, then `make install` and `make migrate`. The first `make` command creates the passwords; `make up` creates the certificate authority and the certificates before it starts the stack. The worker sets up the search index when it starts, and fills it from the deals that exist.
+- Always run Docker Compose through `make`. It passes the host user's uid and gid to the build, so the `dev` container runs as that user and the files it creates in the mounted source stay owned by the developer, and it exports the passwords that `compose.yaml` interpolates. A `docker compose` command run by hand fails with a message that says so.
+- Host ports can be changed with `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`, `POSTGRES_PORT` (5432), `RABBITMQ_PORT` (5671), `RABBITMQ_MANAGEMENT_PORT` (15671), `REDIS_PORT` (6379), `ELASTICSEARCH_PORT` (9200) and `GRAFANA_PORT`. Every backing service and Grafana are published on `127.0.0.1` only. A tool on the host reaches a backing service over TLS as `localhost`, trusting `docker/local/ca.crt`, with the password from `docker/local/credentials.env`.
+- A clone that ran the stack before credentials and TLS were introduced removes its `database_data` volume once (`make down`, then `docker volume rm <project>_database_data`), because PostgreSQL keeps the roles and passwords it was initialised with; then `make up` and `make migrate` ([ADR 0033](adr/0033-credentials-and-tls-for-the-backing-services.md)).
 - The stack runs between `make up` and `make down`, which removes the containers. Only the `relay` and the `worker` have `restart: always`: while the stack is up one that exits is started again, and it is also started again when the Docker daemon restarts, without `make up`. No other service comes back by itself.
 - The `relay` and the `worker` do not need a finished installation to start. Until the dependencies are installed and the migrations have run they wait; then they declare the broker topology and begin to consume.
 - Caddy executes only the front controller `public/index.php`; every other file in `public/` is served as a static file and other PHP files are never executed or exposed.
-- The settings of Elasticsearch, Redis, RabbitMQ and Grafana are development defaults: no TLS, well-known passwords, anonymous access to Grafana. A deployment replaces them.
+- The four backing services run with TLS and passwords in development as in a deployment; only Grafana keeps a development default, anonymous access.
 
 ## Makefile contract
 
@@ -70,9 +79,10 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 
 | Target | Action |
 | --- | --- |
-| `up`, `down`, `logs` | Manage the stack. `up` starts the default services; `down` stops everything, the observability services included |
-| `up-observability` | Start the default services together with the `observability` profile, with telemetry export switched on |
-| `compose-check` | Validate the Compose definition, the `observability` profile included, without starting anything |
+| `up`, `down`, `logs` | Manage the stack. `up` runs `credentials`, then starts the default services and recreates one whose certificate or credential file changed; `down` stops everything, the observability services included, and keeps the volumes; `logs` follows the logs, and prints them and ends with `FOLLOW=no` |
+| `up-observability` | `credentials`, then the default services together with the `observability` profile, with telemetry export switched on |
+| `credentials` | Run the `credentials` service: create the certificate authority if there is none, issue or renew the server certificates (renewed when they expire within 30 days, lack a name or were not signed by the current authority), render the credential files of PostgreSQL, RabbitMQ and Redis from the passwords, write `docker/local/revisions.env` and copy the authority's certificate to `docker/local/ca.crt`. It fails with a message when the authority itself expires within 30 days (remove the volumes `credentials` and `credentials_ca` and run `make up`). Safe to repeat: the files are the same on every run, so only a change shows in `up`. The passwords themselves, `docker/local/credentials.env`, are created by the first `make` command of a clone and never overwritten |
+| `compose-check` | Validate the Compose definition, the `observability` and `tools` profiles included, without starting anything |
 | `sh` | Shell in the `php` container |
 | `install` | `composer install` |
 | `migrate` | Run migrations; succeeds when there is nothing to run |
@@ -86,8 +96,8 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 | `rector`, `rector-fix` | Rector dry run, apply |
 | `test` | All suites; accepts `FILTER=` and `FILE=` |
 | `test-unit`, `test-integration`, `test-functional` | One suite |
-| `api-fuzz` | Schemathesis 4.35.3 (a Docker image) on the network of the `php` container, against `https://localhost/api/doc.json`, with TLS verification off and every check but `positive_data_acceptance`. It writes to the development database and is not part of `qa` |
-| `prod-check` | Build the `prod` stage and check that it runs as a user other than root on the production `php.ini`, has `curl` for its health check, and holds no Composer, Xdebug, compiler, extension installer or `.env`, and a `.env.local.php` with `APP_ENV` alone; then start it on the network of the running stack, with the settings of the `php` container, a random `APP_SECRET` and plain HTTP on port 80, and require `/health` to answer 200 with every check `ok` within 30 seconds. On failure it prints the last answer and the container's log; the container is removed however the check ends. Needs the stack up |
+| `api-fuzz` | Schemathesis 4.35.3 (a Docker image) on the network of the `php` container, against `https://localhost/api/doc.json`, with every check but `positive_data_acceptance`. It verifies Caddy's certificate against Caddy's local root: the volume `caddy_data`, found through the mounts of the `php` container, is mounted read-only at `/data`, and `--tls-verify` names `/data/caddy/pki/authorities/local/root.crt`. Caddy keeps its authority in a directory only its own user may read, so Schemathesis runs as the uid of the `php` container, with `/tmp` as its working directory, where it writes its coverage report ([ADR 0033](adr/0033-credentials-and-tls-for-the-backing-services.md)). It writes to the development database and is not part of `qa` |
+| `prod-check` | Build the `prod` stage and check that it runs as a user other than root on the production `php.ini`, has `curl` for its health check, and holds no Composer, Xdebug, compiler, extension installer or `.env`, and a `.env.local.php` with `APP_ENV` alone; then start it on the network of the running stack, with the settings of the `php` container (`ELASTICSEARCH_CA_FILE` among them) in a temporary file of mode 0600 that is removed afterwards, because the URLs carry passwords that a command line would show, the directory `public` of the volume `credentials`, found through the mounts of the `php` container, mounted read-only at `/run/credentials` as there, a random `APP_SECRET` and plain HTTP on port 80, and require `/health` to answer 200 with every check `ok` within 30 seconds. On failure it prints the last answer and the container's log; the container is removed however the check ends. Needs the stack up |
 | `infection` | Mutation testing |
 | `audit` | `composer audit` |
 | `qa` | `cs`, `rector`, `stan`, `deptrac`, `test` in that order |
@@ -96,7 +106,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 
 ## Configuration
 
-- Configuration comes from environment variables. `.env` contains safe development defaults; real secrets are never committed.
+- Configuration comes from environment variables. `.env` contains safe development defaults; real secrets are never committed. Its four backing-service URLs have the shape of the real ones with the placeholder password `password-from-make-credentials`: the containers of the stack get the real values from `compose.yaml`, and the `build` stage of the image only warms its cache from them.
 - The production image has none of those defaults: it sets `APP_ENV=prod` and `APP_SHARE_DIR=var/share`, the latter fixed when the image is built because the kernel compiles its directories into the container, and every variable in the table below, and also `APP_SECRET`, `DEFAULT_URI` and the `SERVER_NAME` of Caddy, must be given to the container ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md)). A missing one fails the process when it is first read.
 - Every top-level directory of `src/` (a module, `Shared`, `Delivery`) wires itself in its own `config/`: `services.yaml`, `routes.yaml` and `packages/*.yaml` for its slice of bundle configuration. The application's `config/services.yaml` and `config/routes.yaml` import those files by pattern and register nothing themselves, so adding a module changes no shared file. See the [architecture document](03-architecture.md#module-configuration).
 - The buses, the outbox, the relay and the broker topology that belongs to no module are configured in `src/Shared/config/packages/messenger.yaml`. `src/Shared/config/packages/uid.yaml` pins the UUID version to 7 ([ADR 0027](adr/0027-uuid-factory-port.md)); the OpenAPI description is configured in `src/Delivery/config/packages/nelmio_api_doc.yaml`. Logging, the cache and validation are application-wide and stay in `config/packages/`.
@@ -105,17 +115,62 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 
 | Variable | Development default | Used for |
 | --- | --- | --- |
-| `DATABASE_URL` | The `app` database on `database` | PostgreSQL; tests use `app_test` |
-| `RABBITMQ_URL` | The virtual host `app` on `rabbitmq` | The message broker; tests use the virtual host `app_test` |
-| `REDIS_URL` | `redis://redis:6379` | The `cache.app` pool |
-| `ELASTICSEARCH_URL` | `http://elasticsearch:9200` | The two Elasticsearch clients |
+| `DATABASE_URL` | `postgresql://app:<password>@database:5432/app?serverVersion=17&charset=utf8&sslmode=verify-full&sslrootcert=/run/credentials/tls/ca.crt` | PostgreSQL; tests use `app_test` |
+| `RABBITMQ_URL` | `amqps://app:<password>@rabbitmq:5671/app?cacert=/run/credentials/tls/ca.crt` | The message broker; tests use the virtual host `app_test` |
+| `REDIS_URL` | `rediss://app:<password>@redis:6379?ssl[cafile]=/run/credentials/tls/ca.crt` | The `cache.app` pool |
+| `ELASTICSEARCH_URL` | `https://app:<password>@elasticsearch:9200` | The two Elasticsearch clients |
+| `ELASTICSEARCH_CA_FILE` | `/run/credentials/tls/ca.crt` | The authority the Elasticsearch clients trust; required and not empty. A deployment against a certificate of a public authority names the system's bundle |
 | `OTEL_SDK_DISABLED` | `true` | Switches trace export off; `make up-observability` sets it to `false` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://alloy:4318` | Where spans are sent when export is on |
 | `OTEL_SERVICE_NAME` | `crm-api` in `php`, `crm-relay` in `relay`, `crm-worker` in `worker` | The name of the process in traces |
 
+## Credentials and TLS
+
+Decided in [ADR 0033](adr/0033-credentials-and-tls-for-the-backing-services.md). The four backing services accept only TLS 1.3 and only authenticated clients, in development as in a deployment, and the application verifies each server's certificate and host name. No setting switches verification off: PostgreSQL is asked for `verify-full`; the AMQP, Redis and HTTP clients verify by default, and the settings leave that alone. No client presents a certificate of its own.
+
+### Where everything lives
+
+| Material | Where | Made by |
+| --- | --- | --- |
+| Passwords, one per account, 32 hexadecimal characters | `docker/local/credentials.env`, gitignored and dockerignored, mode 0600 | The Makefile, from `/dev/urandom`, the first time any `make` target runs; never overwritten |
+| The authority's key | Volume `credentials_ca`, mounted only into the `credentials` service | `make credentials`, once |
+| For the application and the collector: `public/tls/ca.crt`. For each of `database`, `rabbitmq`, `redis` and `elasticsearch`, its own directory: `<service>/tls/ca.crt`, `<service>/tls/<service>.crt`, `<service>/tls/<service>.key`, and `database/admin_password`, `database/app_password`, `database/monitor_password`, `rabbitmq/definitions.json`, `redis/users.acl` | Volume `credentials`; each consumer mounts one directory, read-only, at `/run/credentials` (Elasticsearch at `config/credentials`) | `make credentials` |
+| A copy of the authority's certificate for tools on the host | `docker/local/ca.crt` | `make credentials` |
+| The revision of what each consumer reads, a hash that Compose carries as the label `credentials.revision` | `docker/local/revisions.env`, gitignored, mode 0600 | `make credentials` |
+
+The Makefile includes `docker/local/credentials.env` and exports its variables to every `docker compose` it runs; `compose.yaml` interpolates them where a service or a URL needs one, and fails when one is missing. The database container is given no password in its environment: the image reads the superuser's from `POSTGRES_PASSWORD_FILE`, and the init script the two roles' from files in its directory. Where a password has to be passed to a tool, it goes through standard input (Elasticsearch's user tool, curl's configuration, `psql`), never an argument that the process list would show. The URLs of the application carry passwords, so every file that a process writes from its environment holds them too: that includes the caches under `var/` (the compiled container, PHPStan's), which are gitignored and never part of an image, but are written under the developer's umask, so another local user may read them where the home directory lets them through.
+
+If `docker/local/credentials.env` is lost, the next `make` creates new passwords and warns when a database volume exists: PostgreSQL keeps the passwords it was initialised with and refuses the new ones, so restore the file or remove `database_data` and start again.
+
+| Variable | Account |
+| --- | --- |
+| `DATABASE_ADMIN_PASSWORD` | PostgreSQL superuser `postgres`, used only when the database is initialised |
+| `DATABASE_PASSWORD` | PostgreSQL role `app` |
+| `DATABASE_MONITOR_PASSWORD` | PostgreSQL role `monitor`, the collector's exporter |
+| `RABBITMQ_PASSWORD` | RabbitMQ user `app` |
+| `REDIS_PASSWORD` | Redis ACL user `app` |
+| `ELASTICSEARCH_PASSWORD` | Elasticsearch file-realm user `app` |
+
+The authority is ECDSA P-256, valid for 10 years. Each server certificate is ECDSA P-256, valid for 397 days, names `<service>`, `localhost` and `127.0.0.1`, and is renewed by `make credentials` (and so by `make up`) when it expires within 30 days. `make up` then recreates exactly the services whose directory changed: each carries the revision of its directory as a label, so a renewed certificate or a changed password recreates the service, and only that one (and the application containers when the authority changes). The broker's password hash uses a salt derived from the password, so that its definitions change only when the password does. Certificates are readable by everyone, but they sit in the directory of their service; each key and each rendered credential file is owned by root and by the group of its service's user, mode 0640, in a directory only that service mounts. The application's containers have the authority's certificate and nothing else.
+
+### Per service
+
+| Service | Listeners | Application's account and privileges |
+| --- | --- | --- |
+| PostgreSQL | 5432, `ssl=on`, `ssl_min_protocol_version=TLSv1.3`; `docker/postgres/pg_hba.conf` allows `hostssl` with `scram-sha-256` and rejects every other network connection | `app`: not a superuser, no `CREATEDB` or `CREATEROLE`; owns the databases `app` and `app_test`. `monitor` is a member of `pg_monitor` with `CONNECT` on `app`. The init script creates both roles and both databases on the first start of an empty volume |
+| RabbitMQ | AMQP 5671, management 15671 and Prometheus 15691, all TLS; no plain-text listener. The Erlang distribution port is internal and protected by the cookie | `app`, tag `management`; every permission on the virtual hosts `app` and `app_test` and none elsewhere. Loaded from the rendered definitions at every boot |
+| Redis | 6379 with TLS, the plain port off, no client certificates | ACL user `app`: all keys, no channels, `+@all -@dangerous +info`. The user `default` is off. Read from the rendered ACL file at every start |
+| Elasticsearch | HTTP 9200 and transport 9300, both TLS | File-realm user `app`, added by the container when it starts, with the role `crm_app` from `docker/elasticsearch/roles.yml`: cluster `monitor`; `manage`, `read` and `write` on `crm_*`. `elastic` cannot log in |
+
+Changing a password other than PostgreSQL's means editing `docker/local/credentials.env` and running `make up`, which recreates the services that hold it and the application containers that connect with it. PostgreSQL keeps the passwords it was initialised with, so changing one of its passwords means removing `database_data` as well.
+
+### Health checks of the stack
+
+Compose's health checks go through TLS: PostgreSQL with `pg_isready` over a `verify-full` connection to `database`, Redis with `redis-cli --tls` as `app`, Elasticsearch with `curl --cacert` as `app` against `https://localhost:9200`, whose answer must not be a red cluster. RabbitMQ's check, `rabbitmq-diagnostics ping`, uses the Erlang distribution.
+
 ## Database
 
-- One database and one connection. Each module has its own schema, named after the module in snake case, and tables that belong to no module are owned by `Shared` ([ADR 0008](adr/0008-module-owned-schema-migrations-and-configuration.md)).
+- One database and one connection, as the role `app`, which owns the database and is not a superuser. Each module has its own schema, named after the module in snake case, and tables that belong to no module are owned by `Shared` ([ADR 0008](adr/0008-module-owned-schema-migrations-and-configuration.md)).
 - Schema changes go through migrations only; `doctrine:schema:update` is never used, and no Messenger transport creates or alters its own table.
 - A module's migrations live in `src/<Module>/Infrastructure/Persistence/Migrations` and are registered in the module's `config/packages/doctrine_migrations.yaml`. There is no root `migrations/` directory.
 - `Shared` owns the schema `shared`, with the tables `shared.outbox` and `shared.failed_message` of the two Doctrine transports. Its migrations live in `src/Shared/Infrastructure/Persistence/Migrations` and are registered in `src/Shared/config/packages/doctrine_migrations.yaml`.
@@ -246,13 +301,13 @@ The `test` environment uses the same transports as every other: the real outbox 
 
 ### Redis
 
-Redis backs the `cache.app` pool and nothing else ([ADR 0014](adr/0014-redis-and-elasticsearch-ahead-of-need.md)). The pool connects with a timeout of one second for the connection and for each read, so a cache that does not answer costs a request one second at most; the framework then treats the entry as missing. `cache.system` stays in the container. Cache keys carry a prefix that includes the environment, so `dev` and `test` share the server without sharing entries. Redis keeps nothing on disk and evicts the least recently used keys at its memory limit: anything in it may disappear at any time.
+Redis backs the `cache.app` pool and nothing else ([ADR 0014](adr/0014-redis-and-elasticsearch-ahead-of-need.md)). The pool connects over TLS as the ACL user `app`, both taken from `REDIS_URL` by Symfony's Redis connection, with a timeout of one second for the connection and for each read, so a cache that does not answer costs a request one second at most; the framework then treats the entry as missing. `cache.system` stays in the container. Cache keys carry a prefix that includes the environment, so `dev` and `test` share the server without sharing entries. Redis keeps nothing on disk and evicts the least recently used keys at its memory limit: anything in it may disappear at any time.
 
 ### Elasticsearch
 
-A single node with development settings, its data on the named volume `elasticsearch_data`, so the index survives `make down` and `make up`. Its disk threshold is switched off: a development machine's disk is often fuller than the 85 percent at which Elasticsearch stops placing shards, which would leave the cluster red. The health check fails only on a red cluster: yellow is the normal state of a single node, whose replicas have nowhere to go.
+A single node with security on, TLS on HTTP and transport, its data on the named volume `elasticsearch_data`, so the index survives `make down` and `make up`. Its disk threshold is switched off: a development machine's disk is often fuller than the 85 percent at which Elasticsearch stops placing shards, which would leave the cluster red. The health check fails only on a red cluster: yellow is the normal state of a single node, whose replicas have nowhere to go.
 
-**Clients.** `ElasticsearchClientFactory` in `Shared\Infrastructure\Elasticsearch` builds a client from `ELASTICSEARCH_URL` and a limit on the total time of every request. There are two services, which a module's `Infrastructure` layer takes by autowiring:
+**Clients.** `ElasticsearchClientFactory` in `Shared\Infrastructure\Elasticsearch` builds a client from `ELASTICSEARCH_URL`, the authority in `ELASTICSEARCH_CA_FILE` and a limit on the total time of every request. The authority is given to Symfony's HTTP client as `cafile`, because the client's own TLS options reach only an HTTP client it knows and the project hands it the tracing decorator; the factory refuses an empty one. The user and password in the URL become a `Basic` header, and the tracing decorator leaves them out of the span. There are two services, which a module's `Infrastructure` layer takes by autowiring:
 
 | Service | Gives up after | Used for |
 | --- | --- | --- |
@@ -283,13 +338,15 @@ After Elasticsearch has lost its data, `make search-setup` (or the worker's next
 
 ### RabbitMQ
 
-One broker with two virtual hosts, `app` and `app_test`. The management interface is at `http://localhost:15672` (`RABBITMQ_MANAGEMENT_PORT`), published on the host's loopback interface only; the user is `app`, with the password of `RABBITMQ_URL`. The Prometheus plugin exposes the broker's metrics to the collector. Queues and messages are durable and live on a named volume.
+One broker with two virtual hosts, `app` and `app_test`, reached over TLS on 5671. The management interface is at `https://localhost:15671` (`RABBITMQ_MANAGEMENT_PORT`), published on the host's loopback interface only, with a certificate of the stack's authority (`docker/local/ca.crt`); the user is `app`, with `RABBITMQ_PASSWORD`, and its tag `management` shows its two virtual hosts and nothing else. The Prometheus plugin exposes the broker's metrics to the collector over TLS on 15691. Users, virtual hosts and permissions come from the definitions that `make credentials` renders, loaded at every boot. Queues and messages are durable and live on a named volume.
 
 ### Health
 
 `/health` reports one check per backing service; the answer and the rules are in the [API document](04-api.md#operations). Each check is a class in `Shared\Infrastructure\Health` that implements `HealthCheck`, and each writes the cause of a failure to the log.
 
-The RabbitMQ check first sends the AMQP greeting over a plain socket and waits one second for the broker's first byte, because the handshake timeout of `ext-amqp` is fixed at 12 seconds and no option changes it. A broker that answers the greeting and then hangs is not covered by the one-second bound. Every probe ends with a warning in the broker's log, "client unexpectedly closed TCP connection", because the greeting is not followed by a handshake.
+The RabbitMQ check reads `RABBITMQ_URL` through `BrokerUrl` (`Shared\Infrastructure\Messaging`), which interprets it as the transport does: scheme, default port 5671 for `amqps` and 5672 for `amqp`, user, password, virtual host, `cacert` and `verify`. It first opens a socket, over TLS verified against the same authority and host name when the URL is `amqps`, sends the AMQP greeting and waits one second for the broker's first byte, because the handshake timeout of `ext-amqp` is fixed at 12 seconds and no option changes it; the TLS handshake falls within the same second. A broker that answers the greeting and then hangs is not covered by the one-second bound. Every probe ends with a warning in the broker's log about a client that closed its connection, because the greeting is not followed by a handshake.
+
+Every check fails as well when the service's certificate cannot be verified or does not name the host the URL uses.
 
 ## Observability
 
@@ -322,15 +379,15 @@ A failed span carries the class of the exception and, for a database error, its 
 | Source | Scraped from | Shows |
 | --- | --- | --- |
 | Caddy and FrankenPHP | A metrics listener of the `php` service inside the Compose network | Request rate, duration and status; PHP threads |
-| RabbitMQ | Its Prometheus plugin | Queue depth, publish and delivery rates, connections |
-| PostgreSQL | An exporter built into the collector | Connections, transactions, table statistics, among them the size of `shared.outbox` |
+| RabbitMQ | Its Prometheus plugin, over TLS on 15691, verified against the stack's authority | Queue depth, publish and delivery rates, connections |
+| PostgreSQL | An exporter built into the collector, connected to `app` as the role `monitor` with `sslmode=verify-full` | Connections, transactions, table statistics, among them the size of `shared.outbox` |
 | Spans | Derived by the collector from the traces | Rate, errors and duration per route, command, query and consumer |
 
 PHP itself records no metrics.
 
 ### Collection
 
-Grafana Alloy is the only collector. It receives OTLP over HTTP from the application, scrapes the sources above, and tails the logs of the containers of this Compose project, and only those, through the Docker socket. It drops log lines older than 30 minutes, so that a container that has run for days does not replay its history, which Loki would reject. It sends traces to Tempo, metrics to Prometheus and logs to Loki. Its configuration and those of the three stores are in `docker/observability/`.
+Grafana Alloy is the only collector. It receives OTLP over HTTP from the application, scrapes the sources above, and tails the logs of the containers of this Compose project, and only those, through the Docker socket. It drops log lines older than 30 minutes, so that a container that has run for days does not replay its history, which Loki would reject. It sends traces to Tempo, metrics to Prometheus and logs to Loki. Its configuration and those of the three stores are in `docker/observability/`. It mounts the directory `public` of the volume `credentials`, which holds the authority's certificate only; the traffic inside the profile is plain, because the profile is for development only.
 
 Grafana is provisioned from files: the data sources Prometheus, Loki and Tempo, linked so that a log line opens its trace and a trace its logs, and the dashboard "Platform overview" with the HTTP, PHP, PostgreSQL, outbox, RabbitMQ and span figures and the recent warnings and errors. Nothing is configured by hand in the interface, and nothing made there is kept.
 
@@ -342,4 +399,4 @@ Telemetry export is off by default: `OTEL_SDK_DISABLED` is `true`, the tracer do
 
 ## Continuous integration
 
-A GitHub Actions workflow starts the default stack with `make up` and runs `make compose-check`, `make install`, `make qa`, `make infection`, `make migrate` (the development database), `make api-fuzz`, `make prod-check` and `make audit` on every push and pull request. The observability profile is validated but not started. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.
+A GitHub Actions workflow starts the default stack with `make up`, which creates the passwords, the authority and the certificates of the run, and runs `make compose-check`, `make install`, `make qa`, `make infection`, `make migrate` (the development database), `make api-fuzz`, `make prod-check` and `make audit` on every push and pull request. The observability profile is validated but not started. When a step fails, the workflow prints the stack's logs with `make logs FOLLOW=no`. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.

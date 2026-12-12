@@ -3,8 +3,8 @@
 namespace App\Tests\Integration\Shared\Infrastructure\Messaging;
 
 use App\Tests\Fixture\Command\WriteNote;
+use App\Tests\Support\Broker;
 use App\Tests\Support\MessagingTestCase;
-use Symfony\Component\HttpClient\HttpClient;
 
 final class TopologySetupTest extends MessagingTestCase
 {
@@ -102,15 +102,7 @@ final class TopologySetupTest extends MessagingTestCase
      */
     private function bindingsOfTheEventsExchange(): array
     {
-        $url = parse_url(\is_string($_SERVER['RABBITMQ_URL'] ?? null) ? $_SERVER['RABBITMQ_URL'] : '');
-        self::assertIsArray($url);
-
-        $response = HttpClient::create()->request('GET', sprintf('http://%s:15672/api/exchanges/app_test/crm.events/bindings/source', $url['host'] ?? 'rabbitmq'), [
-            'auth_basic' => [rawurldecode($url['user'] ?? ''), rawurldecode($url['pass'] ?? '')],
-            'timeout' => 5,
-        ]);
-        /** @var list<array{destination: string, destination_type: string, routing_key: string}> $bindings */
-        $bindings = $response->toArray();
+        $bindings = new Broker()->bindingsFrom('crm.events');
 
         $queues = [];
         $keys = [];

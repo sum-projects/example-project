@@ -1,6 +1,6 @@
 # 0025. OpenAPI from attributes, enforced by the channel's tests and by fuzzing
 
-Status: Accepted (2026-12-11)
+Status: Accepted (2026-12-11). Schemathesis verifies Caddy's certificate against Caddy's local root instead of running with TLS verification off, by [0033](0033-credentials-and-tls-for-the-backing-services.md).
 
 ## Context
 

@@ -6,6 +6,7 @@ use App\Shared\Infrastructure\Elasticsearch\ElasticsearchClientFactory;
 use App\Shared\Infrastructure\Telemetry\HttpClient\TracingHttpClientFactory;
 use App\Tests\Support\Telemetry\RecordedSpans;
 use App\Tests\Support\Telemetry\SpanRecorder;
+use App\Tests\Support\Tls\BackingServices;
 use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\Exception\ClientResponseException;
 use Elastic\Transport\Exception\NoNodeAvailableException;
@@ -49,7 +50,7 @@ final class ElasticsearchTracingTest extends TestCase
         $client = $this->clientFor($recorder, $_SERVER['ELASTICSEARCH_URL'] ?? '');
 
         try {
-            $recorder->inRootSpan('request', static fn (): mixed => $client->indices()->get(['index' => 'tests-index-that-does-not-exist']));
+            $recorder->inRootSpan('request', static fn (): mixed => $client->indices()->get(['index' => 'crm_test_index_that_does_not_exist']));
             self::fail('The request should have been refused.');
         } catch (ClientResponseException) {
         }
@@ -80,6 +81,19 @@ final class ElasticsearchTracingTest extends TestCase
         self::assertStringNotContainsString('Failed to connect', RecordedSpans::everythingIn($span));
     }
 
+    public function test_the_span_of_a_request_to_the_configured_cluster_carries_no_user_information(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->clientFor($recorder, $_SERVER['ELASTICSEARCH_URL'] ?? '');
+
+        $recorder->inRootSpan('request', static fn (): mixed => $client->info());
+
+        $url = $recorder->spansBelow('request')[0]->getAttributes()->get('url.full');
+        self::assertIsString($url);
+        self::assertStringNotContainsString('@', $url);
+        self::assertStringNotContainsString($this->passwordOfTheCluster(), $url);
+    }
+
     public function test_the_span_names_the_host_and_never_the_query_string_or_credentials(): void
     {
         $recorder = SpanRecorder::create();
@@ -98,10 +112,18 @@ final class ElasticsearchTracingTest extends TestCase
         self::assertStringNotContainsString('password', $url);
     }
 
+    private function passwordOfTheCluster(): string
+    {
+        $password = parse_url(BackingServices::url('ELASTICSEARCH_URL'), \PHP_URL_PASS);
+        self::assertIsString($password);
+
+        return rawurldecode($password);
+    }
+
     private function clientFor(SpanRecorder $recorder, mixed $url): Client
     {
         self::assertIsString($url);
 
-        return new ElasticsearchClientFactory(new TracingHttpClientFactory($recorder->tracer()))->create($url, 1.0);
+        return new ElasticsearchClientFactory(new TracingHttpClientFactory($recorder->tracer()))->create($url, BackingServices::authorityFile(), 1.0);
     }
 }

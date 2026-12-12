@@ -36,3 +36,5 @@ ecs.php
 tools
 bin/phpunit
 .github
+
+docker/local

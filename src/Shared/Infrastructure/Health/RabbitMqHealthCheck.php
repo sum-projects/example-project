@@ -2,6 +2,7 @@
 
 namespace App\Shared\Infrastructure\Health;
 
+use App\Shared\Infrastructure\Messaging\BrokerUrl;
 use Psr\Log\LoggerInterface;
 
 final readonly class RabbitMqHealthCheck implements HealthCheck
@@ -11,6 +12,7 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
     private const string PROTOCOL_HEADER = "AMQP\x00\x00\x09\x01";
 
     public function __construct(
+        #[\SensitiveParameter]
         private string $rabbitMqUrl,
         private LoggerInterface $logger,
     ) {
@@ -32,27 +34,13 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
     public function check(): HealthStatus
     {
         try {
-            $parts = parse_url($this->rabbitMqUrl);
-            if (false === $parts || !isset($parts['host'])) {
-                throw new \AMQPConnectionException('RABBITMQ_URL has no host.');
-            }
+            $url = BrokerUrl::parse($this->rabbitMqUrl);
+            $this->assertBrokerAnswers($url);
 
-            $port = $parts['port'] ?? 5672;
-            $this->assertBrokerAnswers($parts['host'], $port);
-
-            $connection = new \AMQPConnection([
-                'host' => $parts['host'],
-                'port' => $port,
-                'login' => rawurldecode($parts['user'] ?? 'guest'),
-                'password' => rawurldecode($parts['pass'] ?? 'guest'),
-                'vhost' => isset($parts['path']) ? rawurldecode(ltrim($parts['path'], '/')) : '/',
-                'connect_timeout' => self::TIMEOUT_SECONDS,
-                'read_timeout' => self::TIMEOUT_SECONDS,
-                'write_timeout' => self::TIMEOUT_SECONDS,
-            ]);
+            $connection = new \AMQPConnection($url->connectionCredentials(self::TIMEOUT_SECONDS));
             $connection->connect();
             $connection->disconnect();
-        } catch (\AMQPException $exception) {
+        } catch (\AMQPException|\InvalidArgumentException $exception) {
             $this->logger->warning('The RabbitMQ health check failed.', ['exception' => $exception]);
 
             return HealthStatus::Fail;
@@ -61,9 +49,16 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
         return HealthStatus::Ok;
     }
 
-    private function assertBrokerAnswers(string $host, int $port): void
+    private function assertBrokerAnswers(BrokerUrl $url): void
     {
-        $socket = @stream_socket_client(\sprintf('tcp://%s:%d', $host, $port), $errorCode, $errorMessage, self::TIMEOUT_SECONDS);
+        $socket = @stream_socket_client(
+            \sprintf('%s://%s:%d', $url->usesTls() ? 'tls' : 'tcp', $url->host(), $url->port()),
+            $errorCode,
+            $errorMessage,
+            self::TIMEOUT_SECONDS,
+            \STREAM_CLIENT_CONNECT,
+            $this->streamContext($url),
+        );
         if (false === $socket) {
             throw new \AMQPConnectionException(\sprintf('The broker cannot be reached: %s', $errorMessage));
         }
@@ -79,5 +74,26 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
         if (false === $answer || '' === $answer) {
             throw new \AMQPConnectionException('The broker accepted the connection and did not answer, or reset it.');
         }
+    }
+
+    /**
+     * @return resource
+     */
+    private function streamContext(BrokerUrl $url)
+    {
+        if (!$url->usesTls()) {
+            return stream_context_create();
+        }
+
+        $tls = [
+            'peer_name' => $url->host(),
+            'verify_peer' => $url->verifiesPeer(),
+            'verify_peer_name' => $url->verifiesPeer(),
+        ];
+        if (null !== $url->caFile()) {
+            $tls['cafile'] = $url->caFile();
+        }
+
+        return stream_context_create(['ssl' => $tls]);
     }
 }

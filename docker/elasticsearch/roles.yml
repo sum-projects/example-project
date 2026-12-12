@@ -1,0 +1,12 @@
+# What the application may do: read the cluster's health, and manage, read and write its own indexes
+# and aliases. The cluster privilege `monitor` covers the health check and the worker's wait.
+crm_app:
+  cluster:
+    - monitor
+  indices:
+    - names:
+        - 'crm_*'
+      privileges:
+        - manage
+        - read
+        - write

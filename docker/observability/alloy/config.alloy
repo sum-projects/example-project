@@ -61,9 +61,15 @@ prometheus.scrape "php" {
   forward_to = [prometheus.remote_write.prometheus.receiver]
 }
 
+// Over TLS, verified against the stack's authority, which the credentials volume holds.
 prometheus.scrape "rabbitmq" {
-  targets    = [{"__address__" = "rabbitmq:15692", "job" = "rabbitmq"}]
+  targets    = [{"__address__" = "rabbitmq:15691", "job" = "rabbitmq"}]
+  scheme     = "https"
   forward_to = [prometheus.remote_write.prometheus.receiver]
+
+  tls_config {
+    ca_file = "/run/credentials/tls/ca.crt"
+  }
 }
 
 prometheus.exporter.postgres "database" {

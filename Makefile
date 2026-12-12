@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup search-setup deals-reindex test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz prod-check infection audit qa
+.PHONY: help credentials up up-observability compose-check down logs sh install migrate migration messaging-setup search-setup deals-reindex test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz prod-check infection audit qa
 
 MAKEFLAGS += --no-print-directory
 PHP := docker compose exec php
@@ -7,26 +7,52 @@ PHP := docker compose exec php
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
+# One password per account, made the first time any target runs and never overwritten. The file is
+# included, so make creates it before it reads the rest, and exported, so every docker compose below
+# interpolates the values (compose.yaml fails without them).
+CREDENTIALS_FILE := docker/local/credentials.env
+CREDENTIAL_NAMES := DATABASE_ADMIN_PASSWORD DATABASE_PASSWORD DATABASE_MONITOR_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD ELASTICSEARCH_PASSWORD
+
+$(CREDENTIALS_FILE):
+	@mkdir -p $(dir $@)
+	@umask 077; for name in $(CREDENTIAL_NAMES); do \
+		printf '%s=%s\n' "$$name" "$$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"; \
+	done > $@.tmp && mv $@.tmp $@
+	@if docker volume inspect "$$(printf '%s' "$${COMPOSE_PROJECT_NAME:-$(notdir $(CURDIR))}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')_database_data" > /dev/null 2>&1; then \
+		echo 'Warning: new passwords were made, but a database volume exists and keeps its old ones. Remove it (make down, docker volume rm <project>_database_data) or restore docker/local/credentials.env.' >&2; \
+	fi
+
+-include $(CREDENTIALS_FILE)
+export $(CREDENTIAL_NAMES)
+
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
-up: ## Build and start the stack, wait until healthy
-	docker compose up --detach --build --wait
+credentials: ## Create the certificate authority and the certificates, render the broker and Redis credentials
+	docker compose run --rm --build credentials
+
+# The revisions of the credentials are labels on the services: a service whose certificate or credential
+# file changed is recreated by `up`, and one that did not is left alone.
+REVISIONS_FILE := docker/local/revisions.env
+WITH_REVISIONS = set -a; . ./$(REVISIONS_FILE); set +a;
+
+up: credentials ## Build and start the stack, wait until healthy
+	@$(WITH_REVISIONS) docker compose up --detach --build --wait
 
 # Telemetry export is off unless the stack is started here. The variable reaches the
 # php service through compose.yaml.
-up-observability: ## Start the stack with the observability profile and trace export on
-	OTEL_SDK_DISABLED=false docker compose --profile observability up --detach --build --wait
+up-observability: credentials ## Start the stack with the observability profile and trace export on
+	@$(WITH_REVISIONS) OTEL_SDK_DISABLED=false docker compose --profile observability up --detach --build --wait
 
-compose-check: ## Validate the Compose definition, observability profile included
-	docker compose --profile observability config --quiet
+compose-check: ## Validate the Compose definition, observability and tools profiles included
+	docker compose --profile observability --profile tools config --quiet
 
 # The profile is named so that its services are stopped and removed as well.
 down: ## Stop and remove the stack, observability services included
 	docker compose --profile observability down --remove-orphans
 
-logs: ## Follow the logs
-	docker compose logs --follow
+logs: ## Follow the logs (FOLLOW=no prints them and ends)
+	docker compose logs $(if $(filter no,$(FOLLOW)),,--follow)
 
 sh: ## Open a shell in the php container
 	docker compose exec php bash
@@ -105,22 +131,37 @@ test-db:
 
 # Schemathesis generates requests from the OpenAPI description and checks every answer against it
 # (ADR 0025). It shares the network of the php container, where Caddy serves localhost over HTTPS with
-# its own certificate authority. A schema cannot state every rule on values (an active currency, no
-# control characters), so a valid-looking request that the API refuses with a 422 is no failure.
+# its own certificate authority; the volume that holds that authority is mounted read-only and its root
+# is what the certificate is verified against (ADR 0033). Caddy keeps that directory private to its own
+# user, so the container runs as that user. A schema cannot state every rule on values (an
+# active currency, no control characters), so a valid-looking request that the API refuses with a 422
+# is no failure.
 SCHEMATHESIS_IMAGE := schemathesis/schemathesis:4.35.3
-PHP_CONTAINER = $(shell docker compose ps -q php)
+# Resolved by the recipe's shell: $(shell) would not see the passwords that make exports, and compose needs them.
+PHP_CONTAINER = $$php_container
+define REQUIRE_PHP_CONTAINER
+php_container=$$(docker compose ps -q php); \
+test -n "$$php_container" || { echo 'The php container is not running; start the stack (make up).'; exit 1; }
+endef
+CADDY_ROOT := /data/caddy/pki/authorities/local/root.crt
 
 api-fuzz: ## Fuzz the Api channel from its OpenAPI description against the running stack
-	docker run --rm --network container:$(PHP_CONTAINER) $(SCHEMATHESIS_IMAGE) run https://localhost/api/doc.json \
-		--tls-verify false --checks all --exclude-checks positive_data_acceptance --max-examples 50 --no-color
+	@set -eu; \
+	$(REQUIRE_PHP_CONTAINER); \
+	volume=$$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' $(PHP_CONTAINER)); \
+	test -n "$$volume" || { echo 'api-fuzz: the php container has no volume at /data; is the stack up (make up)?'; exit 1; }; \
+	owner=$$(docker exec $(PHP_CONTAINER) id -u); \
+	docker run --rm --user "$$owner" --workdir /tmp --network container:$(PHP_CONTAINER) --volume "$$volume:/data:ro" $(SCHEMATHESIS_IMAGE) run https://localhost/api/doc.json \
+		--tls-verify $(CADDY_ROOT) --checks all --exclude-checks positive_data_acceptance --max-examples 50 --no-color
 
 # The production image is built from the same sources and started beside the running stack, with the
-# settings of the php container passed in, because the image holds none of its own. It must run as a
+# settings of the php container passed in through a temporary file (the URLs carry passwords, which a
+# command line would show), because the image holds none of its own. It must run as a
 # user other than root on the production php.ini, hold no Composer, Xdebug, compiler or .env, and answer
 # /health with every backing service ok. The container is removed however the check ends.
 PROD_IMAGE := crm-api:prod-check
 PROD_CONTAINER := crm-prod-check
-PROD_SETTINGS := DATABASE_URL RABBITMQ_URL REDIS_URL ELASTICSEARCH_URL OTEL_SDK_DISABLED OTEL_EXPORTER_OTLP_ENDPOINT
+PROD_SETTINGS := DATABASE_URL RABBITMQ_URL REDIS_URL ELASTICSEARCH_URL ELASTICSEARCH_CA_FILE OTEL_SDK_DISABLED OTEL_EXPORTER_OTLP_ENDPOINT
 
 define PROD_IMAGE_IS_CLEAN
 test "$$(id -u)" != 0 && command -v curl > /dev/null \
@@ -134,18 +175,22 @@ prod-check: ## Build the production image, check it holds no development default
 	docker run --rm --entrypoint sh $(PROD_IMAGE) -c '$(PROD_IMAGE_IS_CLEAN)' \
 		|| { echo 'prod-check: the image runs as root, holds a development tool or default, or lacks curl'; exit 1; }
 	@set -u; \
-	settings=''; \
+	$(REQUIRE_PHP_CONTAINER); \
+	settings=$$(mktemp); \
+	trap 'docker rm --force $(PROD_CONTAINER) > /dev/null 2>&1; rm -f "$$settings"' EXIT INT TERM; \
 	for name in $(PROD_SETTINGS); do \
 		value=$$(docker compose exec -T php printenv $$name) || { echo "prod-check: $$name is not set in the php container"; exit 1; }; \
-		settings="$$settings --env $$name=$$value"; \
+		printf '%s=%s\n' "$$name" "$$value" >> "$$settings"; \
 	done; \
 	secret=$$(docker run --rm --entrypoint php $(PROD_IMAGE) -r 'echo bin2hex(random_bytes(16));'); \
+	printf 'APP_SECRET=%s\nDEFAULT_URI=http://localhost\nOTEL_SERVICE_NAME=crm-prod-check\nSERVER_NAME=:80\n' "$$secret" >> "$$settings"; \
+	credentials=$$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/run/credentials"}}{{.Name}}{{end}}{{end}}' $(PHP_CONTAINER)); \
+	test -n "$$credentials" || { echo 'prod-check: the php container has no credentials volume; is the stack up (make up)?'; exit 1; }; \
 	network=$$(docker inspect --format '{{range $$name, $$_ := .NetworkSettings.Networks}}{{$$name}}{{end}}' $(PHP_CONTAINER)); \
 	docker rm --force $(PROD_CONTAINER) > /dev/null 2>&1; \
-	trap 'docker rm --force $(PROD_CONTAINER) > /dev/null 2>&1' EXIT INT TERM; \
-	docker run --detach --name $(PROD_CONTAINER) --network "$$network" $$settings \
-		--env APP_SECRET="$$secret" --env DEFAULT_URI=http://localhost --env OTEL_SERVICE_NAME=crm-prod-check \
-		--env SERVER_NAME=:80 $(PROD_IMAGE) > /dev/null; \
+	docker run --detach --name $(PROD_CONTAINER) --network "$$network" \
+		--mount "type=volume,source=$$credentials,target=/run/credentials,readonly,volume-subpath=public" \
+		--env-file "$$settings" $(PROD_IMAGE) > /dev/null; \
 	for attempt in $$(seq 30); do \
 		answer=$$(docker exec $(PROD_CONTAINER) curl -s -w ' HTTP %{http_code}' http://localhost/health 2> /dev/null); \
 		case "$$answer" in *'"status":"ok"'*' HTTP 200') echo "prod-check: $$answer"; exit 0;; esac; \

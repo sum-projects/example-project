@@ -1,6 +1,6 @@
 # 0014. Redis and Elasticsearch in the stack ahead of need
 
-Status: Accepted (2026-11-15). Elasticsearch got its first index, the deals list of `Sales`, with [0030](0030-deals-list-from-an-elasticsearch-projection.md).
+Status: Accepted (2026-11-15). Elasticsearch got its first index, the deals list of `Sales`, with [0030](0030-deals-list-from-an-elasticsearch-projection.md). The development security settings of both services are replaced by [0033](0033-credentials-and-tls-for-the-backing-services.md).
 
 ## Context
 

@@ -51,4 +51,4 @@ jobs:
 
       - name: Stack logs
         if: failure()
-        run: docker compose logs
+        run: make logs FOLLOW=no

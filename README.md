@@ -14,7 +14,7 @@ Early implementation. The design is complete; milestones M1, M1b, M2, M3, M4 and
 
 ## Getting started
 
-Requirements: Docker with Compose, and GNU Make.
+Requirements: Docker Engine 26 or newer with Compose (the stack mounts subpaths of volumes), and GNU Make.
 
 ```
 make up        # build and start the stack
@@ -34,7 +34,7 @@ make prod-check  # build the production image and check it against the running s
 | The OpenAPI description | https://localhost/api/doc.json |
 | Swagger UI (development) | https://localhost/api/doc |
 | Health check | https://localhost/health |
-| RabbitMQ management interface | http://localhost:15672 (user `app`) |
+| RabbitMQ management interface | https://localhost:15671 (user `app`; trust `docker/local/ca.crt`, the password is `RABBITMQ_PASSWORD` in `docker/local/credentials.env`) |
 | Grafana, after `make up-observability` | http://localhost:3000 |
 
 The certificate is issued by Caddy's local authority, so the browser asks for confirmation once. `make help` lists the available targets and `make down` stops the stack, the telemetry services included.

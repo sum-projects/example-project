@@ -195,9 +195,9 @@ Deal representation. `leadId` is the lead the deal was converted from, `lossReas
 | `database` | PostgreSQL answers a query | Required | 3 seconds |
 | `redis` | Redis answers a ping | Optional | 1 second |
 | `elasticsearch` | The cluster reports its health and it is not red | Optional | 1 second |
-| `rabbitmq` | The broker answers the AMQP greeting and accepts a connection with the application's credentials | Optional | 1 second per step |
+| `rabbitmq` | The broker completes the TLS handshake, answers the AMQP greeting and accepts a connection with the application's credentials | Optional | 1 second per step |
 
-Every check is `ok` or `fail`. A check fails whether the service is unreachable, refuses the credentials or does not exist. The overall `status` follows from the kind of the checks that failed ([ADR 0015](adr/0015-health-reports-every-backing-service.md)):
+Every check is `ok` or `fail`. A check fails whether the service is unreachable, refuses the credentials, presents a certificate that cannot be verified or that does not name its host, or does not exist. The overall `status` follows from the kind of the checks that failed ([ADR 0015](adr/0015-health-reports-every-backing-service.md)):
 
 | `status` | When | HTTP status |
 | --- | --- | --- |
