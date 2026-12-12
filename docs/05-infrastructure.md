@@ -47,9 +47,10 @@ The services of the `observability` profile start only with `make up-observabili
 
 The Dockerfile is multi-stage:
 
-- `base`: PHP extensions, among them `amqp`, `redis` and `pcntl` (with which a worker finishes its message before it stops), and Composer
-- `dev`: Xdebug and development configuration, source mounted as a volume
-- `prod`: dependencies installed without dev packages, optimised autoloader, opcache preloading, no source mount, non-root user
+- `base`: PHP extensions, among them `amqp`, `redis` and `pcntl` (with which a worker finishes its message before it stops); `APP_SHARE_DIR=var/share`
+- `dev`: Composer, Xdebug and development configuration, source mounted as a volume
+- `build`: Composer, dependencies installed without dev packages, an authoritative class map and the warmed cache; then a `.env.local.php` that holds only `APP_ENV=prod`, and no `.env` ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md))
+- `prod`: the application copied from `build` onto `base`, the production `php.ini`, opcache preloading, no source mount, the non-root user `app`, who owns only `var/`; no compiler or extension installer, no Composer, no Xdebug and no development default, so every setting comes from the container's environment
 
 `compose.override.yaml` holds development-only settings. A separate `app_test` database is created by the database container's init script so tests never touch development data; in the `test` environment Doctrine selects it by appending `_test` to the database name. RabbitMQ has a virtual host `app_test` for the same reason.
 
@@ -86,6 +87,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 | `test` | All suites; accepts `FILTER=` and `FILE=` |
 | `test-unit`, `test-integration`, `test-functional` | One suite |
 | `api-fuzz` | Schemathesis 4.35.3 (a Docker image) on the network of the `php` container, against `https://localhost/api/doc.json`, with TLS verification off and every check but `positive_data_acceptance`. It writes to the development database and is not part of `qa` |
+| `prod-check` | Build the `prod` stage and check that it runs as a user other than root on the production `php.ini`, has `curl` for its health check, and holds no Composer, Xdebug, compiler, extension installer or `.env`, and a `.env.local.php` with `APP_ENV` alone; then start it on the network of the running stack, with the settings of the `php` container, a random `APP_SECRET` and plain HTTP on port 80, and require `/health` to answer 200 with every check `ok` within 30 seconds. On failure it prints the last answer and the container's log; the container is removed however the check ends. Needs the stack up |
 | `infection` | Mutation testing |
 | `audit` | `composer audit` |
 | `qa` | `cs`, `rector`, `stan`, `deptrac`, `test` in that order |
@@ -95,6 +97,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 ## Configuration
 
 - Configuration comes from environment variables. `.env` contains safe development defaults; real secrets are never committed.
+- The production image has none of those defaults: it sets `APP_ENV=prod` and `APP_SHARE_DIR=var/share`, the latter fixed when the image is built because the kernel compiles its directories into the container, and every variable in the table below, and also `APP_SECRET`, `DEFAULT_URI` and the `SERVER_NAME` of Caddy, must be given to the container ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md)). A missing one fails the process when it is first read.
 - Every top-level directory of `src/` (a module, `Shared`, `Delivery`) wires itself in its own `config/`: `services.yaml`, `routes.yaml` and `packages/*.yaml` for its slice of bundle configuration. The application's `config/services.yaml` and `config/routes.yaml` import those files by pattern and register nothing themselves, so adding a module changes no shared file. See the [architecture document](03-architecture.md#module-configuration).
 - The buses, the outbox, the relay and the broker topology that belongs to no module are configured in `src/Shared/config/packages/messenger.yaml`. `src/Shared/config/packages/uid.yaml` pins the UUID version to 7 ([ADR 0027](adr/0027-uuid-factory-port.md)); the OpenAPI description is configured in `src/Delivery/config/packages/nelmio_api_doc.yaml`. Logging, the cache and validation are application-wide and stay in `config/packages/`.
 - Service wiring uses autowiring and autoconfiguration. Handlers join their bus through the marker interfaces `CommandHandler`, `QueryHandler` and `EventHandler`, declared once for the whole application when the container is built, which keeps the Application layer free of Messenger ([ADR 0009](adr/0009-vendor-free-application-and-contracts.md), [ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md)).
@@ -339,4 +342,4 @@ Telemetry export is off by default: `OTEL_SDK_DISABLED` is `true`, the tracer do
 
 ## Continuous integration
 
-A GitHub Actions workflow starts the default stack with `make up` and runs `make compose-check`, `make install`, `make qa`, `make infection`, `make migrate` (the development database), `make api-fuzz` and `make audit` on every push and pull request. The observability profile is validated but not started. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.
+A GitHub Actions workflow starts the default stack with `make up` and runs `make compose-check`, `make install`, `make qa`, `make infection`, `make migrate` (the development database), `make api-fuzz`, `make prod-check` and `make audit` on every push and pull request. The observability profile is validated but not started. The same commands run locally, so CI never fails for a reason that cannot be reproduced on a developer machine.

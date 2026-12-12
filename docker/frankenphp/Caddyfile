@@ -14,7 +14,7 @@
 	metrics
 }
 
-{$SERVER_NAME:localhost} {
+{$SERVER_NAME} {
 	root /app/public
 	encode zstd br gzip
 

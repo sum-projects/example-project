@@ -22,6 +22,7 @@ make install   # install Composer dependencies
 make migrate   # run the database migrations
 make qa        # run the quality gate
 make api-fuzz  # fuzz the API from its OpenAPI description (needs the running stack)
+make prod-check  # build the production image and check it against the running stack
 ```
 
 `make up` starts these Compose services: `php` (the application), `relay` (moves integration events from the outbox to RabbitMQ), `worker` (runs the handlers of the modules' queues), `database` (PostgreSQL), `rabbitmq`, `redis` and `elasticsearch`. `make up-observability` starts them together with the telemetry stack (`alloy`, `tempo`, `prometheus`, `loki`, `grafana`) and switches trace export on.

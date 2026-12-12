@@ -11,7 +11,7 @@ All tools run in Docker through the Makefile. Use only `make` targets; do not ca
 
 | Target | Checks |
 | --- | --- |
-| `make qa` | Everything below except mutation testing, the API fuzzing and the audit |
+| `make qa` | Everything below except mutation testing, the API fuzzing, the production image check and the audit |
 | `make cs` | Coding standard with ECS: style, `final` classes, no comments (`make cs-fix` fixes what is mechanical) |
 | `make rector` | Pending Rector changes (dry run) |
 | `make stan` | Static analysis |
@@ -19,6 +19,7 @@ All tools run in Docker through the Makefile. Use only `make` targets; do not ca
 | `make test`, `make test-unit`, `make test-integration`, `make test-functional` | Tests; `FILTER=` and `FILE=` narrow the run |
 | `make infection` | Mutation testing |
 | `make api-fuzz` | Schemathesis against the running stack, from the OpenAPI description |
+| `make prod-check` | The production image: no development tool or default, and `/health` served against the running stack |
 | `make audit` | Known vulnerabilities in dependencies |
 
 How to work:

@@ -33,6 +33,7 @@
 | [0029](0029-consumers-are-idempotent-through-the-carried-identifier.md) | Consumers are idempotent through the carried identifier | Accepted |
 | [0030](0030-deals-list-from-an-elasticsearch-projection.md) | The deals list is read from an Elasticsearch projection | Accepted; deviates from Q4 and Q5, adds Q7 |
 | [0031](0031-module-private-messages-through-the-outbox.md) | Module-private messages through the outbox | Accepted; adds I8 |
+| [0032](0032-production-image-configured-only-by-its-environment.md) | The production image is configured only by its environment | Accepted |
 
 ## When to write one
 

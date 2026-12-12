@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup search-setup deals-reindex test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz infection audit qa
+.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup search-setup deals-reindex test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz prod-check infection audit qa
 
 MAKEFLAGS += --no-print-directory
 PHP := docker compose exec php
@@ -113,6 +113,47 @@ PHP_CONTAINER = $(shell docker compose ps -q php)
 api-fuzz: ## Fuzz the Api channel from its OpenAPI description against the running stack
 	docker run --rm --network container:$(PHP_CONTAINER) $(SCHEMATHESIS_IMAGE) run https://localhost/api/doc.json \
 		--tls-verify false --checks all --exclude-checks positive_data_acceptance --max-examples 50 --no-color
+
+# The production image is built from the same sources and started beside the running stack, with the
+# settings of the php container passed in, because the image holds none of its own. It must run as a
+# user other than root on the production php.ini, hold no Composer, Xdebug, compiler or .env, and answer
+# /health with every backing service ok. The container is removed however the check ends.
+PROD_IMAGE := crm-api:prod-check
+PROD_CONTAINER := crm-prod-check
+PROD_SETTINGS := DATABASE_URL RABBITMQ_URL REDIS_URL ELASTICSEARCH_URL OTEL_SDK_DISABLED OTEL_EXPORTER_OTLP_ENDPOINT
+
+define PROD_IMAGE_IS_CLEAN
+test "$$(id -u)" != 0 && command -v curl > /dev/null \
+&& ! command -v composer && ! command -v gcc && ! command -v phpize && ! command -v install-php-extensions \
+&& modules=$$(php -m) && ! printf "%s" "$$modules" | grep -qi xdebug && test ! -e .env \
+&& php -r "exit(array_keys(require \".env.local.php\") === [\"APP_ENV\"] && !ini_get(\"display_errors\") ? 0 : 1);"
+endef
+
+prod-check: ## Build the production image, check it holds no development defaults and serves /health
+	docker build --target prod --tag $(PROD_IMAGE) .
+	docker run --rm --entrypoint sh $(PROD_IMAGE) -c '$(PROD_IMAGE_IS_CLEAN)' \
+		|| { echo 'prod-check: the image runs as root, holds a development tool or default, or lacks curl'; exit 1; }
+	@set -u; \
+	settings=''; \
+	for name in $(PROD_SETTINGS); do \
+		value=$$(docker compose exec -T php printenv $$name) || { echo "prod-check: $$name is not set in the php container"; exit 1; }; \
+		settings="$$settings --env $$name=$$value"; \
+	done; \
+	secret=$$(docker run --rm --entrypoint php $(PROD_IMAGE) -r 'echo bin2hex(random_bytes(16));'); \
+	network=$$(docker inspect --format '{{range $$name, $$_ := .NetworkSettings.Networks}}{{$$name}}{{end}}' $(PHP_CONTAINER)); \
+	docker rm --force $(PROD_CONTAINER) > /dev/null 2>&1; \
+	trap 'docker rm --force $(PROD_CONTAINER) > /dev/null 2>&1' EXIT INT TERM; \
+	docker run --detach --name $(PROD_CONTAINER) --network "$$network" $$settings \
+		--env APP_SECRET="$$secret" --env DEFAULT_URI=http://localhost --env OTEL_SERVICE_NAME=crm-prod-check \
+		--env SERVER_NAME=:80 $(PROD_IMAGE) > /dev/null; \
+	for attempt in $$(seq 30); do \
+		answer=$$(docker exec $(PROD_CONTAINER) curl -s -w ' HTTP %{http_code}' http://localhost/health 2> /dev/null); \
+		case "$$answer" in *'"status":"ok"'*' HTTP 200') echo "prod-check: $$answer"; exit 0;; esac; \
+		sleep 1; \
+	done; \
+	echo "prod-check: /health answered: $$answer"; \
+	docker logs --tail 50 $(PROD_CONTAINER); \
+	exit 1
 
 infection: ## Run mutation testing on Domain and Application
 	docker compose exec -e XDEBUG_MODE=coverage php vendor/bin/infection --threads=max --no-progress --show-mutations --with-uncovered
