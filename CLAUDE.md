@@ -49,6 +49,7 @@ make test FILTER=LeadTest      # single test; FILE=path for a single file
 make migration MODULE=Leads    # generate a migration for one module's schema
 make messaging-setup           # declare the exchanges and queues on RabbitMQ
 make api-fuzz                  # Schemathesis against the running stack, from /api/doc.json
+make prod-check                # build the production image and check it against the running stack
 ```
 
 A task is finished only when `make qa` passes.

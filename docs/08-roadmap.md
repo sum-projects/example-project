@@ -42,6 +42,10 @@ The OpenAPI description was planned for M6 and was delivered after M3, at the us
 
 The deals list of `Sales` is read from an Elasticsearch projection, at the user's request and not for a need of the data's size ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)). It brings the first index, the module-private message that feeds it through the outbox ([ADR 0031](adr/0031-module-private-messages-through-the-outbox.md)), the setup of search indexes in the worker (`make search-setup`), the rebuild of the index (`make deals-reindex`), and a fallback to PostgreSQL that keeps the list's contract and Elasticsearch optional. `GET /api/v1/deals/{id}` stays on PostgreSQL.
 
+## M6 in parts
+
+M6 is delivered in four pull requests, each from `master` after the previous one merged: the production image, credentials and encryption for the backing services, stateless authentication, the mutation score per module. Done so far: the production image, configured only by its environment and checked by `make prod-check` ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md)).
+
 ## Order rationale
 
 Tooling comes before code so that the quality gate constrains every line from the first commit.
