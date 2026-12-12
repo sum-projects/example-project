@@ -15,6 +15,12 @@ final class ListDealsTest extends SalesTestCase
     private const string CUSTOMER = '0193a1b2-0000-7000-8000-0000000000c5';
     private const string OWNER = '0193a1b2-0000-7000-8000-0000000000a5';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->recreateTheDealsIndex();
+    }
+
     public function test_without_deals_the_list_is_empty_with_its_defaults(): void
     {
         $list = $this->list(new ListDeals());
@@ -28,9 +34,9 @@ final class ListDealsTest extends SalesTestCase
     public function test_the_list_holds_the_deals_from_the_newest_to_the_oldest(): void
     {
         self::mockTime('2026-11-14T10:00:00Z');
-        $old = $this->opened();
+        $old = $this->openedAndProjected();
         self::mockTime('2026-11-14T11:00:00Z');
-        $new = $this->opened();
+        $new = $this->openedAndProjected();
 
         $list = $this->list(new ListDeals());
 
@@ -40,9 +46,10 @@ final class ListDealsTest extends SalesTestCase
 
     public function test_the_list_is_filtered_by_stage(): void
     {
-        $discovery = $this->opened();
-        $proposal = $this->opened();
+        $discovery = $this->openedAndProjected();
+        $proposal = $this->openedAndProjected();
         $this->commands()->dispatch(new AdvanceDeal($proposal));
+        $this->projected($proposal);
 
         self::assertSame([$discovery], $this->ids(new ListDeals(stage: 'discovery')));
         self::assertSame([$proposal], $this->ids(new ListDeals(stage: 'proposal')));
@@ -50,9 +57,9 @@ final class ListDealsTest extends SalesTestCase
 
     public function test_the_list_is_filtered_by_customer_and_by_owner(): void
     {
-        $wanted = $this->opened(customerId: self::CUSTOMER, ownerId: self::OWNER);
-        $this->opened(customerId: self::CUSTOMER);
-        $this->opened(ownerId: self::OWNER);
+        $wanted = $this->openedAndProjected(customerId: self::CUSTOMER, ownerId: self::OWNER);
+        $this->openedAndProjected(customerId: self::CUSTOMER);
+        $this->openedAndProjected(ownerId: self::OWNER);
 
         self::assertCount(2, $this->ids(new ListDeals(customerId: self::CUSTOMER)));
         self::assertCount(2, $this->ids(new ListDeals(ownerId: self::OWNER)));
@@ -63,7 +70,7 @@ final class ListDealsTest extends SalesTestCase
     {
         foreach (range(1, 3) as $n) {
             self::mockTime(\sprintf('2026-11-14T1%d:00:00Z', $n));
-            $this->opened();
+            $this->openedAndProjected();
         }
 
         self::assertCount(2, $this->list(new ListDeals(perPage: 2))->items);
@@ -72,6 +79,29 @@ final class ListDealsTest extends SalesTestCase
         self::assertSame([], $past->items);
         self::assertSame(3, $past->total);
         self::assertSame(3, $past->page);
+    }
+
+    public function test_the_list_shows_a_change_only_once_it_was_projected(): void
+    {
+        $id = $this->openedAndProjected();
+
+        $this->commands()->dispatch(new AdvanceDeal($id));
+
+        self::assertSame('discovery', $this->list(new ListDeals())->items[0]->stage, 'The list still shows the deal as the index last saw it.');
+        self::assertSame('proposal', $this->deal($id)->stage);
+
+        $this->projected($id);
+
+        self::assertSame('proposal', $this->list(new ListDeals())->items[0]->stage);
+    }
+
+    public function test_a_deal_nobody_projected_is_not_in_the_list_though_it_can_be_read_by_its_identifier(): void
+    {
+        $id = $this->opened();
+        $this->refreshTheDealsIndex();
+
+        self::assertSame([], $this->ids(new ListDeals()));
+        self::assertSame($id, $this->deal($id)->id);
     }
 
     /**
@@ -96,6 +126,14 @@ final class ListDealsTest extends SalesTestCase
 
         self::assertInstanceOf(ValidationFailed::class, $refusal);
         self::assertSame($property, $refusal->violations[0]->property);
+    }
+
+    private function openedAndProjected(?string $customerId = null, ?string $ownerId = null): string
+    {
+        $id = $this->opened(customerId: $customerId, ownerId: $ownerId);
+        $this->projected($id);
+
+        return $id;
     }
 
     private function list(ListDeals $query): DealList

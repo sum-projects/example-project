@@ -51,6 +51,20 @@ final class ConversionEndToEndTest extends CommittingApiTestCase
         self::assertSame('discovery', $deal['stage']);
         self::assertNull($deal['lossReason']);
         self::assertNull($deal['closedAt']);
+
+        $customerId = $accepted['customerId'];
+        self::assertIsString($customerId);
+        $dealsOfTheCustomer = '/api/v1/deals?customerId='.$customerId;
+        $this->request('GET', $dealsOfTheCustomer);
+        self::assertSame(0, $this->body()['total'], 'The deal is not in the list before it was projected.');
+
+        $this->consume('outbox', 1);
+        $this->consume('sales', 1);
+        $this->refreshTheDealsIndex();
+
+        $this->request('GET', $dealsOfTheCustomer);
+        self::assertSame(200, $this->responseStatus(), $this->content());
+        self::assertSame([$accepted['dealId']], array_column(self::rows($this->body()['items']), 'id'));
         self::assertSame([], $this->failedRows());
     }
 

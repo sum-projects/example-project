@@ -3,10 +3,9 @@
 namespace App\Sales\Domain\Event;
 
 use App\Sales\Domain\DealId;
-use App\Shared\Domain\DomainEvent;
 use App\Shared\Domain\Money;
 
-final readonly class DealValueChanged implements DomainEvent
+final readonly class DealValueChanged implements DealEvent
 {
     public function __construct(
         public DealId $dealId,

@@ -6,11 +6,10 @@ use App\Sales\Domain\CustomerId;
 use App\Sales\Domain\DealId;
 use App\Sales\Domain\DealTitle;
 use App\Sales\Domain\LeadId;
-use App\Shared\Domain\DomainEvent;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 
-final readonly class DealOpened implements DomainEvent
+final readonly class DealOpened implements DealEvent
 {
     public function __construct(
         public DealId $dealId,

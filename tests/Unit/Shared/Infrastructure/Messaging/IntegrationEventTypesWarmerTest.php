@@ -2,6 +2,9 @@
 
 namespace App\Tests\Unit\Shared\Infrastructure\Messaging;
 
+use App\Leads\Infrastructure\Messaging\LeadsIntegrationEvents;
+use App\Sales\Application\Projection\DealProjectionDue;
+use App\Sales\Infrastructure\Messaging\SalesMessageNames;
 use App\Shared\Infrastructure\Messaging\IntegrationEventMap;
 use App\Shared\Infrastructure\Messaging\IntegrationEventShape;
 use App\Shared\Infrastructure\Messaging\IntegrationEventTypes;
@@ -117,6 +120,45 @@ final class IntegrationEventTypesWarmerTest extends TestCase
         );
 
         self::assertSame([], $warmer->warmUp(sys_get_temp_dir()));
+    }
+
+    public function test_the_warmer_refuses_a_transport_that_binds_the_private_message_of_another_module(): void
+    {
+        $warmer = $this->warmerOfTheModules(['customers' => ['sales.deal_projection_due.v1']]);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageIsOrContains('The transport "customers" binds its queue to "sales.deal_projection_due.v1"');
+        $this->expectExceptionMessageIsOrContains(DealProjectionDue::class);
+        $this->expectExceptionMessageIsOrContains('Only that module hears it');
+
+        $warmer->warmUp(sys_get_temp_dir());
+    }
+
+    public function test_the_warmer_accepts_a_module_that_binds_its_own_private_message(): void
+    {
+        $warmer = $this->warmerOfTheModules(['sales' => ['sales.deal_projection_due.v1']]);
+
+        self::assertSame([], $warmer->warmUp(sys_get_temp_dir()));
+    }
+
+    public function test_the_warmer_accepts_a_module_that_binds_the_published_event_of_another_module(): void
+    {
+        $warmer = $this->warmerOfTheModules(['sales' => ['leads.lead_converted.v1']]);
+
+        self::assertSame([], $warmer->warmUp(sys_get_temp_dir()));
+    }
+
+    /**
+     * @param array<string, list<string>> $bindings
+     */
+    private function warmerOfTheModules(array $bindings): IntegrationEventTypesWarmer
+    {
+        return new IntegrationEventTypesWarmer(
+            new IntegrationEventTypes([new LeadsIntegrationEvents(), new SalesMessageNames()]),
+            new IntegrationEventShape(),
+            [],
+            $bindings,
+        );
     }
 
     /**

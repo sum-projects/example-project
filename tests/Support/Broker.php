@@ -111,6 +111,22 @@ final class Broker
         }
     }
 
+    public function messagesWaitingForRetryOrInQueue(string $queue): int
+    {
+        $client = \Symfony\Component\HttpClient\HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5]);
+        /** @var list<array{name: string}> $queues */
+        $queues = $client->request('GET', $this->managementUrl.'/queues/'.self::VHOST)->toArray();
+
+        $waiting = 0;
+        foreach ($queues as $existing) {
+            if ($queue === $existing['name'] || str_starts_with($existing['name'], 'delay_')) {
+                $waiting += $this->messageCount($existing['name']);
+            }
+        }
+
+        return $waiting;
+    }
+
     public function declareClassicQueue(string $name): void
     {
         $queue = new \AMQPQueue($this->channel);
@@ -154,6 +170,17 @@ final class Broker
         $exchange = new \AMQPExchange($this->channel);
         $exchange->setName('crm.events');
         $exchange->publish($body, $routingKey, \AMQP_NOPARAM, ['headers' => $headers, 'content_type' => 'application/json', 'delivery_mode' => 2]);
+    }
+
+    private function messageCount(string $name): int
+    {
+        try {
+            return $this->queue($name)->declareQueue();
+        } catch (\AMQPQueueException|\AMQPChannelException) {
+            $this->channel = new \AMQPChannel($this->connection);
+
+            return 0;
+        }
     }
 
     private function tagOf(\AMQPEnvelope $envelope): int

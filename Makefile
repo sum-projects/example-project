@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz infection audit qa
+.PHONY: help up up-observability compose-check down logs sh install migrate migration messaging-setup search-setup deals-reindex test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz infection audit qa
 
 MAKEFLAGS += --no-print-directory
 PHP := docker compose exec php
@@ -60,6 +60,12 @@ migration: ## Generate a migration for one module from its mapping changes (MODU
 
 messaging-setup: ## Declare the exchanges, queues and bindings on RabbitMQ (safe to repeat)
 	$(PHP) bin/console shared:messaging:setup
+
+search-setup: ## Create the search indexes that are missing and report the outdated ones (safe to repeat)
+	$(PHP) bin/console shared:search:setup
+
+deals-reindex: ## Rebuild the deals index from sales.deal without downtime
+	$(PHP) bin/console sales:deals:reindex
 
 # The PHP engine, not ECS's experimental Go engine, which would skip the project's own sniff.
 cs: ## Check coding standard (ECS dry run)

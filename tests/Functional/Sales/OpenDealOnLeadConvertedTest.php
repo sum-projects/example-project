@@ -7,8 +7,8 @@ use App\Sales\Domain\Failure\DealAlreadyOpened;
 use App\Tests\Support\Leads\LeadConvertedMother;
 use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\Sales\BlindableDealRepository;
+use App\Tests\Support\Sales\DealsIndex;
 use App\Tests\Support\Sales\SalesTestCase;
-use App\Tests\Support\Sql;
 
 final class OpenDealOnLeadConvertedTest extends SalesTestCase
 {
@@ -74,11 +74,19 @@ final class OpenDealOnLeadConvertedTest extends SalesTestCase
         self::assertSame(2, $this->dealCount());
     }
 
-    public function test_opening_a_deal_publishes_no_integration_event(): void
+    public function test_opening_a_deal_stores_one_request_to_project_it_and_no_integration_event(): void
     {
         $this->receiveFromTheSalesQueue(LeadConvertedMother::event());
 
-        self::assertSame(0, Sql::int($this->connection(), 'SELECT COUNT(*) FROM shared.outbox'));
+        self::assertSame([['name' => DealsIndex::DEAL_PROJECTION_DUE, 'body' => ['dealId' => LeadMother::DEAL_ID]]], $this->outboxMessages());
+    }
+
+    public function test_an_event_received_again_stores_no_second_request_to_project_the_deal(): void
+    {
+        $this->receiveFromTheSalesQueue(LeadConvertedMother::event());
+        $this->receiveFromTheSalesQueue(LeadConvertedMother::event());
+
+        self::assertCount(1, $this->outboxMessages());
     }
 
     public function test_a_duplicate_opening_that_slips_past_the_existence_check_is_a_deal_already_opened_failure(): void

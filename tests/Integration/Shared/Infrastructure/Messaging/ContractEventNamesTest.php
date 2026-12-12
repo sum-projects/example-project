@@ -10,6 +10,7 @@ final class ContractEventNamesTest extends SharedKernelTestCase
 {
     private const array PUBLISHED_NAMES = [
         'leads.lead_converted.v1',
+        'sales.deal_projection_due.v1',
     ];
 
     /**
@@ -52,6 +53,19 @@ final class ContractEventNamesTest extends SharedKernelTestCase
             self::eventTypes()->hasName($publishedName),
             \sprintf('%s was published once and may never change or disappear; register it again for its class.', $publishedName),
         );
+    }
+
+    public function test_every_name_a_module_registers_is_on_the_list_of_names_published_so_far(): void
+    {
+        $registered = array_values(array_filter(
+            self::eventTypes()->names(),
+            static fn (string $name): bool => !str_starts_with($name, 'tests.'),
+        ));
+        sort($registered);
+        $published = self::PUBLISHED_NAMES;
+        sort($published);
+
+        self::assertSame($published, $registered, 'A name registered by a module, public or private, is permanent: add it to the list of names published so far, and never remove one.');
     }
 
     /**

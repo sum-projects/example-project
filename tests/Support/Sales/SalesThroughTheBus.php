@@ -3,6 +3,7 @@
 namespace App\Tests\Support\Sales;
 
 use App\Leads\Contracts\Event\LeadConvertedV1;
+use App\Sales\Application\Projection\DealProjectionDue;
 use App\Sales\Contracts\Command\AdvanceDeal;
 use App\Sales\Contracts\Command\LoseDeal;
 use App\Sales\Contracts\Command\WinDeal;
@@ -20,6 +21,8 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
 trait SalesThroughTheBus
 {
+    use TheDealsIndex;
+
     abstract protected function commands(): CommandBus;
 
     abstract protected function queries(): QueryBus;
@@ -36,6 +39,38 @@ trait SalesThroughTheBus
         self::assertInstanceOf(MessageBusInterface::class, $bus);
 
         $bus->dispatch(new Envelope($event, [new ReceivedStamp('sales')]));
+    }
+
+    protected function projected(string ...$dealIds): void
+    {
+        $bus = $this->service('tests.event_bus');
+        self::assertInstanceOf(MessageBusInterface::class, $bus);
+
+        foreach ($dealIds as $dealId) {
+            $bus->dispatch(new Envelope(new DealProjectionDue($dealId), [new ReceivedStamp('sales')]));
+        }
+
+        $this->refreshTheDealsIndex();
+    }
+
+    protected function emptyTheOutbox(): void
+    {
+        $this->connection()->executeStatement('DELETE FROM shared.outbox');
+    }
+
+    /**
+     * @return list<array{name: string, body: array<string, mixed>}>
+     */
+    protected function outboxMessages(): array
+    {
+        $messages = [];
+        foreach ($this->connection()->fetchAllAssociative("SELECT headers::jsonb ->> 'type' AS name, body FROM shared.outbox ORDER BY id") as $row) {
+            $body = json_decode(Sql::text($row, 'body'), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertIsArray($body);
+            $messages[] = ['name' => Sql::text($row, 'name'), 'body' => array_combine(array_map(strval(...), array_keys($body)), $body)];
+        }
+
+        return $messages;
     }
 
     protected function opened(

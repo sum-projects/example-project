@@ -7,8 +7,8 @@ use App\Sales\Domain\DealStage;
 use App\Sales\Domain\Failure\DealAlreadyClosed;
 use App\Sales\Domain\Failure\DealNotFound;
 use App\Shared\Application\Failure\ValidationFailed;
+use App\Tests\Support\Sales\DealsIndex;
 use App\Tests\Support\Sales\SalesTestCase;
-use App\Tests\Support\Sql;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class LoseDealTest extends SalesTestCase
@@ -38,13 +38,14 @@ final class LoseDealTest extends SalesTestCase
         self::assertSame('2026-11-20T09:15:00Z', $view->updatedAt);
     }
 
-    public function test_losing_a_deal_publishes_no_integration_event(): void
+    public function test_losing_a_deal_stores_one_request_to_project_it_and_no_integration_event(): void
     {
         $id = $this->opened();
+        $this->emptyTheOutbox();
 
         $this->commands()->dispatch(new LoseDeal($id, 'No budget.'));
 
-        self::assertSame(0, Sql::int($this->connection(), 'SELECT COUNT(*) FROM shared.outbox'));
+        self::assertSame([['name' => DealsIndex::DEAL_PROJECTION_DUE, 'body' => ['dealId' => $id]]], $this->outboxMessages());
     }
 
     public function test_a_lost_deal_cannot_be_lost_again_and_keeps_its_first_reason(): void

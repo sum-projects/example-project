@@ -117,6 +117,13 @@ services:
         done
         # Declared here as well as by the relay, so that the queues exist whichever starts first; it is safe to repeat.
         bin/console shared:messaging:setup --no-interaction || exit 1
+        # Elasticsearch is optional: wait for it for at most a minute (15 tries, each at most 2 s of request and 2 s of pause), then set up the search indexes. A failed
+        # setup is reported and does not stop the worker; the projector retries until Elasticsearch answers.
+        for attempt in $$(seq 15); do
+          curl -sf --max-time 2 "$$ELASTICSEARCH_URL" >/dev/null && break
+          sleep 2 & wait $$!
+        done
+        bin/console shared:search:setup --no-interaction || echo 'worker: the search setup failed; run make search-setup once Elasticsearch is up'
         # `outbox` is the relay's, `events` has no queue to read, and `failed` is handled by hand.
         exec bin/console messenger:consume --all --exclude-receivers=outbox --exclude-receivers=events --exclude-receivers=failed --time-limit=3600 --memory-limit=128M
 
@@ -172,6 +179,9 @@ services:
       # Elasticsearch stops placing shards, which leaves the cluster red.
       cluster.routing.allocation.disk.threshold_enabled: "false"
       ES_JAVA_OPTS: -Xms512m -Xmx512m
+    # Keeps the index across `make down` and `make up`.
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health?timeout=1s | grep -vq '\"status\":\"red\"'"]
       interval: 10s
@@ -259,3 +269,4 @@ volumes:
   caddy_data:
   caddy_config:
   database_data:
+  elasticsearch_data:

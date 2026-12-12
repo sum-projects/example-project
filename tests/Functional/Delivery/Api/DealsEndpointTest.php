@@ -60,7 +60,8 @@ final class DealsEndpointTest extends ApiTestCase
 
     public function test_the_list_has_the_items_the_page_and_the_total(): void
     {
-        $id = $this->opened();
+        $this->recreateTheDealsIndex();
+        $id = $this->openedAndProjected();
 
         $this->request('GET', '/api/v1/deals');
 
@@ -75,6 +76,8 @@ final class DealsEndpointTest extends ApiTestCase
 
     public function test_an_empty_list_is_what_the_documentation_shows(): void
     {
+        $this->recreateTheDealsIndex();
+
         $this->request('GET', '/api/v1/deals');
 
         self::assertSame('{"items":[],"page":1,"perPage":20,"total":0}', $this->content());
@@ -82,9 +85,10 @@ final class DealsEndpointTest extends ApiTestCase
 
     public function test_the_filters_and_the_page_come_from_the_query_string(): void
     {
-        $wanted = $this->opened(customerId: self::CUSTOMER, ownerId: LeadMother::OWNER_ID);
-        $this->opened(customerId: self::CUSTOMER, ownerId: '0193a1b2-0000-7000-8000-0000000000a2');
-        $this->opened();
+        $this->recreateTheDealsIndex();
+        $wanted = $this->openedAndProjected(customerId: self::CUSTOMER, ownerId: LeadMother::OWNER_ID);
+        $this->openedAndProjected(customerId: self::CUSTOMER, ownerId: '0193a1b2-0000-7000-8000-0000000000a2');
+        $this->openedAndProjected();
 
         $this->request('GET', '/api/v1/deals?stage=discovery&customerId='.self::CUSTOMER.'&ownerId='.LeadMother::OWNER_ID.'&page=1&perPage=5');
 
@@ -205,6 +209,14 @@ final class DealsEndpointTest extends ApiTestCase
 
         self::assertSame(['reason'], self::violatedProperties($this->problem(422)));
         self::assertSame('discovery', $this->deal($id)->stage);
+    }
+
+    private function openedAndProjected(?string $customerId = null, ?string $ownerId = null): string
+    {
+        $id = $this->opened(customerId: $customerId, ownerId: $ownerId);
+        $this->projected($id);
+
+        return $id;
     }
 
     private function assertNoContent(): void
