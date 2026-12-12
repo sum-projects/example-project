@@ -41,7 +41,7 @@ final class TopologySetupTest extends MessagingTestCase
 
         $bindings = $this->bindingsOfTheEventsExchange();
 
-        self::assertSame(['crm.customers', 'crm.tests'], $bindings['queues']);
+        self::assertSame(['crm.customers', 'crm.sales', 'crm.tests'], $bindings['queues']);
         self::assertSame(['leads.lead_converted.v1', 'tests.note_stats.v1', 'tests.note_written.v1'], $bindings['routingKeys']);
     }
 

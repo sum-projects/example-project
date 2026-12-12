@@ -68,6 +68,14 @@ services:
 
     App\Customers\Domain\CustomerRepository: '@App\Tests\Support\Customers\BlindableCustomerRepository'
 
+    # The check that a deal was opened before, which a test can make miss, to let the primary key decide (ADR 0029).
+    App\Tests\Support\Sales\BlindableDealRepository:
+        arguments:
+            $inner: '@App\Sales\Infrastructure\Persistence\DoctrineDealRepository'
+        public: true
+
+    App\Sales\Domain\DealRepository: '@App\Tests\Support\Sales\BlindableDealRepository'
+
     App\Shared\Infrastructure\Messaging\OutboxRelayMiddleware:
         arguments:
             $events: '@App\Tests\Support\Messaging\SwitchableEventsSender'

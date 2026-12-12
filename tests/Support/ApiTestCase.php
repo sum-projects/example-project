@@ -8,6 +8,7 @@ use App\Shared\Application\UuidFactory;
 use App\Tests\Support\Customers\CustomersThroughTheBus;
 use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\Leads\LeadsThroughTheBus;
+use App\Tests\Support\Sales\SalesThroughTheBus;
 use Doctrine\DBAL\Connection;
 use Osteel\OpenApi\Testing\ValidatorBuilder;
 use Osteel\OpenApi\Testing\ValidatorInterface;
@@ -23,6 +24,8 @@ abstract class ApiTestCase extends WebTestCase
     use ClockSensitiveTrait;
     use CustomersThroughTheBus;
     use LeadsThroughTheBus;
+    use RunsConsoleCommands;
+    use SalesThroughTheBus;
 
     private const string DOCUMENTED_PATH_PREFIX = '/api/v1/';
 
@@ -35,7 +38,9 @@ abstract class ApiTestCase extends WebTestCase
         self::mockTime(LeadMother::CAPTURED_AT);
         $this->client = self::createClient();
         $this->keepOneKernelSoTheRolledBackTransactionSpansEveryRequest();
-        $this->connection()->beginTransaction();
+        if ($this->rollsBackEachTest()) {
+            $this->connection()->beginTransaction();
+        }
     }
 
     protected function tearDown(): void
@@ -43,6 +48,11 @@ abstract class ApiTestCase extends WebTestCase
         $this->rollBackBeforeTheKernelShutsDown();
 
         parent::tearDown();
+    }
+
+    protected function rollsBackEachTest(): bool
+    {
+        return true;
     }
 
     /**

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../../../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    # Domain and Contracts hold no services; the handlers of Application join their bus by their marker.
+    App\Sales\Application\:
+        resource: '../Application/'
+        # A command is a message, not a service; this one is private to the module, so it sits in Application.
+        exclude:
+            - '../Application/Command/OpenDealFromLead.php'
+
+    App\Sales\Infrastructure\:
+        resource: '../Infrastructure/'
+        # Migrations are loaded by the migrations library, not by the container; the types are
+        # created by DBAL, not by the container.
+        exclude:
+            - '../Infrastructure/Persistence/Migrations/'
+            - '../Infrastructure/Persistence/Type/'
+
+    App\Sales\Domain\DealRepository: '@App\Sales\Infrastructure\Persistence\DoctrineDealRepository'
+    App\Sales\Application\Query\DealReadModel: '@App\Sales\Infrastructure\ReadModel\DbalDealReadModel'
