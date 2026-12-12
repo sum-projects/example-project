@@ -43,6 +43,9 @@ jobs:
       - name: API fuzzing
         run: make api-fuzz
 
+      - name: Production image
+        run: make prod-check
+
       - name: Dependency audit
         run: make audit
 
