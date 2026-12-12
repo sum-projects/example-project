@@ -2,6 +2,7 @@
 
 namespace App\Delivery\Api\Leads\Response;
 
+use App\Delivery\Api\Resource\MoneyResponse;
 use App\Leads\Contracts\Query\LeadView;
 use OpenApi\Attributes as OA;
 
