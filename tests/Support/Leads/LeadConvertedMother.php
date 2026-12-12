@@ -11,18 +11,22 @@ final readonly class LeadConvertedMother
         string $leadId = LeadMother::ID,
         string $email = LeadMother::EMAIL,
         ?string $companyName = 'Example Ltd',
+        string $dealId = LeadMother::DEAL_ID,
+        string $ownerId = LeadMother::OWNER_ID,
+        int $estimatedValueAmount = 150000,
+        string $estimatedValueCurrency = 'EUR',
     ): LeadConvertedV1 {
         return new LeadConvertedV1(
             leadId: $leadId,
             customerId: $customerId,
-            dealId: LeadMother::DEAL_ID,
+            dealId: $dealId,
             firstName: 'Ada',
             lastName: 'Nowak',
             email: $email,
             companyName: $companyName,
-            ownerId: LeadMother::OWNER_ID,
-            estimatedValueAmount: 150000,
-            estimatedValueCurrency: 'EUR',
+            ownerId: $ownerId,
+            estimatedValueAmount: $estimatedValueAmount,
+            estimatedValueCurrency: $estimatedValueCurrency,
             occurredAt: LeadMother::CLOSED_AT,
         );
     }

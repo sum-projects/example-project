@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Sales\Domain\Deal" table="deal" schema="sales">
+        <indexes>
+            <index name="deal_created_at_id_idx" columns="created_at,id"/>
+            <index name="deal_customer_id_idx" columns="customer_id"/>
+            <index name="deal_owner_id_idx" columns="owner_id"/>
+        </indexes>
+
+        <id name="id" type="sales_deal_id"/>
+
+        <field name="customerId" type="sales_customer_id"/>
+        <field name="leadId" type="sales_lead_id"/>
+        <field name="title" type="sales_deal_title"/>
+        <field name="value" type="money"/>
+        <field name="stage" type="string" length="20" enum-type="App\Sales\Domain\DealStage"/>
+        <field name="ownerId" type="sales_rep_id"/>
+        <field name="lossReason" type="sales_loss_reason" nullable="true"/>
+        <field name="createdAt" type="datetimetz_immutable"/>
+        <field name="updatedAt" type="datetimetz_immutable"/>
+        <field name="closedAt" type="datetimetz_immutable" nullable="true"/>
+        <field name="version" type="integer" version="true"/>
+    </entity>
+</doctrine-mapping>

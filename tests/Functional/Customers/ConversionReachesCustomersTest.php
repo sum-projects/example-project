@@ -63,9 +63,11 @@ final class ConversionReachesCustomersTest extends MessagingTestCase
 
     private function emptyTheModulesOfTheFlow(): void
     {
+        $this->connection()->executeStatement('DELETE FROM sales.deal');
         $this->connection()->executeStatement('DELETE FROM customers.customer');
         $this->connection()->executeStatement('DELETE FROM leads.lead');
         $this->connection()->executeStatement('DELETE FROM shared.outbox');
         $this->broker()->purge(self::CUSTOMERS_QUEUE);
+        $this->broker()->purge('crm.sales');
     }
 }

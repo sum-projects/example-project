@@ -27,7 +27,7 @@ In the delivery layer and in a module's `UserInterface`, an entry point runs a u
 - Identifiers of new resources are generated here, before the command is dispatched, by the `UuidFactory` port (ADR 0005, ADR 0027).
 - Constraints on what a command accepts are declared on the command, not repeated on the request DTO.
 
-In a channel: `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor (`LeadResponse::fromView`). The channel's shared pieces live beside the resources: `ProblemDetails/`, `Resource/` (path identifiers, the created-resource body), `OpenApi/` (its attributes).
+In a channel: `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor (`LeadResponse::fromView`). The channel's shared pieces live beside the resources: `ProblemDetails/`, `Resource/` (path identifiers, the created-resource body, the money DTOs), `OpenApi/` (its attributes).
 
 In the `Api` channel every endpoint is described for OpenAPI (ADR 0025): `OA\Get`/`OA\Post` with a summary and a tag, an `OA\Response` for each success and a `ProblemResponse` for each problem it can answer, `ResourceIdInPath` for `{id}`, and `OA\Property` on its DTOs restating the rules of the command (lengths, enums, `UuidV7::PATTERN`). The channel tests validate every exchange against the description; `make api-fuzz` fuzzes it.
 

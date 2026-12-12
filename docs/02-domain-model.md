@@ -14,9 +14,12 @@
 | Customer | A person or company the team is selling to, or has sold to |
 | Register (a customer) | Record a customer, from a converted lead |
 | Archive | Set a customer aside as no longer worked with; the customer stays on record |
-| Deal | One sales opportunity with a customer, with a value and a stage |
-| Stage | A deal's position in the pipeline |
-| Win / Lose | Close a deal as successful or unsuccessful |
+| Deal | One sales opportunity with a customer, with a title, a value and a stage |
+| Open (a deal) | Record a deal, from a converted lead |
+| Stage | A deal's position in the pipeline: `discovery`, `proposal`, `negotiation`, then `won` or `lost` |
+| Advance | Move an open deal to the next stage of the pipeline |
+| Value | What the deal is expected to bring; it starts as the lead's estimated value |
+| Win / Lose | Close a deal as successful or unsuccessful; losing needs a reason |
 
 Code uses exactly these words. If a new concept appears, add it here first.
 
@@ -35,7 +38,7 @@ Leads ──LeadConvertedV1──► Customers   (registers a customer)
       └─LeadConvertedV1──► Sales       (opens a deal)
 ```
 
-`Sales` stores only the `CustomerId` and never loads a `Customer`.
+`Sales` stores only the `CustomerId` and the `LeadId` and never loads a `Customer` or a `Lead`. It needs no fact from another context beyond what `LeadConvertedV1` carries, so it uses no facade.
 
 ## Shared kernel
 
@@ -237,28 +240,99 @@ Registration is idempotent through the identifier the event carries ([ADR 0029](
 
 ### Deal (aggregate root)
 
-State: `DealId`, `CustomerId`, title, value `Money`, `DealStage`, owner `SalesRepId`, optional `LossReason`, timestamps including `closedAt`.
+State: `DealId`, `CustomerId`, origin `LeadId`, `DealTitle`, value `Money`, `DealStage`, owner `SalesRepId`, optional `LossReason`, `createdAt`, `updatedAt` and optional `closedAt`. Like every aggregate it carries a version for optimistic locking.
 
-Stages: `Discovery` → `Proposal` → `Negotiation` → `Won`, and `Lost` from any open stage.
+`createdAt` is the time of the opening, which is when `Sales` handles the conversion: moments after the lead was converted, or later when the worker was away. `updatedAt` starts equal to it and moves with every operation that records an event; a no-op leaves it alone. `closedAt` is empty while the deal is open; `win` and `lose` set it to the time they close the deal, which is also the new `updatedAt`. All three come from the `Clock` and are the `occurredAt` of the event. They are stored to the second.
+
+The customer, the origin lead and the owner are set when the deal is opened, and no operation changes them: the deal keeps the representative who owned the lead when it was converted.
+
+The value objects of the module:
+
+| Value object | Rule | Exception and code |
+| --- | --- | --- |
+| `DealId`, `CustomerId`, `LeadId` | A UUID v7, see `Identifier`. `CustomerId` names the customer the deal is with, an aggregate of `Customers`; `LeadId` names the lead the deal came from, an aggregate of `Leads`. `Sales` has classes of its own for them | `InvalidIdentifier`, `invalid-identifier` |
+| `DealTitle` | Trimmed, 1 to 255 characters, no control characters | `InvalidDealTitle`, `invalid-deal-title` |
+| `LossReason` | Trimmed, 1 to 500 characters, no control characters except tab and line breaks | `InvalidLossReason`, `invalid-loss-reason` |
+
+Trimming, length and encoding are handled exactly as in the Leads context. `DealTitle` follows the character rules of `PersonName` and `CompanyName`, and `LossReason` those of `DisqualificationReason`; all are classes of `Sales` ([ADR 0028](adr/0028-each-context-owns-the-value-objects-of-its-language.md)).
+
+A deal opened from a lead gets its initial title from `DealTitle::initial`: the customer's name followed by ` - initial deal`. The name is the company name when the lead had a company, and otherwise the first and last name joined by one space: `Example Ltd - initial deal`, `Ada Nowak - initial deal`. Each part the title uses is trimmed first, and a part that is then empty is refused with `InvalidDealTitle`, so a missing name never yields a title of the suffix alone. When there is a company, the person's name is not used and not checked. The longest initial title under the rules of `Leads`, a first and a last name of 100 characters each, has 216 characters. The limit of 255 is wider on purpose: the names arrive under the rules of another context, and a moderate widening there should not strand conversions in the failure transport. A title is personal data when it carries a person's name, so `InvalidDealTitle` does not repeat it.
+
+`DealStage` is an enum of `Discovery`, `Proposal`, `Negotiation`, `Won` and `Lost`, stored and shown as `discovery`, `proposal`, `negotiation`, `won` and `lost`. The first three are open stages, the last two closed ones (`isClosed()`). Only the aggregate sets it, so it has no failure of its own.
+
+Stage transitions:
 
 | From | Operation | To |
 | --- | --- | --- |
-| (none) | `open` | `Discovery` |
+| (none) | `openFromLead` | `Discovery` |
 | `Discovery` | `advance` | `Proposal` |
 | `Proposal` | `advance` | `Negotiation` |
 | `Negotiation` | `win` | `Won` |
 | `Discovery`, `Proposal`, `Negotiation` | `lose` | `Lost` |
 
+`changeValue` is allowed in any open stage and does not change the stage.
+
 Invariants:
 
-1. A deal's value is greater than zero.
-2. `advance` moves exactly one stage forward; stages cannot be skipped or reversed.
+1. A deal's value is greater than zero, from the opening on.
+2. `advance` moves exactly one stage forward, from `Discovery` or `Proposal`; stages cannot be skipped or reversed. `Negotiation` is left only by winning or losing.
 3. Only a deal in `Negotiation` can be won.
-4. Losing requires a non-empty reason.
-5. `Won` and `Lost` are terminal.
-6. The value can be changed only while the deal is open, and only within the same currency.
+4. Losing requires a reason (1 to 500 characters).
+5. `Won` and `Lost` are closed: no operation is allowed afterwards, not even changing the value to the value the deal already has.
+6. The value can be changed only while the deal is open, and only to a value in the deal's currency.
+7. Changing the value to the value the deal already has is a no-op and records no event.
 
-Domain events: `DealOpened`, `DealAdvanced`, `DealValueChanged`, `DealWon`, `DealLost`.
+Any violated rule throws a domain exception that names it:
+
+| Exception | Type | Code | Raised when |
+| --- | --- | --- | --- |
+| `DealNotFound` | `NotFound` | `deal-not-found` | No deal has the identifier |
+| `DealAlreadyClosed` | `Conflict` | `deal-already-closed` | Any operation on a `Won` or `Lost` deal |
+| `DealAlreadyInNegotiation` | `Conflict` | `deal-already-in-negotiation` | `advance` on a deal in `Negotiation`, which is won or lost instead |
+| `DealNotInNegotiation` | `Conflict` | `deal-not-in-negotiation` | `win` on a deal in `Discovery` or `Proposal` |
+| `DealValueNotPositive` | `InvalidValue` | `deal-value-not-positive` | `openFromLead` or `changeValue` with an amount of zero or less |
+| `DealCurrencyMismatch` | `InvalidValue` | `deal-currency-mismatch` | `changeValue` with a value in a currency other than the deal's |
+| `DealAlreadyOpened` | `Conflict` | `deal-already-opened` | A deal with the identifier was written by an opening that ran at the same time. Raised only by the primary key, see [opening from a lead](#opening-from-a-lead) |
+
+When several rules are broken at once, the first in this order is reported: the deal is closed, its stage is wrong, the value is not positive, the value is in another currency. A value that is wrong for any deal comes before one that is wrong only for this deal. The value objects are built before the deal's method runs, so a malformed value (`unknown-currency`, `invalid-loss-reason`) is reported before any rule of the deal; a deal that does not exist is reported before everything else.
+
+The currency rule is the deal's own failure and not the shared kernel's `CurrencyMismatch`: that one belongs to arithmetic on `Money`, and `changeValue` does no arithmetic. It replaces the value; the rule it breaks is invariant 6, and its message names both currencies. No message contains personal data: messages reach the log and the client.
+
+The domain events. Each also carries `dealId` and `occurredAt`:
+
+| Event | Further payload |
+| --- | --- |
+| `DealOpened` | `customerId`, `leadId`, `title`, `value`, `ownerId` |
+| `DealAdvanced` | `stage`, the stage the deal reached |
+| `DealValueChanged` | `value`, the new value |
+| `DealWon` | |
+| `DealLost` | `reason` |
+
+No handler reacts to them yet, and `Sales` publishes no integration event.
+
+### Opening from a lead
+
+`Sales` opens a deal when it handles `LeadConvertedV1` from its queue `crm.sales`. The handler `OpenDealOnLeadConverted` translates the event into the module's private command `OpenDealFromLead` and dispatches it; the command runs in a transaction of its own and calls `Deal::openFromLead`.
+
+| `LeadConvertedV1` | `Deal` |
+| --- | --- |
+| `dealId` | `DealId`, the identifier of the new deal |
+| `customerId` | `CustomerId`, the customer the deal is with |
+| `leadId` | `LeadId`, the origin |
+| `companyName`, `firstName`, `lastName` | `DealTitle`, through `DealTitle::initial` |
+| `estimatedValueAmount`, `estimatedValueCurrency` | The value, a `Money` |
+| `ownerId` | The owner, a `SalesRepId` |
+| `email`, `occurredAt` | Not used |
+
+The value objects and the deal check what arrives, as they check any input. `Leads` accepted the same values under its own rules and converts only a lead with an owner and a positive estimated value, so a refusal (`invalid-deal-title`, `unknown-currency`, `deal-value-not-positive`, `invalid-identifier`) means the rules of the two contexts have drifted apart: the handler fails, is retried, and the message waits in the failure transport for a decision.
+
+Opening is idempotent through the identifier the event carries ([ADR 0029](adr/0029-consumers-are-idempotent-through-the-carried-identifier.md)):
+
+- The handler of `OpenDealFromLead` does nothing when the repository already has a deal with the carried `DealId`: the event was handled before. The check runs inside the command's transaction. It protects against a repeated message and is not a business rule, so it lives in the handler and not in the aggregate.
+- Two deliveries handled at the same time both pass the check. The primary key of `sales.deal`, `deal_pkey`, stops the second write, and the module names that violation `DealAlreadyOpened` through its `UniqueIndexFailures` ([ADR 0020](adr/0020-unique-index-violations-become-domain-failures.md)). The consumer retries the message, finds the deal and does nothing.
+- A repeated message never changes an existing deal: one that was advanced, revalued, won or lost in the meantime stays as it is.
+
+`LeadConvertedV1` is the only event `Sales` handles, so there is no order between events that opening depends on. `Sales` and `Customers` handle the conversion independently: for a moment a deal may name a customer that `Customers` has not registered yet, or the other way round. `Sales` never checks that the customer exists, and archiving a customer leaves its deals as they are.
 
 ## Integration events
 
@@ -285,9 +359,7 @@ The payload of `LeadConvertedV1`, built from the domain event `LeadConverted`:
 
 `Leads` publishes it from `PublishLeadConverted`, a handler of its domain event `LeadConverted`, inside the transaction of the conversion, and registers its name in `LeadsIntegrationEvents` in its `Infrastructure/Messaging/`.
 
-Consumers are idempotent: handling the same event twice finds the aggregate already created under the carried identifier and does nothing ([ADR 0029](adr/0029-consumers-are-idempotent-through-the-carried-identifier.md)). Delivery is at-least-once and unordered, so a consumer also never assumes that an earlier event was handled first.
-
-The deal's title defaults to `"<company or full name> - initial deal"`.
+Consumers are idempotent: handling the same event twice finds the aggregate already created under the carried identifier and does nothing ([ADR 0029](adr/0029-consumers-are-idempotent-through-the-carried-identifier.md)). Delivery is at-least-once and unordered, so a consumer also never assumes that an earlier event was handled first. How each consumer translates the event is described in its context: [registration from a lead](#registration-from-a-lead) and [opening from a lead](#opening-from-a-lead).
 
 ## Modelling rules
 
