@@ -6,9 +6,12 @@ use App\Shared\Infrastructure\Elasticsearch\ElasticsearchClientFactory;
 use App\Shared\Infrastructure\Health\ElasticsearchHealthCheck;
 use App\Shared\Infrastructure\Health\HealthStatus;
 use App\Shared\Infrastructure\Telemetry\HttpClient\TracingHttpClientFactory;
+use App\Tests\Support\Logging\ReadsApplicationLogs;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SilentServer;
 use App\Tests\Support\StubHttpClient;
+use App\Tests\Support\Tls\BackingServices;
+use App\Tests\Support\Tls\ThrowawayAuthority;
 use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\ClientBuilder;
 use Elastic\Transport\Exception\NoNodeAvailableException;
@@ -20,6 +23,10 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class ElasticsearchHealthCheckTest extends KernelTestCase
 {
+    use ReadsApplicationLogs;
+
+    private const string SECRET = 'a-password-that-must-not-leak';
+
     public function test_elasticsearch_is_healthy_when_the_cluster_answers(): void
     {
         $client = self::getContainer()->get(Client::class);
@@ -91,6 +98,36 @@ final class ElasticsearchHealthCheckTest extends KernelTestCase
         yield 'red' => ['red', HealthStatus::Fail];
     }
 
+    public function test_elasticsearch_is_unhealthy_when_its_certificate_is_not_signed_by_the_authority_it_is_verified_against(): void
+    {
+        $unrelated = ThrowawayAuthority::create();
+        $client = new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))
+            ->create(BackingServices::url('ELASTICSEARCH_URL'), $unrelated->certificateFile(), 1.0);
+
+        $check = new ElasticsearchHealthCheck($client, new RecordingLogger());
+
+        self::assertSame(HealthStatus::Fail, $check->check());
+    }
+
+    public function test_elasticsearch_is_unhealthy_when_its_certificate_does_not_carry_the_name_it_is_reached_by(): void
+    {
+        $client = $this->clientFor(BackingServices::withHost(BackingServices::url('ELASTICSEARCH_URL'), BackingServices::addressOf('elasticsearch')));
+
+        $check = new ElasticsearchHealthCheck($client, new RecordingLogger());
+
+        self::assertSame(HealthStatus::Fail, $check->check());
+    }
+
+    public function test_a_failed_elasticsearch_check_does_not_log_the_password(): void
+    {
+        $url = BackingServices::withPassword(BackingServices::withHost(BackingServices::url('ELASTICSEARCH_URL'), '127.0.0.1'), self::SECRET);
+
+        new ElasticsearchHealthCheck($this->clientFor(str_replace(':9200', ':1', $url)), $this->applicationLogger())->check();
+
+        self::assertNotSame('', $this->capturedLogs()->everythingWritten());
+        self::assertStringNotContainsString(self::SECRET, $this->capturedLogs()->everythingWritten());
+    }
+
     public function test_elasticsearch_is_an_optional_check_named_elasticsearch(): void
     {
         $check = new ElasticsearchHealthCheck($this->clientFor('http://127.0.0.1:1'), new RecordingLogger());
@@ -101,6 +138,6 @@ final class ElasticsearchHealthCheckTest extends KernelTestCase
 
     private function clientFor(string $url): Client
     {
-        return new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create($url, 1.0);
+        return new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create($url, BackingServices::authorityFile(), 1.0);
     }
 }

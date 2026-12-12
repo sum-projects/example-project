@@ -37,8 +37,8 @@ services:
 
   rabbitmq:
     ports:
-      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
-      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+      - "127.0.0.1:${RABBITMQ_PORT:-5671}:5671"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15671}:15671"
 
   redis:
     ports:

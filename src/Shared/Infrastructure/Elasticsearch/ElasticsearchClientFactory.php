@@ -17,11 +17,15 @@ final readonly class ElasticsearchClientFactory
     {
     }
 
-    public function create(string $url, float $timeoutSeconds): Client
+    public function create(#[\SensitiveParameter] string $url, string $caFile, float $timeoutSeconds): Client
     {
+        if ('' === $caFile) {
+            throw new \InvalidArgumentException('ELASTICSEARCH_CA_FILE must name the certificate authority the cluster is verified against.');
+        }
+
         $psr17 = new Psr17Factory();
         $httpClient = $this->tracing->decorate(new Psr18Client(
-            HttpClient::create(['timeout' => $timeoutSeconds, 'max_duration' => $timeoutSeconds]),
+            HttpClient::create(['timeout' => $timeoutSeconds, 'max_duration' => $timeoutSeconds, 'cafile' => $caFile]),
             $psr17,
             $psr17,
         ));

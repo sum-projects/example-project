@@ -4,15 +4,22 @@ namespace App\Tests\Integration\Shared\Infrastructure\Health;
 
 use App\Shared\Infrastructure\Health\HealthStatus;
 use App\Shared\Infrastructure\Health\RedisHealthCheck;
+use App\Tests\Support\Logging\ReadsApplicationLogs;
 use App\Tests\Support\Process\ServerProcess;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SilentServer;
+use App\Tests\Support\Tls\BackingServices;
+use App\Tests\Support\Tls\ThrowawayAuthority;
 use Psr\Log\LogLevel;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Cache\Exception\InvalidArgumentException as CacheInvalidArgumentException;
 
 final class RedisHealthCheckTest extends KernelTestCase
 {
+    use ReadsApplicationLogs;
+
+    private const string SECRET = 'a-password-that-must-not-leak';
+
     public function test_redis_is_healthy_when_it_answers_a_ping(): void
     {
         $check = new RedisHealthCheck($this->url(), new RecordingLogger());
@@ -60,6 +67,35 @@ final class RedisHealthCheckTest extends KernelTestCase
 
         self::assertSame(HealthStatus::Ok, $status);
         self::assertContains(json_encode(['AUTH', 'us@er', 'p@ss:w/rd'], \JSON_THROW_ON_ERROR), $server->seen());
+    }
+
+    public function test_redis_is_unhealthy_when_its_certificate_is_not_signed_by_the_authority_the_url_names(): void
+    {
+        $unrelated = ThrowawayAuthority::create();
+        $url = BackingServices::withAuthority($this->url(), $unrelated->certificateFile());
+
+        $check = new RedisHealthCheck($url, new RecordingLogger());
+
+        self::assertSame(HealthStatus::Fail, $check->check());
+    }
+
+    public function test_redis_is_unhealthy_when_its_certificate_does_not_carry_the_name_it_is_reached_by(): void
+    {
+        $url = BackingServices::withHost($this->url(), BackingServices::addressOf('redis'));
+
+        $check = new RedisHealthCheck($url, new RecordingLogger());
+
+        self::assertSame(HealthStatus::Fail, $check->check());
+    }
+
+    public function test_a_failed_redis_check_does_not_log_the_password(): void
+    {
+        $url = BackingServices::withPassword(BackingServices::withHost($this->url(), BackingServices::addressOf('redis')), self::SECRET);
+
+        new RedisHealthCheck($url, $this->applicationLogger())->check();
+
+        self::assertNotSame('', $this->capturedLogs()->everythingWritten());
+        self::assertStringNotContainsString(self::SECRET, $this->capturedLogs()->everythingWritten());
     }
 
     public function test_redis_is_an_optional_check_named_redis(): void

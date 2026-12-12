@@ -2,6 +2,7 @@
 
 namespace App\Tests\Integration\Shared\Infrastructure\Cache;
 
+use App\Shared\Infrastructure\Redis\RedisConnectionFactory;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 
@@ -68,9 +69,16 @@ final class AppCachePoolTest extends KernelTestCase
      */
     private function keysOf(string $key): array
     {
-        $found = $this->redis()->keys('*'.$key);
+        $found = [];
+        $cursor = null;
+        do {
+            $batch = $this->redis()->scan($cursor, '*'.$key, 100);
+            if (\is_array($batch)) {
+                array_push($found, ...$batch);
+            }
+        } while (0 !== $cursor && null !== $cursor);
 
-        return \is_array($found) ? array_values($found) : [];
+        return $found;
     }
 
     private function redis(): \Redis
@@ -78,10 +86,9 @@ final class AppCachePoolTest extends KernelTestCase
         if (null === $this->redis) {
             $url = $_SERVER['REDIS_URL'] ?? null;
             self::assertIsString($url);
-            $parts = parse_url($url);
-            self::assertIsArray($parts);
-            $this->redis = new \Redis();
-            $this->redis->connect($parts['host'] ?? 'redis', $parts['port'] ?? 6379, 1.0);
+            $redis = new RedisConnectionFactory()->create($url);
+            self::assertInstanceOf(\Redis::class, $redis);
+            $this->redis = $redis;
         }
 
         return $this->redis;

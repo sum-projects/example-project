@@ -2,6 +2,10 @@
 
 namespace App\Tests\Support;
 
+use App\Shared\Infrastructure\Messaging\BrokerUrl;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
 final class Broker
 {
     public const string VHOST = 'app_test';
@@ -9,6 +13,7 @@ final class Broker
     private readonly \AMQPConnection $connection;
     private \AMQPChannel $channel;
     private readonly string $managementUrl;
+    private readonly string $caFile;
 
     /** @var array{string, string} */
     private readonly array $credentials;
@@ -20,23 +25,11 @@ final class Broker
             throw new \LogicException('RABBITMQ_URL is not defined.');
         }
 
-        $parts = parse_url($url);
-        if (false === $parts) {
-            throw new \LogicException('RABBITMQ_URL is not a URL.');
-        }
-
-        $this->managementUrl = \sprintf('http://%s:15672/api', $parts['host'] ?? 'rabbitmq');
-        $this->credentials = [rawurldecode($parts['user'] ?? 'guest'), rawurldecode($parts['pass'] ?? 'guest')];
-        $this->connection = new \AMQPConnection([
-            'host' => $parts['host'] ?? 'rabbitmq',
-            'port' => $parts['port'] ?? 5672,
-            'login' => rawurldecode($parts['user'] ?? 'guest'),
-            'password' => rawurldecode($parts['pass'] ?? 'guest'),
-            'vhost' => self::VHOST,
-            'connect_timeout' => 3,
-            'read_timeout' => 5,
-            'write_timeout' => 5,
-        ]);
+        $broker = BrokerUrl::parse($url);
+        $this->managementUrl = \sprintf('https://%s:15671/api', $broker->host());
+        $this->caFile = $broker->caFile() ?? throw new \LogicException('RABBITMQ_URL names no certificate authority.');
+        $this->credentials = $this->loginOf($url);
+        $this->connection = new \AMQPConnection(['vhost' => self::VHOST, 'connect_timeout' => 3.0, 'read_timeout' => 5.0, 'write_timeout' => 5.0] + $broker->connectionCredentials(5.0));
         $this->connection->connect();
         $this->channel = new \AMQPChannel($this->connection);
     }
@@ -101,7 +94,7 @@ final class Broker
 
     public function removeDelayedMessages(): void
     {
-        $client = \Symfony\Component\HttpClient\HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5]);
+        $client = $this->management();
         /** @var list<array{name: string}> $queues */
         $queues = $client->request('GET', $this->managementUrl.'/queues/'.self::VHOST)->toArray();
         foreach ($queues as $queue) {
@@ -113,7 +106,7 @@ final class Broker
 
     public function messagesWaitingForRetryOrInQueue(string $queue): int
     {
-        $client = \Symfony\Component\HttpClient\HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5]);
+        $client = $this->management();
         /** @var list<array{name: string}> $queues */
         $queues = $client->request('GET', $this->managementUrl.'/queues/'.self::VHOST)->toArray();
 
@@ -137,14 +130,27 @@ final class Broker
 
     public function exists(string $kind, string $name): bool
     {
-        return 200 === \Symfony\Component\HttpClient\HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5])
+        return 200 === $this->management()
             ->request('GET', \sprintf('%s/%s/%s/%s', $this->managementUrl, $kind, self::VHOST, rawurlencode($name)))
             ->getStatusCode();
     }
 
+    /**
+     * @return list<array{destination: string, destination_type: string, routing_key: string}>
+     */
+    public function bindingsFrom(string $exchange): array
+    {
+        /** @var list<array{destination: string, destination_type: string, routing_key: string}> $bindings */
+        $bindings = $this->management()
+            ->request('GET', \sprintf('%s/exchanges/%s/%s/bindings/source', $this->managementUrl, self::VHOST, rawurlencode($exchange)))
+            ->toArray();
+
+        return $bindings;
+    }
+
     public function delete(string $kind, string $name): void
     {
-        \Symfony\Component\HttpClient\HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5])
+        $this->management()
             ->request('DELETE', \sprintf('%s/%s/%s/%s', $this->managementUrl, $kind, self::VHOST, rawurlencode($name)))
             ->getStatusCode();
     }
@@ -170,6 +176,24 @@ final class Broker
         $exchange = new \AMQPExchange($this->channel);
         $exchange->setName('crm.events');
         $exchange->publish($body, $routingKey, \AMQP_NOPARAM, ['headers' => $headers, 'content_type' => 'application/json', 'delivery_mode' => 2]);
+    }
+
+    private function management(): HttpClientInterface
+    {
+        return HttpClient::create(['auth_basic' => $this->credentials, 'timeout' => 5, 'cafile' => $this->caFile]);
+    }
+
+    /**
+     * @return array{string, string}
+     */
+    private function loginOf(string $url): array
+    {
+        $parts = parse_url($url);
+        if (false === $parts) {
+            throw new \LogicException('RABBITMQ_URL is not a URL.');
+        }
+
+        return [rawurldecode($parts['user'] ?? 'guest'), rawurldecode($parts['pass'] ?? 'guest')];
     }
 
     private function messageCount(string $name): int

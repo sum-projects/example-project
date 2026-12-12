@@ -10,6 +10,7 @@ use Symfony\Component\Cache\Exception\InvalidArgumentException;
 final readonly class RedisHealthCheck implements HealthCheck
 {
     public function __construct(
+        #[\SensitiveParameter]
         private string $redisUrl,
         private LoggerInterface $logger,
         private RedisConnectionFactory $connections = new RedisConnectionFactory(),

@@ -5,6 +5,7 @@ namespace App\Tests\Integration\Shared\Infrastructure\Elasticsearch;
 use App\Shared\Infrastructure\Elasticsearch\ElasticsearchClientFactory;
 use App\Shared\Infrastructure\Telemetry\HttpClient\TracingHttpClientFactory;
 use App\Tests\Support\Elasticsearch\ScriptedHttpClient;
+use App\Tests\Support\Tls\BackingServices;
 use Elastic\Elasticsearch\Client;
 use Elastic\Transport\Exception\NoNodeAvailableException;
 use OpenTelemetry\API\Trace\NoopTracerProvider;
@@ -40,9 +41,16 @@ final class ElasticsearchClientFactoryTest extends TestCase
         self::assertSame(2, $http->requestsSent);
     }
 
+    public function test_a_client_without_a_certificate_authority_is_refused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create('https://elasticsearch.invalid:9200', '', 1.0);
+    }
+
     private function clientOver(ScriptedHttpClient $http): Client
     {
-        $client = new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create('http://elasticsearch.invalid:9200', 1.0);
+        $client = new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create('https://elasticsearch.invalid:9200', BackingServices::authorityFile(), 1.0);
         $transport = $client->getTransport();
         new \ReflectionProperty($transport, 'client')->setValue($transport, $http);
 

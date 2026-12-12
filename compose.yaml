@@ -1,14 +1,22 @@
 # What every container that runs the application is told about its surroundings.
 x-app-environment: &app-environment
-  DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=17&charset=utf8
-  RABBITMQ_URL: amqp://app:!ChangeMe!@rabbitmq:5672/app
-  REDIS_URL: redis://redis:6379
-  ELASTICSEARCH_URL: http://elasticsearch:9200
+  # The passwords come from docker/local/credentials.env, which make exports; the authority is in the
+  # `credentials` volume. Every client verifies the server's certificate and name.
+  DATABASE_URL: postgresql://app:${DATABASE_PASSWORD:?run docker compose through make}@database:5432/app?serverVersion=17&charset=utf8&sslmode=verify-full&sslrootcert=/run/credentials/tls/ca.crt
+  RABBITMQ_URL: amqps://app:${RABBITMQ_PASSWORD:?run docker compose through make}@rabbitmq:5671/app?cacert=/run/credentials/tls/ca.crt
+  REDIS_URL: rediss://app:${REDIS_PASSWORD:?run docker compose through make}@redis:6379?ssl[cafile]=/run/credentials/tls/ca.crt
+  ELASTICSEARCH_URL: https://app:${ELASTICSEARCH_PASSWORD:?run docker compose through make}@elasticsearch:9200
+  ELASTICSEARCH_CA_FILE: /run/credentials/tls/ca.crt
   OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
   OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
 
+# Each consumer mounts only its own directory of the `credentials` volume (subpath), so that the
+# application and the collector see the authority's certificate and no key (ADR 0033).
 services:
   php:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${PUBLIC_REVISION:-}
     build: &app-build
       context: .
     # The application reaches the other backing services lazily and reports them on
@@ -23,6 +31,12 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: public
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
@@ -31,6 +45,9 @@ services:
   # Moves the integration events from the outbox to RabbitMQ. It is started by `make up`
   # before the dependencies are installed on a fresh clone, so it waits for them.
   relay:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${PUBLIC_REVISION:-}
     build: *app-build
     # The image's check probes Caddy, which this container does not run.
     healthcheck:
@@ -50,6 +67,13 @@ services:
       OTEL_SERVICE_NAME: crm-relay
       # Its own cache: the one in the shared source tree is rebuilt under it by the quality gate.
       APP_CACHE_DIR: /tmp/relay/cache
+    volumes:
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: public
     command:
       - bash
       - -c
@@ -76,6 +100,9 @@ services:
   # Runs the handlers of every module's queue. Started by `make up` before the dependencies are
   # installed on a fresh clone, so it waits for them, as the relay does.
   worker:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${PUBLIC_REVISION:-}
     build: *app-build
     # The image's check probes Caddy, which this container does not run.
     healthcheck:
@@ -95,6 +122,13 @@ services:
       OTEL_SERVICE_NAME: crm-worker
       # Its own cache: the one in the shared source tree is rebuilt under it by the quality gate.
       APP_CACHE_DIR: /tmp/worker/cache
+    volumes:
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: public
     command:
       - bash
       - -c
@@ -119,22 +153,68 @@ services:
         bin/console shared:messaging:setup --no-interaction || exit 1
         # Elasticsearch is optional: wait for it for at most a minute (15 tries, each at most 2 s of request and 2 s of pause), then set up the search indexes. A failed
         # setup is reported and does not stop the worker; the projector retries until Elasticsearch answers.
+        # The URL carries the password; curl is given the user on standard input, not in its arguments.
+        elasticsearch_rest=$${ELASTICSEARCH_URL#*://}
+        elasticsearch_address=$${ELASTICSEARCH_URL%%://*}://$${elasticsearch_rest#*@}
+        elasticsearch_user=$${elasticsearch_rest%%@*}
         for attempt in $$(seq 15); do
-          curl -sf --max-time 2 "$$ELASTICSEARCH_URL" >/dev/null && break
+          printf 'user = "%s"\n' "$$elasticsearch_user" | curl -sf --max-time 2 --cacert "$$ELASTICSEARCH_CA_FILE" --config - "$$elasticsearch_address" >/dev/null && break
           sleep 2 & wait $$!
         done
         bin/console shared:search:setup --no-interaction || echo 'worker: the search setup failed; run make search-setup once Elasticsearch is up'
         # `outbox` is the relay's, `events` has no queue to read, and `failed` is handled by hand.
         exec bin/console messenger:consume --all --exclude-receivers=outbox --exclude-receivers=events --exclude-receivers=failed --time-limit=3600 --memory-limit=128M
 
-  database:
-    image: postgres:17-alpine
+  # Creates the certificate authority and the certificates, and renders the broker's and Redis's
+  # credential files, into the volume that the services mount. `make credentials` runs it.
+  credentials:
+    profiles: [tools]
+    build:
+      context: .
+      target: base
+    user: "0:0"
+    entrypoint: ["sh", "/opt/credentials/generate.sh"]
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-app}
-      POSTGRES_USER: ${POSTGRES_USER:-app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-!ChangeMe!}
+      DATABASE_ADMIN_PASSWORD: ${DATABASE_ADMIN_PASSWORD:?run docker compose through make}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?run docker compose through make}
+      DATABASE_MONITOR_PASSWORD: ${DATABASE_MONITOR_PASSWORD:?run docker compose through make}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?run docker compose through make}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run docker compose through make}
+      ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:?run docker compose through make}
+      HOST_UID: ${HOST_UID:?run docker compose through make}
+      HOST_GID: ${HOST_GID:?run docker compose through make}
+    volumes:
+      - ./docker/credentials/generate.sh:/opt/credentials/generate.sh:ro
+      # The authority's key is only here.
+      - credentials_ca:/run/credentials-ca
+      - credentials:/run/credentials
+      # Receives a copy of the authority's certificate for tools on the host.
+      - ./docker/local:/opt/host
+
+  database:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${DATABASE_REVISION:-}
+    image: postgres:17-alpine
+    # The superuser exists for the image's initialisation only; the application uses the role `app`.
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD_FILE: /run/credentials/admin_password
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/run/credentials/tls/database.crt
+      - -c
+      - ssl_key_file=/run/credentials/tls/database.key
+      - -c
+      - ssl_min_protocol_version=TLSv1.3
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    # Verifies the certificate and its name, as the clients do; pg_isready needs no password.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      test: ["CMD-SHELL", "pg_isready -h database -d 'dbname=app sslmode=verify-full sslrootcert=/run/credentials/tls/ca.crt' -U app"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -142,8 +222,18 @@ services:
     volumes:
       - database_data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: database
 
   rabbitmq:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${RABBITMQ_REVISION:-}
     image: rabbitmq:4.4.0-management-alpine
     # The node name derives from the hostname, and the data in the volume belongs
     # to that node name.
@@ -151,7 +241,12 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
       - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-app.conf:ro
-      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -162,19 +257,85 @@ services:
   # A cache and nothing else: nothing is written to disk and the least recently
   # used keys are evicted at the memory limit.
   redis:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${REDIS_REVISION:-}
     image: redis:8.10.3-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+      # TLS only, no client certificates; the users are in the rendered ACL file.
+      - --port
+      - "0"
+      - --tls-port
+      - "6379"
+      - --tls-cert-file
+      - /run/credentials/tls/redis.crt
+      - --tls-key-file
+      - /run/credentials/tls/redis.key
+      - --tls-ca-cert-file
+      - /run/credentials/tls/ca.crt
+      - --tls-auth-clients
+      - "no"
+      - --tls-protocols
+      - TLSv1.3
+      - --aclfile
+      - /run/credentials/users.acl
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?run docker compose through make}
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "--tls", "--cacert", "/run/credentials/tls/ca.crt", "-h", "localhost", "--user", "app", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
+    volumes:
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: redis
 
   elasticsearch:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${ELASTICSEARCH_REVISION:-}
     image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+    # The file-realm user is added before the image's own entrypoint takes over; the realm lives in
+    # the container's configuration directory, so a recreated container adds it again.
+    entrypoint:
+      - /bin/tini
+      - --
+      - /bin/bash
+      - -c
+      - |
+        set -e
+        # The tool asks for the password twice and reads it from standard input; as an argument it would show in the process list.
+        printf '%s\n%s\n' "$$ELASTICSEARCH_PASSWORD" "$$ELASTICSEARCH_PASSWORD" | elasticsearch-users useradd app -r crm_app > /dev/null 2>&1 \
+          || printf '%s\n%s\n' "$$ELASTICSEARCH_PASSWORD" "$$ELASTICSEARCH_PASSWORD" | elasticsearch-users passwd app > /dev/null
+        exec /usr/local/bin/docker-entrypoint.sh eswrapper
     environment:
+      ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:?run docker compose through make}
       discovery.type: single-node
-      xpack.security.enabled: "false"
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.certificate: /usr/share/elasticsearch/config/credentials/tls/elasticsearch.crt
+      xpack.security.http.ssl.key: /usr/share/elasticsearch/config/credentials/tls/elasticsearch.key
+      xpack.security.http.ssl.certificate_authorities: /usr/share/elasticsearch/config/credentials/tls/ca.crt
+      xpack.security.http.ssl.supported_protocols: TLSv1.3
+      xpack.security.transport.ssl.enabled: "true"
+      xpack.security.transport.ssl.verification_mode: certificate
+      xpack.security.transport.ssl.certificate: /usr/share/elasticsearch/config/credentials/tls/elasticsearch.crt
+      xpack.security.transport.ssl.key: /usr/share/elasticsearch/config/credentials/tls/elasticsearch.key
+      xpack.security.transport.ssl.certificate_authorities: /usr/share/elasticsearch/config/credentials/tls/ca.crt
+      xpack.security.transport.ssl.supported_protocols: TLSv1.3
       # A development machine's disk is often fuller than the 85 percent at which
       # Elasticsearch stops placing shards, which leaves the cluster red.
       cluster.routing.allocation.disk.threshold_enabled: "false"
@@ -182,8 +343,16 @@ services:
     # Keeps the index across `make down` and `make up`.
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
+      - ./docker/elasticsearch/roles.yml:/usr/share/elasticsearch/config/roles.yml:ro
+      - type: volume
+        source: credentials
+        target: /usr/share/elasticsearch/config/credentials
+        read_only: true
+        volume:
+          subpath: elasticsearch
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health?timeout=1s | grep -vq '\"status\":\"red\"'"]
+      # The password reaches curl through its configuration on standard input, never as an argument.
+      test: ["CMD-SHELL", "printf 'user = \"app:%s\"\\n' \"$${ELASTICSEARCH_PASSWORD}\" | curl -sf --cacert /usr/share/elasticsearch/config/credentials/tls/ca.crt --config - 'https://localhost:9200/_cluster/health?timeout=1s' | grep -vq '\"status\":\"red\"'"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -203,9 +372,15 @@ services:
     environment:
       # The Docker socket shows every container on the host; only this project's are collected.
       COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
-      POSTGRES_EXPORTER_DSN: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?sslmode=disable
+      POSTGRES_EXPORTER_DSN: postgresql://monitor:${DATABASE_MONITOR_PASSWORD:?run docker compose through make}@database:5432/app?sslmode=verify-full&sslrootcert=/run/credentials/tls/ca.crt
     volumes:
       - ./docker/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: public
       # Lets the collector read the logs of every container. It is also access to
       # the Docker daemon, so this profile is never a template for a deployment.
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -270,3 +445,7 @@ volumes:
   caddy_config:
   database_data:
   elasticsearch_data:
+  # Certificates and rendered credential files; the authority's key is in its own volume so that
+  # no service ever mounts it.
+  credentials:
+  credentials_ca:
