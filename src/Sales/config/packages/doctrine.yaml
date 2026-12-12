@@ -1,0 +1,15 @@
+doctrine:
+    dbal:
+        types:
+            sales_deal_id: App\Sales\Infrastructure\Persistence\Type\DealIdType
+            sales_customer_id: App\Sales\Infrastructure\Persistence\Type\CustomerIdType
+            sales_lead_id: App\Sales\Infrastructure\Persistence\Type\LeadIdType
+            sales_deal_title: App\Sales\Infrastructure\Persistence\Type\DealTitleType
+            sales_loss_reason: App\Sales\Infrastructure\Persistence\Type\LossReasonType
+    orm:
+        mappings:
+            Sales:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Sales/Infrastructure/Persistence/Mapping'
+                prefix: App\Sales\Domain

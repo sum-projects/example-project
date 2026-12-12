@@ -52,7 +52,7 @@ Converting answers `202` because the customer and the deal are created asynchron
 }
 ```
 
-The customer link answers `404` for a short moment, until `Customers` has handled the conversion. The deal link answers `404` until the module `Sales` exists (milestone M5): the conversion is published, but no queue of `Sales` is bound to it yet, so the broker drops the deal's copy, and a lead converted now does not get its deal later. A lead converted before `Customers` existed got neither, because nothing published the conversion then.
+Each link answers `404` for a short moment, until its module has handled the conversion: the customer link until `Customers` has registered the customer, the deal link until `Sales` has opened the deal. The two happen independently, in either order. A lead converted before `Sales` existed (milestone M5) has a customer and no deal, and never gets one: no queue of `Sales` was bound to the conversion then, so the broker dropped the deal's copy. A lead converted before `Customers` existed (milestone M4) got neither, because nothing published the conversion then.
 
 What a request accepts:
 
@@ -126,7 +126,45 @@ Customer representation. `companyName` is `null` for a customer without a compan
 | POST | `/deals/{id}/win` | | 204 | `WinDeal` |
 | POST | `/deals/{id}/lose` | `reason` | 204 | `LoseDeal` |
 
-Deals are created only by converting a lead.
+Deals are created only by converting a lead, and appear once the module `Sales` has handled the conversion. A deal opens in the stage `discovery`, with the lead's estimated value, the lead's owner and the title `<company or first and last name> - initial deal`.
+
+What a request accepts:
+
+| Property | Rule |
+| --- | --- |
+| `value` | Required: `amount` is an integer greater than zero, `currency` an active ISO 4217 code, as `estimatedValue` of a lead |
+| `reason` | Required, 1 to 500 characters |
+
+The filters of the list are combined with "and". A filter that is given empty (`?stage=`) is invalid and answered with `validation-failed`; leave the filter out instead. `stage` is one of `discovery`, `proposal`, `negotiation`, `won` and `lost`; `customerId` and `ownerId` are UUID v7, and any other value is answered with `validation-failed`. The list is paginated and sorted like every other.
+
+The actions follow the pipeline. `advance` moves a deal from `discovery` to `proposal` and from `proposal` to `negotiation`; a deal in `negotiation` is won or lost instead. `win` needs a deal in `negotiation`, and `lose` any open stage. `change-value` replaces the value of an open deal with a value in the same currency; sending the value the deal already has changes nothing and still answers `204`. A won or lost deal accepts no action.
+
+| Action | Codes it can answer besides success, `deal-not-found` (404) and `concurrent-modification` (409) |
+| --- | --- |
+| `advance` | `deal-already-closed`, `deal-already-in-negotiation` (409) |
+| `change-value` | `deal-already-closed` (409); `validation-failed`, `unknown-currency`, `deal-currency-mismatch` (422) |
+| `win` | `deal-already-closed`, `deal-not-in-negotiation` (409) |
+| `lose` | `deal-already-closed` (409); `validation-failed` (422) |
+
+The rules of the request are checked before the deal is loaded, so a malformed body is answered with `validation-failed` even for a deal that does not exist or is closed. `deal-value-not-positive` and `invalid-loss-reason` exist in the domain, but the request rules refuse such values first.
+
+Deal representation. `leadId` is the lead the deal was converted from, `lossReason` is `null` unless the deal was lost, and `closedAt` is `null` while the deal is open:
+
+```json
+{
+  "id": "0193a1b2-...",
+  "customerId": "0193a1b2-...",
+  "leadId": "0193a1b2-...",
+  "title": "Example Ltd - initial deal",
+  "value": {"amount": 150000, "currency": "EUR"},
+  "stage": "lost",
+  "ownerId": "0193a1b2-...",
+  "lossReason": "The customer chose another supplier.",
+  "createdAt": "2026-11-14T12:30:01Z",
+  "updatedAt": "2026-11-20T09:15:00Z",
+  "closedAt": "2026-11-20T09:15:00Z"
+}
+```
 
 ### Operations
 

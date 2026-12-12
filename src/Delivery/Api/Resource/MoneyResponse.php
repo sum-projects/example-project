@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace App\Delivery\Api\Leads\Response;
+namespace App\Delivery\Api\Resource;
 
 use OpenApi\Attributes as OA;
 

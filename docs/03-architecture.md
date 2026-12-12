@@ -41,7 +41,7 @@ src/
     Api/ Admin/ Cli/         one directory per channel, created with its first entry point
       <Resource>/            Controller/, Request/, Response/ of one resource, such as Leads/
       ProblemDetails/        the channel's error format: Problem, ProblemFactory, ProblemDetailsListener
-      Resource/              what every resource shares: ResourceId and its value resolver, CreatedResourceResponse
+      Resource/              what every resource shares: ResourceId and its value resolver, CreatedResourceResponse, MoneyRequest and MoneyResponse
       OpenApi/               the channel's OpenAPI attributes
     config/
   Shared/                    shared kernel
@@ -286,7 +286,7 @@ Besides `Contracts`, the delivery layer uses the shared kernel: it dispatches th
 
 ### Layout of a channel
 
-A channel groups its endpoints by resource. `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, one invokable controller per endpoint, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor, such as `LeadResponse::fromView(LeadView)`; that constructor is the mapper of E7. What the resources of a channel share sits beside them: `ProblemDetails/` (the error format), `Resource/` (the identifier in the path and the body of a created resource) and `OpenApi/` (the attributes the channel uses to describe itself, [ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)).
+A channel groups its endpoints by resource. `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, one invokable controller per endpoint, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor, such as `LeadResponse::fromView(LeadView)`; that constructor is the mapper of E7. What the resources of a channel share sits beside them: `ProblemDetails/` (the error format), `Resource/` (the identifier in the path, the body of a created resource, and the money object that more than one resource reads and answers) and `OpenApi/` (the attributes the channel uses to describe itself, [ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)).
 
 ### JSON replies
 
@@ -331,7 +331,7 @@ relay (messenger:consume outbox)
 
 worker (consumes the modules' queues)
   ├─ queue crm.customers ─► Customers: RegisterCustomerOnLeadConverted ─► RegisterCustomerFromLead command
-  └─ queue crm.sales     ─► Sales:     OpenDealOnLeadConverted         ─► OpenDeal command
+  └─ queue crm.sales     ─► Sales:     OpenDealOnLeadConverted         ─► OpenDealFromLead command
 ```
 
 ### Publishing
@@ -429,7 +429,7 @@ Every rule should be enforced automatically where that is possible. This table i
 | ECS (`make cs`), Rector, PHPStan | Language-level coding rules; D2 in part: every class is `final` unless it is abstract (Slevomat's sniff in ECS); code without comments (the project's `NoCommentSniff` in ECS, [ADR 0023](adr/0023-code-explains-itself-without-comments.md)); see [06-quality-standards.md](06-quality-standards.md) |
 | The container build and the cache warmup | One handler per command and per query: two handlers for one command or one query fail the build of the container (`BusWiring`). I7 in part: a malformed event name (not `<module>.<event>.v<version>` in lower-case snake case), a name or a class registered twice, a registered class that does not exist, and an event whose public properties are not exactly its promoted constructor parameters of scalar types fail the cache warmup (`IntegrationEventTypes`, `IntegrationEventTypesWarmer`). I6 in part: a handler of an integration event whose module declares no transport fails the build, and one whose event is missing from the `binding_keys` of that transport, or a binding key that is a pattern or no registered name, fails the cache warmup |
 | The buses, at run time, with integration tests that prove each guard | Q1 for state in PostgreSQL (read-only transaction); Q3 in part (one aggregate records events, no command inside a command); D6 (events are published after the write, inside the transaction); I3 (an integration event is stored only inside a transaction, and a failed command leaves the outbox empty); I6 in part (a consumer hears only its module's queue); I7 in part (an event without a registered name cannot be published) |
-| `ConversionReachesCustomersTest`, `ContractEventNamesTest` | I6 for bindings: an event published by `Leads` reaches the handler of `Customers` through the outbox, the relay and its queue. I7 for names: every class in a module's `Contracts\Event` has a registered name, a new one is the name its class name implies, and a name once published stays registered |
+| `ConversionReachesCustomersTest`, `ConversionReachesSalesTest`, `ContractEventNamesTest` | I6 for bindings: an event published by `Leads` reaches the handler of `Customers` and that of `Sales` through the outbox, the relay and its queue. I7 for names: every class in a module's `Contracts\Event` has a registered name, a new one is the name its class name implies, and a name once published stays registered |
 | Unit tests | Domain invariants; idempotency of consumers (I4), one test per consumer |
 | Review | L1, L4, B2 for joins in SQL, C2, C3, D2 apart from `final`, D3 to D5, Q1 for state outside PostgreSQL, Q3 where no event is recorded, Q4 to Q6, E1, E3 to E7, I2, I5, the rest of I6 and I7 |
 
