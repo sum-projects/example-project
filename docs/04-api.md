@@ -137,6 +137,8 @@ What a request accepts:
 
 The filters of the list are combined with "and". A filter that is given empty (`?stage=`) is invalid and answered with `validation-failed`; leave the filter out instead. `stage` is one of `discovery`, `proposal`, `negotiation`, `won` and `lost`; `customerId` and `ownerId` are UUID v7, and any other value is answered with `validation-failed`. The list is paginated and sorted like every other.
 
+The list is served from a search index that follows the deals asynchronously ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)). A deal that was just opened, advanced, revalued, won or lost appears in the list, or shows its new state there, a moment after `/deals/{id}` does, normally within about a second and later while the platform is catching up. `/deals/{id}` always answers the current state; a client that has just acted on a deal reads it there. Items and `total` of one answer always agree with each other. What the client sees does not depend on where an answer came from: when the index cannot answer, and for a page that reaches past the first 10,000 matching deals (`(page - 1) * perPage + perPage` above 10,000) and lies inside the data, the list is read from the database instead, with the same shape, filters, order and `total`, and without the lag. A page that starts past the last matching deal is empty, and its `total` comes from the index, so it can lag like the rest of the list.
+
 The actions follow the pipeline. `advance` moves a deal from `discovery` to `proposal` and from `proposal` to `negotiation`; a deal in `negotiation` is won or lost instead. `win` needs a deal in `negotiation`, and `lose` any open stage. `change-value` replaces the value of an open deal with a value in the same currency; sending the value the deal already has changes nothing and still answers `204`. A won or lost deal accepts no action.
 
 | Action | Codes it can answer besides success, `deal-not-found` (404) and `concurrent-modification` (409) |
@@ -203,7 +205,7 @@ Every check is `ok` or `fail`. A check fails whether the service is unreachable,
 | `degraded` | The required check passed and at least one optional check failed | 200 |
 | `fail` | The required check failed | 503 |
 
-The database is required because every use case needs it. The other three are optional because the API serves requests without them: a cache that cannot be reached degrades to misses, nothing reads Elasticsearch yet, and the outbox holds integration events while the broker is away.
+The database is required because every use case needs it. The other three are optional because the API serves requests without them: a cache that cannot be reached degrades to misses, the list of deals is read from the database while Elasticsearch is away, and the outbox holds integration events while the broker is away.
 
 A service that refuses the connection fails its check at once. One that does not respond at all is given up on after the time in the table, so the answer arrives within about six seconds even when no service responds. The RabbitMQ check awaits the broker's first answer on a plain socket before it opens the connection, because the extension's own handshake timeout is fixed at 12 seconds. A broker that answers the greeting and then hangs is not covered by the one-second bound. Each probe leaves a "client unexpectedly closed TCP connection" warning in the broker's log.
 

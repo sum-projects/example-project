@@ -12,7 +12,7 @@
 | Request mapping | Symfony Serializer, PropertyAccess and PropertyInfo, behind `#[MapRequestPayload]` and `#[MapQueryString]` |
 | Messaging | Symfony Messenger: a transactional outbox on PostgreSQL (Doctrine transport) with RabbitMQ behind it (AMQP transport, `ext-amqp`) |
 | Cache | Redis for the `cache.app` pool, through `ext-redis` |
-| Search | Elasticsearch with the official PHP client; no index yet |
+| Search | Elasticsearch with the official PHP client; one index, the deals list of `Sales` ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)) |
 | Logging | Monolog, JSON on stderr |
 | Telemetry | OpenTelemetry API and SDK, exported over OTLP; Grafana Alloy, Tempo, Prometheus, Loki and Grafana under a Compose profile |
 | API description | OpenAPI 3.0.3 generated from attributes by nelmio/api-doc-bundle; Swagger UI in development through `symfony/twig-bundle` and `symfony/asset` ([ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)) |
@@ -29,11 +29,11 @@ The project tracks the newest stable PHP and Symfony releases rather than an LTS
 | --- | --- |
 | `php` | FrankenPHP serving the API on `https://localhost` |
 | `relay` | Same image, with a cache directory of its own (`/tmp/relay/cache`), because the quality gate rebuilds the one in the shared source tree. Waits for the installed dependencies and the migrations, declares the broker topology, then runs `messenger:consume outbox`: moves integration events from the outbox to RabbitMQ. It ends on SIGTERM after the message in hand, through `pcntl`, and after an hour or at 128 MB |
-| `worker` | Same image, with a cache directory of its own (`/tmp/worker/cache`). Waits like the relay, runs `shared:messaging:setup`, then `messenger:consume --all`, excluding the transports `outbox`, `events` and `failed`: runs the handlers of every module's queue. It ends on SIGTERM after the message in hand, and after an hour or at 128 MB |
+| `worker` | Same image, with a cache directory of its own (`/tmp/worker/cache`). Waits like the relay, runs `shared:messaging:setup`, waits for Elasticsearch (`curl`, up to 15 tries, each at most 2 seconds followed by a 2-second pause, at most a minute), runs `shared:search:setup`, whose failure it reports and survives because Elasticsearch is optional, then `messenger:consume --all`, excluding the transports `outbox`, `events` and `failed`: runs the handlers of every module's queue. It ends on SIGTERM after the message in hand, and after an hour or at 128 MB |
 | `database` | PostgreSQL with a named volume and a health check |
 | `rabbitmq` | RabbitMQ with the management and Prometheus plugins, a named volume and a health check |
 | `redis` | Redis as a cache: no persistence, a memory limit, least-recently-used eviction; a health check |
-| `elasticsearch` | A single Elasticsearch node with development settings: security and TLS off, the disk threshold off, a capped heap; a health check |
+| `elasticsearch` | A single Elasticsearch node with development settings: security and TLS off, the disk threshold off, a capped heap; a named volume `elasticsearch_data`, so `make down` and `make up` keep the index; a health check |
 
 The services of the `observability` profile start only with `make up-observability`:
 
@@ -55,7 +55,7 @@ The Dockerfile is multi-stage:
 
 Working with the stack:
 
-- After a fresh clone run `make up`, then `make install` and `make migrate`.
+- After a fresh clone run `make up`, then `make install` and `make migrate`. The worker sets up the search index when it starts, and fills it from the deals that exist.
 - Always start the stack through `make`. It passes the host user's uid and gid to the build, so the `dev` container runs as that user and the files it creates in the mounted source stay owned by the developer.
 - Host ports can be changed with `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT`, `POSTGRES_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, `REDIS_PORT`, `ELASTICSEARCH_PORT` and `GRAFANA_PORT`. Every backing service and Grafana are published on `127.0.0.1` only.
 - The stack runs between `make up` and `make down`, which removes the containers. Only the `relay` and the `worker` have `restart: always`: while the stack is up one that exits is started again, and it is also started again when the Docker daemon restarts, without `make up`. No other service comes back by itself.
@@ -77,6 +77,8 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 | `migrate` | Run migrations; succeeds when there is nothing to run |
 | `migration` | Generate a migration for one module (`MODULE=Leads`) from its mapping changes, limited to the module's schema, and format it with ECS `--fix`; fails and leaves no file when the mapping has none. `MODULE=Shared` does the same for the schema `shared` |
 | `messaging-setup` | Declare the exchanges and every queue and binding on RabbitMQ; safe to repeat |
+| `search-setup` | Create every module's search index and its alias where the alias is missing, fill a created index from the module's tables, and report an index whose mapping is outdated (`shared:search:setup`); safe to repeat |
+| `deals-reindex` | Rebuild the deals index of `Sales` from `sales.deal` behind its alias, without downtime, and print the number of deals written (`sales:deals:reindex`) |
 | `cs`, `cs-fix` | ECS check, check with `--fix`; both run `vendor/bin/ecs check --no-blink`, on the PHP engine, so that the project's own sniff always runs |
 | `stan` | PHPStan; compiles the dev container first, because the Symfony extension reads it |
 | `deptrac` | Deptrac with the rules in `deptrac.php` |
@@ -103,7 +105,7 @@ The Makefile is the only entry point for developers, agents and CI. Every target
 | `DATABASE_URL` | The `app` database on `database` | PostgreSQL; tests use `app_test` |
 | `RABBITMQ_URL` | The virtual host `app` on `rabbitmq` | The message broker; tests use the virtual host `app_test` |
 | `REDIS_URL` | `redis://redis:6379` | The `cache.app` pool |
-| `ELASTICSEARCH_URL` | `http://elasticsearch:9200` | The Elasticsearch client |
+| `ELASTICSEARCH_URL` | `http://elasticsearch:9200` | The two Elasticsearch clients |
 | `OTEL_SDK_DISABLED` | `true` | Switches trace export off; `make up-observability` sets it to `false` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://alloy:4318` | Where spans are sent when export is on |
 | `OTEL_SERVICE_NAME` | `crm-api` in `php`, `crm-relay` in `relay`, `crm-worker` in `worker` | The name of the process in traces |
@@ -133,9 +135,9 @@ The rules are in the [architecture document](03-architecture.md#communication-be
 | Transport | Backing | Carries |
 | --- | --- | --- |
 | (none) | In-process | Commands, queries and domain events: handled synchronously by the bus that received them |
-| `outbox` | Doctrine, table `shared.outbox` | Integration events, from the commit until the relay has published them |
-| `events` | RabbitMQ, the exchange `crm.events`; publishes only | Integration events on their way to the consumers |
-| `<module>` | RabbitMQ, the queue `crm.<module>`; one per consuming module, declared in that module's `config/packages/messenger.yaml` (today `customers` and `sales`) | The integration events that module handles |
+| `outbox` | Doctrine, table `shared.outbox` | Integration events and module-private messages, from the commit until the relay has published them |
+| `events` | RabbitMQ, the exchange `crm.events`; publishes only | Integration events and module-private messages on their way to the consumers |
+| `<module>` | RabbitMQ, the queue `crm.<module>`; one per consuming module, declared in that module's `config/packages/messenger.yaml` (today `customers` and `sales`) | The integration events that module handles, and its own private messages (today `sales.deal_projection_due.v1` in `crm.sales`) |
 | `failed` | Doctrine, table `shared.failed_message` | Messages that exhausted their retries or cannot be decoded, with the error that stopped them; an undecodable message keeps its original body and headers |
 
 `event.bus` is the default bus: whatever a worker receives is dispatched there. The relay is woken by a PostgreSQL notification when a row is stored in the outbox, so an event leaves within moments of its commit.
@@ -145,7 +147,7 @@ The rules are in the [architecture document](03-architecture.md#communication-be
 | Object | Name | Declared by | Properties |
 | --- | --- | --- | --- |
 | Exchange | `crm.events` | `Shared` | Topic, durable. The routing key is the event's name |
-| Queue | `crm.<module>` | The consuming module | Durable, of the quorum type with `x-delivery-limit: -1`; bound to `crm.events` with the exact names of the events the module handles |
+| Queue | `crm.<module>` | The consuming module | Durable, of the quorum type with `x-delivery-limit: -1`; bound to `crm.events` with the exact names of the events the module handles and of its own private messages |
 | Exchange | `crm.delays` | `Shared` | Holds a failed message until its retry is due and returns it to the queue it failed in |
 
 A module binds exact names, never a pattern: a pattern such as `leads.#` would deliver versions the module cannot read.
@@ -178,6 +180,7 @@ A reader ignores properties it does not know. A message with an unknown `type`, 
 | Relay | Any other error | Three retries after 1, 2 and 4 seconds, then `failed` |
 | Relay | Killed while it holds a row | The row is claimed for at most 60 seconds (`redeliver_timeout` of `outbox`; Messenger's default is an hour), then another relay run takes it |
 | Consumer | The handler throws | Three retries after 1, 2 and 4 seconds, on the module's own queue, then `failed` |
+| Consumer | The handler throws a recoverable failure: a backing service it needs is away (today the projector of `Sales` while Elasticsearch cannot be reached, times out, answers 5xx or 429, or has no index alias) | Retried without limit, on the module's own queue. The pause doubles from one second up to the transport's `max_delay`, one minute. The message never reaches `failed`; while it waits in the delay exchange, the queue keeps flowing |
 | Consumer | The message cannot be decoded | Moved to `failed` at once, without a retry, with its original body and headers |
 | Consumer | No handler of the module takes the event | Moved to `failed` at once, without a retry |
 | Consumer | Killed while it handles a message, or the failure cannot be stored because the database is away | The broker delivers the message again and it is handled again. A message that ends the worker every time therefore blocks its queue; it is never dropped |
@@ -191,7 +194,7 @@ Messages in `failed` are inspected and retried with Messenger's `messenger:faile
 
 ### A module's transport
 
-A consuming module declares its queue as a transport in its `config/packages/messenger.yaml`, named after the module in snake case. The example is the file of `Customers`, `src/Customers/config/packages/messenger.yaml`; `Sales` declares the same, with the transport `sales` and the queue `crm.sales`, bound to the same event. Under `when@test` the module uses the test virtual host, as `Shared` does.
+A consuming module declares its queue as a transport in its `config/packages/messenger.yaml`, named after the module in snake case. The example is the file of `Customers`, `src/Customers/config/packages/messenger.yaml`. `Sales` declares the same, with the transport `sales` and the queue `crm.sales`, with two differences: its `binding_keys` are `[leads.lead_converted.v1, sales.deal_projection_due.v1]`, the conversion and its own private message, and its `retry_strategy` adds `max_delay: 60000`, which caps the pause of the recoverable retries of its projector and leaves the three ordinary retries at 1, 2 and 4 seconds. Under `when@test` the module uses the test virtual host, as `Shared` does.
 
 ```yaml
 framework:
@@ -228,13 +231,13 @@ The worker consumes every transport except the three it excludes by name. A new 
 | Process | Service | Runs | Exists |
 | --- | --- | --- | --- |
 | Relay | `relay` | `shared:messaging:setup`, then `messenger:consume outbox` | From milestone M1b |
-| Consumer worker | `worker` | `shared:messaging:setup`, then `messenger:consume --all --exclude-receivers=outbox --exclude-receivers=events --exclude-receivers=failed`, so every module's queue | From milestone M4 |
+| Consumer worker | `worker` | `shared:messaging:setup`, a wait of up to a minute for Elasticsearch, `shared:search:setup` (a failure is reported and does not stop it), then `messenger:consume --all --exclude-receivers=outbox --exclude-receivers=events --exclude-receivers=failed`, so every module's queue | From milestone M4; the search setup from [ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md) |
 
 A worker ends itself after an hour or when it has outgrown its memory limit, and is started again. More than one relay may run; they do not take the same row. Neither the relay nor a consumer keeps events in order (I4).
 
 ### In the test environment
 
-The `test` environment uses the same transports as every other: the real outbox in `app_test` and the real broker in the virtual host `app_test`. No worker process serves it. A test that needs the asynchronous leg runs the relay or a consumer in-process for a bounded number of messages; every other test stops at the outbox and asserts on what was stored there. See the [testing strategy](06-quality-standards.md#messaging-in-tests).
+The `test` environment uses the same transports as every other: the real outbox in `app_test` and the real broker in the virtual host `app_test`, and the real Elasticsearch under the alias `crm_test_sales_deals`. No worker process serves it. A test that needs the asynchronous leg runs the relay or a consumer in-process for a bounded number of messages; every other test stops at the outbox and asserts on what was stored there. See the [testing strategy](06-quality-standards.md#messaging-in-tests).
 
 ## Platform services
 
@@ -244,9 +247,36 @@ Redis backs the `cache.app` pool and nothing else ([ADR 0014](adr/0014-redis-and
 
 ### Elasticsearch
 
-A single node with development settings. Its disk threshold is switched off: a development machine's disk is often fuller than the 85 percent at which Elasticsearch stops placing shards, which would leave the cluster red. The client is the service `Elastic\Elasticsearch\Client`, built by a factory in `Shared\Infrastructure\Elasticsearch` from `ELASTICSEARCH_URL`. Its HTTP client gives up on every request after one second, in total, because Elasticsearch is optional. A module whose requests take longer, a large search or a bulk write, has to change that limit in the factory. A module's `Infrastructure` layer takes the client by autowiring.
+A single node with development settings, its data on the named volume `elasticsearch_data`, so the index survives `make down` and `make up`. Its disk threshold is switched off: a development machine's disk is often fuller than the 85 percent at which Elasticsearch stops placing shards, which would leave the cluster red. The health check fails only on a red cluster: yellow is the normal state of a single node, whose replicas have nowhere to go.
 
-The health check fails only on a red cluster: yellow is the normal state of a single node, whose replicas have nowhere to go. No index exists. The first one is created by the module whose read model needs it, as that module's decision (Q5).
+**Clients.** `ElasticsearchClientFactory` in `Shared\Infrastructure\Elasticsearch` builds a client from `ELASTICSEARCH_URL` and a limit on the total time of every request. There are two services, which a module's `Infrastructure` layer takes by autowiring:
+
+| Service | Gives up after | Used for |
+| --- | --- | --- |
+| `Elastic\Elasticsearch\Client` | 1 second | The health check, the reads of a request, and the single writes of a projector. A slow cluster costs a request at most one second before the list falls back to PostgreSQL |
+| `shared.elasticsearch.maintenance_client`, autowired as `Elastic\Elasticsearch\Client $maintenanceClient` | 60 seconds | Setting up and rebuilding an index: creating it, bulk writes, alias updates |
+
+Both clients use a node pool that always resurrects the single node (`AlwaysResurrect`), so a node that failed is tried again on the next request instead of being marked dead. The factory sets the transport to zero retries after the build: `ClientBuilder` turns a retry count of 0 into the number of hosts, and the transport would then send every request twice. Each request is therefore one attempt, bounded by the client's limit.
+
+**Index setup.** A module's index is never created by a write. A class of the module's `Infrastructure` that implements `Shared\Infrastructure\Elasticsearch\SearchIndexSetup` sets it up; the console command `shared:search:setup` (`make search-setup`) runs every such class and reports for each index whether it was created, is up to date or is outdated (`setUp()` returns a `SearchIndexOutcome`: the state and the number of documents written). A module's setup that creates its index also fills it from the module's tables. The `worker`, not the `relay`, runs the command when it starts, after `shared:messaging:setup` and after waiting up to a minute for Elasticsearch, and survives its failure: it logs it and consumes anyway. The projector then retries without limit, its pauses at most 60 seconds apart; when Elasticsearch comes back without an index, its writes fail on the missing alias and the list is served from PostgreSQL until `make search-setup` runs or the worker restarts. The command is safe to repeat.
+
+**The deals index of `Sales`** ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)):
+
+| | |
+| --- | --- |
+| Alias | `crm_<environment>_sales_deals`: `crm_dev_sales_deals`, `crm_test_sales_deals`, the container parameter `sales.deals_index_alias`. The environment is part of the name, as it is part of the cache's key prefix, so `dev` and `test` share the cluster without sharing documents. Reads and writes go through the alias, which is the write index of exactly one concrete index |
+| Concrete index | `<alias>_v<mapping version>` when the setup created it; `<alias>_v<mapping version>_<YmdHis>` when a rebuild did |
+| Settings | One shard; `auto_expand_replicas: 0-1`, so a single node is green and a second node gets a replica; `max_result_window: 10000`; a normalizer `lowercase_keyword` |
+| Mapping | `dynamic: strict`; `_meta.mapping_version`, today `1`. `id`, `customerId`, `ownerId`: `keyword` with the normalizer, because the filters accept a UUID in upper case and PostgreSQL compares UUIDs without regard to case. `stage`: `keyword`. `createdAt`: `date`. `leadId`, `title`, `valueAmount`, `valueCurrency`, `lossReason`, `updatedAt`, `closedAt`: kept in `_source`, not indexed. The field names are those of `DealView`, and timestamps keep the API's format |
+| Document | The deal's current state, written with `version_type=external` and the deal's optimistic-lock version as `version`, and with `require_alias=true`. A version conflict counts as success. No write asks for a refresh: the index refreshes every second |
+| Setup | When the alias is missing, creates `<alias>_v<mapping version>` without it, fills it at once from `sales.deal` with external versions, in bulks of 500, with the maintenance client, refreshes it, checks its `_meta.mapping_version`, and only then adds the alias; until then the list is served from PostgreSQL. A failed fill deletes the new index and rethrows the original failure. A `<alias>_v<mapping version>` without the alias, left by a setup that was killed, is filled again and then given the alias. The command prints e.g. `crm_dev_sales_deals: created, filled with 2 documents`. An alias whose index has an older `mapping_version` is reported as outdated |
+| Rebuild | `sales:deals:reindex` (`make deals-reindex`): creates a new concrete index, fills it from `sales.deal` in chunks of 500 by identifier with bulk writes under the same versions, refreshes it, moves the alias to it atomically, writes every deal once more through the alias to bring in changes made meanwhile, and deletes the old index. It refuses to start while an index of the alias exists that the alias does not point to, unless `--discard-unfinished` deletes it first. It creates the alias when there is none. `rebuild()` returns, and the command prints, the number of deals the fill pass wrote |
+
+A rebuild that fails while it fills, refreshes, checks the mapping (`_meta.mapping_version` of the new index must equal the code's, else `DealIndexNotAsCreated`) or swaps the alias deletes the new index and rethrows. The swap re-reads the indexes the alias points to and removes all of them in one atomic update. A failure after the swap, in the catch-up pass or in the deletion of the old index, leaves the old index and rethrows; the next rebuild then refuses to start without `--discard-unfinished`.
+
+A change to the mapping raises `mapping_version` and is completed by `make deals-reindex` in the same deployment: the old index refuses documents with fields it does not know. Messages that ended in `failed` because of a refused document are superseded by the rebuild and can be removed.
+
+After Elasticsearch has lost its data, `make search-setup` (or the worker's next start) restores the index: the setup creates it and fills it from `sales.deal`, so the list is complete again without a manual rebuild. Until then the list is read from PostgreSQL while the alias is missing, and the projector's messages wait in their retries. `make deals-reindex` stays for a mapping change and for a repair.
 
 ### RabbitMQ
 
@@ -272,13 +302,13 @@ Monolog writes one JSON object per record to stderr, in `dev` and `prod`. In `te
 | --- | --- |
 | HTTP request | A server span named by method and route. It continues the `traceparent` of an incoming request. `/health` is not traced |
 | Buses | `command <Name>`, `query <Name>`, `event <Name>`, one per dispatch |
-| Outbox | `store <event name>` when an integration event is published |
+| Outbox | `store <event name>` when an integration event or a module-private message is published |
 | Relay | `relay <event name>`, and under it `publish <event name>` |
 | Consumer | `process <event name>` |
 | Database | A client span per statement, with the statement and without its parameter values |
 | Elasticsearch | A client span per request |
 
-The trace context travels in the headers `traceparent` and `tracestate` of the message, through the outbox row and the broker. Each sending hop writes its own span there and each receiving hop continues from it. One trace therefore shows the HTTP request, the command, the stored event, the relay, the publication, the consumer and the command the consumer dispatched.
+The trace context travels in the headers `traceparent` and `tracestate` of the message, through the outbox row and the broker. Each sending hop writes its own span there and each receiving hop continues from it. One trace therefore shows the HTTP request, the command, the stored event, the relay, the publication, the consumer and the command the consumer dispatched. A change to a deal continues further: the stored `sales.deal_projection_due.v1`, its relay, the projector's `process` span, its database read and its request to Elasticsearch. How far the deals projection lags shows as the depth of `crm.sales` and of its delay queues; a list that was read from PostgreSQL instead of the index leaves a warning in the log, with its `trace_id`.
 
 Spans are exported at the end of each request and console command, and after each worker message has been acknowledged. At most 2048 spans wait for an export; further ones are dropped.
 

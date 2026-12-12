@@ -19,7 +19,7 @@ In the delivery layer, all invariants:
 - **E6.** A list that filters, sorts or paginates over several modules needs a read model in one module.
 - **E7.** A mapper here turns contract DTOs into the channel's response. A module never knows the response shape.
 
-In a module's `UserInterface`: import the module's own `Application`, `Contracts\Command` and `Contracts\Query`, never its `Domain` or `Infrastructure`.
+In a module's `UserInterface`: import the module's own `Application`, `Contracts\Command` and `Contracts\Query`, never its `Domain` or `Infrastructure`. A module's maintenance command, such as `sales:deals:reindex` in `Cli/`, reaches its `Infrastructure` only through an `Application` port.
 
 In the delivery layer and in a module's `UserInterface`, an entry point runs a use case:
 
@@ -31,7 +31,7 @@ In a channel: `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, `Request
 
 In the `Api` channel every endpoint is described for OpenAPI (ADR 0025): `OA\Get`/`OA\Post` with a summary and a tag, an `OA\Response` for each success and a `ProblemResponse` for each problem it can answer, `ResourceIdInPath` for `{id}`, and `OA\Property` on its DTOs restating the rules of the command (lengths, enums, `UuidV7::PATTERN`). The channel tests validate every exchange against the description; `make api-fuzz` fuzzes it.
 
-In `src/Shared/UserInterface`: technical entry points of no module, such as the health endpoint in `Http/` and the broker topology command in `Cli/`. There is no use case to dispatch; they call the technical adapters in `Shared\Infrastructure` directly and hold no business logic.
+In `src/Shared/UserInterface`: technical entry points of no module, such as the health endpoint in `Http/` and the broker topology and search setup commands in `Cli/`. There is no use case to dispatch; they call the technical adapters in `Shared\Infrastructure` directly and hold no business logic.
 
 Everywhere: no client of a backing service is named here, Messenger included (ADR 0018). A technical entry point that needs one calls a class in `Infrastructure`; caching goes through the cache contracts.
 

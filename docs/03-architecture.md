@@ -29,11 +29,13 @@ src/
     Domain/                  aggregates, value objects, domain events, exceptions, repository ports
     Application/
       Command/ Query/        private commands and queries, and the handlers of all of them
-      EventHandler/          reactions to domain events and to other modules' integration events
+      EventHandler/          reactions to domain events, to other modules' integration events and to the module's private messages
+      Projection/            optional: the private message, the document and the ports of a projection (Q7, I8)
     Infrastructure/
       Persistence/           Doctrine repositories, Mapping/ (XML), Migrations/, Type/ (custom DBAL types), the failures of unique indexes
       ReadModel/             DBAL implementations of the read ports
-      Messaging/             the names of the integration events the module publishes
+      Search/                optional: Elasticsearch implementations of a projection's ports and of the read port it serves
+      Messaging/             the names of the integration events and private messages the module publishes
       Acl/                   adapters to other modules' facades
     UserInterface/           optional: Http/, Cli/ for the module's technical adapters only
     config/                  the module's services, routing and slice of bundle configuration
@@ -52,9 +54,9 @@ src/
       Messaging/             outbox relay, wire format and names of integration events
       Persistence/           Migrations/ for the tables of the shared schema, Type/ for the shared value objects
       Telemetry/             tracing and log correlation
-      Health/ Elasticsearch/ Redis/   health checks, the search client, the Redis connection
+      Health/ Elasticsearch/ Redis/   health checks, the search clients and the setup of every module's search index, the Redis connection
       Clock/ Uid/            the implementations of the Clock and UuidFactory ports
-    UserInterface/           technical entry points that belong to no module: Http/ (health), Cli/ (broker topology)
+    UserInterface/           technical entry points that belong to no module: Http/ (health), Cli/ (broker topology, search indexes)
       Http/Response/         the JSON replies of every HTTP entry point and the listener that renders them
     config/
 tests/
@@ -170,6 +172,9 @@ The middleware of each bus sits between Messenger's default middleware and the h
 | Q4 | Default | A query handler reads through DBAL straight into a `readonly` DTO and bypasses the aggregates. |
 | Q5 | Default | Writes and reads use the same database. A separate read model, a projection built from events, is introduced only for a concrete need. |
 | Q6 | Default | Event sourcing is used only where the history of changes is a business requirement. It is decided per module, after asking the user. |
+| Q7 | Default | A projection outside PostgreSQL is fed by a module-private message through the outbox (I8), written idempotently under the aggregate's version, never written by a query, and rebuilt from the module's own tables, which stay the source of truth ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)). |
+
+One deviation is in force: `Sales` reads its list of deals from an Elasticsearch projection, which departs from Q4 and Q5 ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)). Every other query reads PostgreSQL through DBAL.
 
 ### Bus contracts
 
@@ -201,7 +206,7 @@ interface EventBus
 
 - A command, a query and an event are plain objects. They implement no shared interface, because `Contracts` may not name a type from `Shared`.
 - The caller of `ask` names the class of the result: `$queryBus->ask(new GetLead($id), LeadView::class)`. The bus fails with a `LogicException` when the handler returned anything else. A query result is therefore always one `readonly` DTO, and a missing resource is a `NotFound` failure, never `null`.
-- `publish` takes a domain event or a registered integration event. A domain event reaches its handlers synchronously. An integration event is stored in the outbox. Anything else is rejected with a `LogicException`.
+- `publish` takes a domain event, or an integration event or module-private message whose name is registered. A domain event reaches its handlers synchronously. The other two are stored in the outbox. Anything else is rejected with a `LogicException`.
 - `CommandHandler`, `QueryHandler` and `EventHandler` are empty marker interfaces. A handler is invokable and takes its message as its only argument. The container registers every service that implements a marker for that marker's bus when it is built; this is declared once, and a module's `config/` says nothing about buses.
 - A bus rethrows the exception the handler threw, so the caller sees the failure itself and not Messenger's wrapper.
 
@@ -224,9 +229,19 @@ Handlers orchestrate; they do not decide. A conditional on aggregate state in a 
 
 ### Read side
 
-`Application` defines the read port (for example `LeadReadModel`); `Infrastructure/ReadModel` implements it with SQL against the module's own tables and maps rows to immutable DTOs. Lists are paginated: the result DTO carries the items together with `page`, `perPage` and `total`. A result exposed in `Contracts` declares that page shape itself, because `Contracts` may not name a type from `Shared`.
+`Application` defines the read port (for example `LeadReadModel`); `Infrastructure/ReadModel` implements it with SQL against the module's own tables and maps rows to immutable DTOs. A read served by a projection is implemented in `Infrastructure/Search` instead (see [Projections](#projections)). Lists are paginated: the result DTO carries the items together with `page`, `perPage` and `total`. A result exposed in `Contracts` declares that page shape itself, because `Contracts` may not name a type from `Shared`.
 
 The query bus validates the query like a command and then runs its handler in a transaction that the database treats as read-only, so a query that writes to PostgreSQL fails there (Q1). A query of its own runs at the isolation level `REPEATABLE READ`, so that all its statements read one snapshot: the `total` of a list and its items agree. A query inside a command reads what the command sees: it runs in a savepoint, and read-only mode ends with it, so the command can write again. A query ends in a rollback, never a commit. When that rollback fails the connection is closed; the failure is only logged for a query of its own, and inside a command it fails the command with `TransactionLost`.
+
+### Projections
+
+A projection is a copy of a module's data in another store, shaped for one read (Q7). Today there is one: the list of deals in Elasticsearch ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)).
+
+- **Feeding.** Every domain event of the aggregate leads a handler to publish a private message that names the aggregate (I8). It is stored in the outbox with the change and reaches the module's queue through the relay. Its handler reloads the aggregate's current state from the module's tables through a port, the version included, and writes it to the projection. The message carries no state, so any message brings the projection up to date.
+- **Ordering.** The projection keeps a version per document and accepts a write only with a higher one: the aggregate's optimistic-lock version, read in the same statement as its state. Repeated, late and racing writes therefore end with the newest state (I4). A write the projection refuses as not newer is a success.
+- **Creation.** No write creates the store's structure. A console command sets it up, as `shared:messaging:setup` declares the broker topology; when the setup creates the projection it also fills it from the module's tables, and the module's own command rebuilds it from them.
+- **Reading.** The query handler reads through the same read port as any other; its implementation in `Infrastructure` reads the projection. The query bus still runs it in a read-only PostgreSQL transaction, which does not guard the projection: that a query never writes there is a review point (Q1).
+- **Freshness.** A projection lags behind the writes by the time the message needs through the outbox, the relay, the broker and the worker. The single resource stays on PostgreSQL and is always current.
 
 ### Dispatching from a handler
 
@@ -237,7 +252,8 @@ The query bus validates the query like a command and then runs its handler in a 
 | Query | Anywhere | Read-only; inside a command it sees that command's uncommitted writes |
 | Domain event | The command pipeline, from the aggregate | Handlers run inside the command's transaction; a failing handler fails the command |
 | Integration event | A handler of a domain event | Stored in the outbox, in the command's transaction |
-| Integration event | Anywhere without an open transaction | Rejected with a `LogicException` (I3) |
+| Module-private message | A handler of one of the module's own domain events | Stored in the outbox, in the command's transaction (I8) |
+| Integration event or private message | Anywhere without an open transaction | Rejected with a `LogicException` (I3, I8) |
 
 A change to a second aggregate is never made inside the first one's command, even within one module. It is a reaction to an event that travelled through the outbox, and so runs in a transaction of its own.
 
@@ -268,6 +284,8 @@ An entry point is where the outside world reaches a use case: an HTTP controller
 5. No clear fit: ask the user.
 
 The REST API described in [04-api.md](04-api.md) is the `Api` channel, so all of its endpoints fall under step 2.
+
+A module's `UserInterface` may not depend on its own `Infrastructure` (the table in "Dependency rules"), so a maintenance command of a module reaches an adapter only through a port in its `Application`: `sales:deals:reindex` in `Sales/UserInterface/Cli` calls the ports `DealSearchIndex` and `DealDocuments`, whose Elasticsearch and DBAL implementations the container injects.
 
 Moving the whole project to variant B makes sense when modules get separate teams, when endpoints rarely cross module boundaries, or when a module is to be extracted into its own service together with its API. That is a project-level decision, made together with the user and recorded as an ADR.
 
@@ -303,18 +321,21 @@ Every HTTP entry point answers in JSON through one mechanism in `Shared\UserInte
 | I5 | Invariant | No transaction spans several modules. Consistency between modules is eventual. |
 | I6 | Default | Integration events leave the outbox through the relay, which publishes them to one exchange on the message broker. A consuming module reads them from its own queue, which it declares with its bindings in its own `config/`; its handlers hear that queue and no other ([ADR 0012](adr/0012-rabbitmq-behind-the-outbox.md)). |
 | I7 | Default | Outside PHP an integration event is a JSON body under a stable name, `<module>.<event>.v<version>`, with plain headers. Nothing on the wire names a PHP class. The publishing module registers the name in its `Infrastructure/Messaging/` ([ADR 0013](adr/0013-wire-format-of-integration-events.md)). |
+| I8 | Default | A module may send a message to itself through the outbox: a module-private message, a class in its `Application` that is published, carried and named like an integration event (I3, I6, I7), bound to the module's own queue and handled by its own handlers only. It is never part of `Contracts` ([ADR 0031](adr/0031-module-private-messages-through-the-outbox.md)). |
 
 I2 protects I5: a facade call runs on the caller's connection, so a facade that wrote from inside a command would pull another module's change into the caller's transaction. A deviation from I2 has to show that I5 still holds.
 
-### Two kinds of event
+### Kinds of message
 
-| | Domain event | Integration event |
-| --- | --- | --- |
-| Audience | Own module | Other modules |
-| Location | `<Module>/Domain/Event` | `<Module>/Contracts/Event` |
-| Content | Value objects | Scalars only, versioned by class name |
-| Type | Implements `DomainEvent` | A plain DTO with a registered name |
-| Delivery | Synchronous, same transaction | Asynchronous: outbox, relay, broker, the consumer's queue |
+| | Domain event | Integration event | Module-private message |
+| --- | --- | --- | --- |
+| Audience | Own module | Other modules | Own module, after the commit |
+| Location | `<Module>/Domain/Event` | `<Module>/Contracts/Event` | `<Module>/Application/<Purpose>`, such as `Application/Projection` |
+| Content | Value objects | Scalars only, versioned by class name | Scalars only, versioned by name |
+| Type | Implements `DomainEvent` | A plain DTO with a registered name | A plain DTO with a registered name |
+| Delivery | Synchronous, same transaction | Asynchronous: outbox, relay, broker, the consumer's queue | Asynchronous: outbox, relay, broker, the module's own queue |
+
+A private message is how a module acts on its own change after the commit without the action being lost or invented: today `Sales` uses `DealProjectionDue` to feed its projection (Q7). Its name is visible on the exchange, but it is no contract: no other module may bind or handle it, and only the module decides when it changes.
 
 ### Flow of a lead conversion
 
@@ -334,11 +355,30 @@ worker (consumes the modules' queues)
   └─ queue crm.sales     ─► Sales:     OpenDealOnLeadConverted         ─► OpenDealFromLead command
 ```
 
+### Flow of a change into the deals projection
+
+```
+POST /api/v1/deals/{id}/advance         Delivery/Api controller (or a command a consumer dispatched, such as OpenDealFromLead)
+  └─ AdvanceDeal ─► AdvanceDealHandler ─► Deal::advance() records DealAdvanced, a DealEvent
+       └─ same transaction:
+            Sales EventHandler RequestDealProjection ─► DealProjectionDue ─► EventBus ─► outbox table
+       └─ commit
+  ◄─ 204 No Content
+
+relay      ─► publishes sales.deal_projection_due.v1 to crm.events
+worker     ─► queue crm.sales ─► Sales: ProjectDeal ─► reloads the deal from sales.deal, version included
+                                                    ─► writes it to the alias crm_<env>_sales_deals under that version
+
+GET /api/v1/deals ─► ListDeals ─► the read model searches the alias; PostgreSQL when the index cannot answer
+```
+
 ### Publishing
 
 A module publishes an integration event from a handler of its own domain event: the handler builds the event from the domain event and passes it to `EventBus::publish`. The event bus sends every integration event to the outbox, a Messenger Doctrine transport on the application's database connection, so the event is stored atomically with the aggregate change (I3). No routing is configured per message. Publishing outside a transaction, and publishing an event that has no registered name, are rejected before anything is stored.
 
 The module registers the names of its events in a class in `Infrastructure/Messaging/` that implements `IntegrationEventMap`, a map from name to class. The name follows from the class name (`LeadConvertedV1` of `Leads` is `leads.lead_converted.v1`) when the event is introduced, and never changes afterwards, even if the class is renamed or moved.
+
+A module-private message (I8) is published the same way, from a handler of one of the module's own domain events, and its name is registered in the same map. The name has the same form, `<module>.<message>.v<version>`, and is just as permanent, because a message under it may wait in the outbox, on the broker or in the failure transport: `DealProjectionDue` of `Sales` is `sales.deal_projection_due.v1`. The class lives in the module's `Application`, so Deptrac keeps every other module from naming it.
 
 ### Relay
 
@@ -348,13 +388,17 @@ The relay is a worker that consumes the outbox. It publishes each event to the e
 
 A module that consumes integration events declares one transport in its `config/packages/messenger.yaml`, named after the module in snake case: its queue `crm.<module>` on the broker, bound to the exact names of the events it handles. Its handlers live in `Application/EventHandler/`, implement `EventHandler`, and take the publishing module's event class as their argument. The wiring binds every such handler to the module's own transport, so a handler in `Customers` never runs for the copy of an event that arrived in the queue of `Sales`.
 
-The queue is of the quorum type with `x-delivery-limit: -1`: without a dead-letter exchange the broker would silently drop a message at its default delivery limit. A handler that fails is retried three times with a growing pause, on its own queue only, and then moved to the failure transport with its error, where it waits for an operator. There is no dead-letter exchange; the failure transport is the only place a given-up message goes, an undecodable one included, with its original body and headers. A message that fails again when an operator retries it stays there. A module's transport is shown in the [infrastructure document](05-infrastructure.md#a-modules-transport).
+A module that sends itself private messages binds their names to the same queue, and its handlers of them live in the same place. Only the module that registered a private message may bind its name: the cache warmup fails when a transport binds the name of another module's private message.
+
+The queue is of the quorum type with `x-delivery-limit: -1`: without a dead-letter exchange the broker would silently drop a message at its default delivery limit. A handler that fails is retried three times with a growing pause, on its own queue only, and then moved to the failure transport with its error, where it waits for an operator. A failure that the adapter marks as recoverable, because a backing service is away and the message will succeed once it is back, is retried without limit instead, with the pause capped by the transport's `max_delay`; the projector of `Sales` does this while Elasticsearch cannot be reached. Such a message never reaches the failure transport, and its retries pass through the delay exchange, so the queue keeps flowing. There is no dead-letter exchange; the failure transport is the only place a given-up message goes, an undecodable one included, with its original body and headers. A message that fails again when an operator retries it stays there. A module's transport is shown in the [infrastructure document](05-infrastructure.md#a-modules-transport).
 
 ### Guarantees
 
 Delivery is at-least-once from the commit to the handler: the relay may publish an event twice, the broker may deliver it twice, and a retried event may arrive after a later one. I4 is the consumers' answer to all three. An event that no queue is bound to is dropped by the exchange, so a module that subscribes later does not receive older events.
 
 A consumer that creates an aggregate is idempotent through the identifier the event carries for it, not through the message's `id` ([ADR 0029](adr/0029-consumers-are-idempotent-through-the-carried-identifier.md)). The handler of the command it dispatches does nothing when the repository already has an aggregate with that identifier. Two deliveries handled at the same time both pass that check; the module names the violation of the table's primary key in its `UniqueIndexFailures`, so the second fails as a `Conflict`, is retried, and then finds the aggregate.
+
+A consumer that writes a projection is idempotent through the aggregate's version (Q7): it writes the current state under that version, and the projection refuses anything not newer.
 
 The names of the exchanges and queues, the retry settings and the worker processes are listed in the [infrastructure document](05-infrastructure.md#messaging).
 
@@ -427,11 +471,12 @@ Every rule should be enforced automatically where that is possible. This table i
 | `ModuleConfigurationTest` | Every top-level directory of `src/` has its `config/services.yaml` and no configuration file the application would skip, and one that has controllers has its `config/routes.yaml` |
 | `ModulePersistenceTest` | B2 for foreign keys in the database and for ORM associations; B3 and B4: every mapped table is in the schema of its module, and a migration names no schema of another top-level directory |
 | ECS (`make cs`), Rector, PHPStan | Language-level coding rules; D2 in part: every class is `final` unless it is abstract (Slevomat's sniff in ECS); code without comments (the project's `NoCommentSniff` in ECS, [ADR 0023](adr/0023-code-explains-itself-without-comments.md)); see [06-quality-standards.md](06-quality-standards.md) |
-| The container build and the cache warmup | One handler per command and per query: two handlers for one command or one query fail the build of the container (`BusWiring`). I7 in part: a malformed event name (not `<module>.<event>.v<version>` in lower-case snake case), a name or a class registered twice, a registered class that does not exist, and an event whose public properties are not exactly its promoted constructor parameters of scalar types fail the cache warmup (`IntegrationEventTypes`, `IntegrationEventTypesWarmer`). I6 in part: a handler of an integration event whose module declares no transport fails the build, and one whose event is missing from the `binding_keys` of that transport, or a binding key that is a pattern or no registered name, fails the cache warmup |
-| The buses, at run time, with integration tests that prove each guard | Q1 for state in PostgreSQL (read-only transaction); Q3 in part (one aggregate records events, no command inside a command); D6 (events are published after the write, inside the transaction); I3 (an integration event is stored only inside a transaction, and a failed command leaves the outbox empty); I6 in part (a consumer hears only its module's queue); I7 in part (an event without a registered name cannot be published) |
-| `ConversionReachesCustomersTest`, `ConversionReachesSalesTest`, `ContractEventNamesTest` | I6 for bindings: an event published by `Leads` reaches the handler of `Customers` and that of `Sales` through the outbox, the relay and its queue. I7 for names: every class in a module's `Contracts\Event` has a registered name, a new one is the name its class name implies, and a name once published stays registered |
-| Unit tests | Domain invariants; idempotency of consumers (I4), one test per consumer |
-| Review | L1, L4, B2 for joins in SQL, C2, C3, D2 apart from `final`, D3 to D5, Q1 for state outside PostgreSQL, Q3 where no event is recorded, Q4 to Q6, E1, E3 to E7, I2, I5, the rest of I6 and I7 |
+| The container build and the cache warmup | One handler per command and per query: two handlers for one command or one query fail the build of the container (`BusWiring`). I7 in part: a malformed event name (not `<module>.<event>.v<version>` in lower-case snake case), a name or a class registered twice, a registered class that does not exist, and an event whose public properties are not exactly its promoted constructor parameters of scalar types fail the cache warmup (`IntegrationEventTypes`, `IntegrationEventTypesWarmer`). I6 in part: a handler of an integration event whose module declares no transport fails the build, and one whose event is missing from the `binding_keys` of that transport, or a binding key that is a pattern or no registered name, fails the cache warmup. I8 in part: a transport that binds the name of another module's private message fails the cache warmup |
+| The buses, at run time, with integration tests that prove each guard | Q1 for state in PostgreSQL (read-only transaction); Q3 in part (one aggregate records events, no command inside a command); D6 (events are published after the write, inside the transaction); I3 and I8 (an integration event or private message is stored only inside a transaction, and a failed command leaves the outbox empty); I6 in part (a consumer hears only its module's queue); I7 in part (an event without a registered name cannot be published) |
+| `ConversionReachesCustomersTest`, `ConversionReachesSalesTest`, `DealProjectionReachesTheIndexTest`, `ContractEventNamesTest` | I6 for bindings: an event published by `Leads` reaches the handler of `Customers` and that of `Sales`, and the private message of `Sales` reaches its projector, through the outbox, the relay and the queue. I7 and I8 for names: every class in a module's `Contracts\Event` has a registered name, a new one is the name its class name implies, every registered name, private ones included, is on the list of names published so far, and a name once published stays registered |
+| `DealListContract`, run against the PostgreSQL and the Elasticsearch read model | Q7 for the deals list: both implementations answer every case of the list alike |
+| Unit tests | Domain invariants; idempotency of consumers (I4), one test per consumer; Q7 in `Sales`: every domain event of the module implements `DealEvent`, so every change reaches the projection (`DealEventsTest`) |
+| Review | L1, L4, B2 for joins in SQL, C2, C3, D2 apart from `final`, D3 to D5, Q1 for state outside PostgreSQL, Q3 where no event is recorded, Q4 to Q6, the rest of Q7, E1, E3 to E7, I2, I5, the rest of I6 to I8 |
 
 `make migration MODULE=` limits a generated diff to the module's schema. That keeps a correct mapping's migration clean; that the mapping puts a table in the right schema is checked by `ModulePersistenceTest`.
 
