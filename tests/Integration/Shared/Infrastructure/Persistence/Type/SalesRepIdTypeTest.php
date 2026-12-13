@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class SalesRepIdTypeTest extends PersistenceTypeTestCase
 {
     private const string ID = '0199c3a0-7b1e-7c2d-9a4f-3b5d6e7f8091';
+    private const string PROVIDER_ISSUED_ID = '3f2b8c1e-5d4a-4e6f-8a9b-0c1d2e3f4a5b';
 
     protected function typeName(): string
     {
@@ -74,9 +75,19 @@ final class SalesRepIdTypeTest extends PersistenceTypeTestCase
         $this->type()->convertToPHPValue(42, $this->platform());
     }
 
-    public function test_a_uuid_of_another_version_in_the_column_is_a_conversion_exception_and_no_failure(): void
+    public function test_a_uuid_of_another_version_in_the_column_is_read_because_the_provider_owns_the_identifier(): void
     {
-        $this->store('3f2b8c1e-5d4a-4e6f-8a9b-0c1d2e3f4a5b');
+        $this->store(self::PROVIDER_ISSUED_ID);
+
+        $id = $this->read();
+
+        self::assertInstanceOf(SalesRepId::class, $id);
+        self::assertSame(self::PROVIDER_ISSUED_ID, $id->value);
+    }
+
+    public function test_the_nil_uuid_in_the_column_is_a_conversion_exception_and_no_failure(): void
+    {
+        $this->store('00000000-0000-0000-0000-000000000000');
 
         try {
             $this->read();

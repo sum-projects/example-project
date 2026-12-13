@@ -10,4 +10,9 @@ final class InvalidIdentifier extends InvalidValue
     {
         return new self(self::CODE, 'The identifier is not a UUID v7.');
     }
+
+    public static function becauseNotAUuid(): self
+    {
+        return new self(self::CODE, 'The identifier is not a UUID.');
+    }
 }

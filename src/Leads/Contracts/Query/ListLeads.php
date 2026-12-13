@@ -10,7 +10,7 @@ final readonly class ListLeads
         #[Assert\Choice(choices: ['new', 'contacted', 'qualified', 'converted', 'disqualified'])]
         public ?string $status = null,
         #[Assert\NotBlank(allowNull: true)]
-        #[Assert\Uuid(versions: Assert\Uuid::V7_MONOTONIC)]
+        #[Assert\Uuid]
         public ?string $ownerId = null,
         #[Assert\Choice(choices: ['website', 'referral', 'event', 'cold_call', 'other'])]
         public ?string $source = null,

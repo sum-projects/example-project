@@ -21,6 +21,36 @@ final class ConstraintsTest extends TestCase
     private const string UUID_V4 = '0193a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b';
 
     /**
+     * @return array<string, string>
+     */
+    private static function ownersOfEveryAcceptedKind(): array
+    {
+        return [
+            'a UUID v1' => 'c232ab00-9414-11ec-b3c8-9e6bdeced846',
+            'a UUID v4' => self::UUID_V4,
+            'a UUID v7' => LeadMother::OWNER_ID,
+            'a UUID v8' => '2489e9ad-2ee2-8e00-8ec9-32d5f69181c0',
+            'a UUID in upper case' => strtoupper(self::UUID_V4),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function ownersThatAreNotAUuid(): array
+    {
+        return [
+            'nothing' => '',
+            'a word' => 'owner',
+            'the nil UUID' => '00000000-0000-0000-0000-000000000000',
+            'version 9' => '0193a1b2-c3d4-9e5f-8a6b-7c8d9e0f1a2b',
+            'another variant' => '0193a1b2-c3d4-4e5f-ca6b-7c8d9e0f1a2b',
+            'no hyphens' => '0193a1b2c3d44e5f8a6b7c8d9e0f1a2b',
+            'a trailing newline' => self::UUID_V4."\n",
+        ];
+    }
+
+    /**
      * @return iterable<string, array{object}>
      */
     public static function acceptedMessages(): iterable
@@ -37,6 +67,11 @@ final class ConstraintsTest extends TestCase
         yield 'a list without filters' => [new ListLeads()];
         yield 'a list with every filter' => [new ListLeads('new', LeadMother::OWNER_ID, 'event', 1, 1)];
         yield 'the last page, at its greatest size' => [new ListLeads(page: 1_000_000, perPage: 100)];
+
+        foreach (self::ownersOfEveryAcceptedKind() as $case => $ownerId) {
+            yield 'AssignLeadOwner, owner: '.$case => [new AssignLeadOwner(LeadMother::ID, $ownerId)];
+            yield 'ListLeads, owner: '.$case => [new ListLeads(ownerId: $ownerId)];
+        }
 
         foreach (LeadTexts::accepted(100) as $case => [$text]) {
             yield 'first name: '.$case => [self::captureLead(firstName: $text)];
@@ -68,7 +103,6 @@ final class ConstraintsTest extends TestCase
         foreach (['nothing' => '', 'a word' => 'lead', 'a UUID v4' => self::UUID_V4, 'a trailing newline' => LeadMother::ID."\n"] as $case => $id) {
             yield 'CaptureLead, lead: '.$case => [self::captureLead(leadId: $id), 'leadId'];
             yield 'AssignLeadOwner, lead: '.$case => [new AssignLeadOwner($id, LeadMother::OWNER_ID), 'leadId'];
-            yield 'AssignLeadOwner, owner: '.$case => [new AssignLeadOwner(LeadMother::ID, $id), 'ownerId'];
             yield 'MarkLeadContacted, lead: '.$case => [new MarkLeadContacted($id), 'leadId'];
             yield 'QualifyLead, lead: '.$case => [new QualifyLead($id, 1, 'EUR'), 'leadId'];
             yield 'DisqualifyLead, lead: '.$case => [new DisqualifyLead($id, 'No budget.'), 'leadId'];
@@ -76,7 +110,11 @@ final class ConstraintsTest extends TestCase
             yield 'ConvertLead, customer: '.$case => [new ConvertLead(LeadMother::ID, $id, LeadMother::DEAL_ID), 'customerId'];
             yield 'ConvertLead, deal: '.$case => [new ConvertLead(LeadMother::ID, LeadMother::CUSTOMER_ID, $id), 'dealId'];
             yield 'GetLead, lead: '.$case => [new GetLead($id), 'leadId'];
-            yield 'ListLeads, owner: '.$case => [new ListLeads(ownerId: $id), 'ownerId'];
+        }
+
+        foreach (self::ownersThatAreNotAUuid() as $case => $ownerId) {
+            yield 'AssignLeadOwner, owner: '.$case => [new AssignLeadOwner(LeadMother::ID, $ownerId), 'ownerId'];
+            yield 'ListLeads, owner: '.$case => [new ListLeads(ownerId: $ownerId), 'ownerId'];
         }
 
         foreach ([...iterator_to_array(LeadTexts::refused(100)), 'a tab inside' => ["A\tda"], 'a line break inside' => ["A\nda"]] as $case => [$text]) {

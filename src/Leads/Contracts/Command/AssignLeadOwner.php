@@ -11,7 +11,7 @@ final readonly class AssignLeadOwner
         #[Assert\Uuid(versions: Assert\Uuid::V7_MONOTONIC)]
         public string $leadId,
         #[Assert\NotBlank]
-        #[Assert\Uuid(versions: Assert\Uuid::V7_MONOTONIC)]
+        #[Assert\Uuid]
         public string $ownerId,
     ) {
     }

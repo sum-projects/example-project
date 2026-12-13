@@ -13,7 +13,7 @@ final readonly class ListDeals
         #[Assert\Uuid(versions: Assert\Uuid::V7_MONOTONIC)]
         public ?string $customerId = null,
         #[Assert\NotBlank(allowNull: true)]
-        #[Assert\Uuid(versions: Assert\Uuid::V7_MONOTONIC)]
+        #[Assert\Uuid]
         public ?string $ownerId = null,
         #[Assert\Range(min: 1, max: 1_000_000)]
         public int $page = 1,

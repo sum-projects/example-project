@@ -16,8 +16,8 @@ abstract readonly class Identifier implements \Stringable
     {
         $canonicalLowerCase = strtolower($value);
 
-        if (1 !== preg_match(self::UUID_V7_PATTERN, $canonicalLowerCase)) {
-            throw InvalidIdentifier::becauseNotAUuidV7();
+        if (!static::accepts($canonicalLowerCase)) {
+            throw static::refusal();
         }
 
         return new static($canonicalLowerCase);
@@ -31,5 +31,15 @@ abstract readonly class Identifier implements \Stringable
     final public function equals(self $other): bool
     {
         return $other::class === static::class && $other->value === $this->value;
+    }
+
+    protected static function accepts(string $canonicalLowerCase): bool
+    {
+        return 1 === preg_match(self::UUID_V7_PATTERN, $canonicalLowerCase);
+    }
+
+    protected static function refusal(): InvalidIdentifier
+    {
+        return InvalidIdentifier::becauseNotAUuidV7();
     }
 }
