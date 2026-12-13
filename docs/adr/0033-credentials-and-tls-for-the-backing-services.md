@@ -1,6 +1,6 @@
 # 0033. Credentials and TLS for the backing services, in development too
 
-Status: Accepted (2026-12-12). Replaces the development security settings of Redis and Elasticsearch in [0014](0014-redis-and-elasticsearch-ahead-of-need.md), and the disabled TLS verification of `make api-fuzz` in [0025](0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md).
+Status: Accepted (2026-12-12). Replaces the development security settings of Redis and Elasticsearch in [0014](0014-redis-and-elasticsearch-ahead-of-need.md), and the disabled TLS verification of `make api-fuzz` in [0025](0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md). Extended to Keycloak, a fifth service, by [0034](0034-stateless-authentication-with-an-oidc-resource-server.md).
 
 ## Context
 

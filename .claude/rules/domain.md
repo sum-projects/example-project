@@ -11,7 +11,7 @@ Digest for these paths. The binding text is `docs/03-architecture.md` ("Domain",
 - Use the words of the ubiquitous language in `docs/02-domain-model.md`. A new concept is added there first.
 - **D2.** `final` classes, `final readonly` value objects, enums for closed sets, named constructors, no setters. State changes only through methods that express business intent and guard the invariants.
 - **D3.** Small aggregates; another aggregate is referenced by its identifier.
-- **D4.** The identifier is a value object (UUID v7) that exists before persistence.
+- **D4.** The identifier is a value object (UUID v7) that exists before persistence. `SalesRepId` is no aggregate's identifier: the identity provider issues it, so it accepts any RFC 9562 UUID (ADR 0034).
 - **D5.** "Now" comes from the `Clock` port, never from `new DateTimeImmutable()`. Aggregates carry a version for optimistic locking.
 - **D6.** An aggregate extends `App\Shared\Domain\AggregateRoot`. A state change records a domain event with `record()`, after the change; a no-op records none. The aggregate never publishes: the command pipeline calls `releaseEvents()`.
 - A domain event is a `final readonly` class that implements `DomainEvent`, is made of value objects, and exposes `occurredAt` as a public property taken from the `Clock` the aggregate's method received.

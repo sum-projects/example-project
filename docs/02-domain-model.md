@@ -46,15 +46,15 @@ Kept minimal, in `Shared\Domain`:
 
 - `AggregateRoot`: the base class of every aggregate. It records domain events and releases them. It declares no constructor, because the ORM hydrates an aggregate without calling one; the default of its property starts the recording
 - `DomainEvent`: the interface of every domain event, with one read-only property, `occurredAt`
-- `Identifier`: the base class of every identifier. Built from a string, accepts only a UUID v7; identifiers of two different classes are never equal. Each aggregate has an identifier class of its own, so one identifier cannot be passed where another is expected. It converts to its string, which the ORM needs to keep track of an aggregate
+- `Identifier`: the base class of every identifier. Built from a string, in either case, and kept in lower case; accepts only a UUID v7, unless the class widens what it accepts, which only `SalesRepId` does; identifiers of two different classes are never equal. Each aggregate has an identifier class of its own, so one identifier cannot be passed where another is expected. It converts to its string, which the ORM needs to keep track of an aggregate
 - `Email`: trimmed and normalised to lower case, validated; ASCII only, no quoted local part
 - `Money`: integer amount in minor units plus a `Currency`; immutable; arithmetic and comparison only within one currency. The amount may be zero or negative: an aggregate that needs a positive value checks it
 - `Currency`: enum of the active ISO 4217 currencies, without funds, precious metals and other special codes. The list is ISO 4217 List One, published on 2026-09-17 by SIX (`https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`)
-- `SalesRepId`: identifier of a sales representative
+- `SalesRepId`: identifier of a sales representative. Accepts any RFC 9562 UUID in canonical form, of any version, because no context owns the representatives and none generates their identifiers: the identity provider does, and the API takes the representative who calls from the subject of the access token ([ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md))
 - `Clock`: interface for the current time, in UTC
 - Failure types, in `Shared\Domain\Failure`: the base exceptions that every domain exception extends, each carrying a stable code (see [error handling](03-architecture.md#error-handling))
 
-The reasoning behind the value objects is in [ADR 0019](adr/0019-value-objects-of-the-shared-kernel.md).
+The reasoning behind the value objects is in [ADR 0019](adr/0019-value-objects-of-the-shared-kernel.md), and behind the wider rule of `SalesRepId` in [ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md).
 
 How an aggregate records events:
 
@@ -79,7 +79,7 @@ The value objects of the shared kernel raise these, all of them an `InvalidValue
 
 | Exception | Code | Raised when |
 | --- | --- | --- |
-| `InvalidIdentifier` | `invalid-identifier` | The string is not a UUID v7 |
+| `InvalidIdentifier` | `invalid-identifier` | The string is not a UUID v7, or, for a `SalesRepId`, not a UUID |
 | `InvalidEmail` | `invalid-email` | The string is not an email address that `Email` accepts |
 | `UnknownCurrency` | `unknown-currency` | The code is not in `Currency` |
 | `CurrencyMismatch` | `currency-mismatch` | Two currencies meet in one operation on `Money` |

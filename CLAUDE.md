@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Showcase CRM REST API (lead-to-deal pipeline): Symfony, CQRS, DDD, Docker, built as a modular monolith and developed with a team of Claude Code subagents.
 
-**Milestones M1, M1b, M2, M3, M4 and M5 are done:** the Docker environment with PostgreSQL, RabbitMQ, Redis and Elasticsearch, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling, `/health`, the three buses, the outbox with its relay, observability, the shared kernel (`Identifier`, `Money`, `Email`, `SalesRepId`, `Clock`, `UuidFactory`), the shared JSON replies of HTTP entry points, the modules `Leads`, `Customers` and `Sales`, the `worker` service, the first integration event (`LeadConvertedV1`) and the `Api` channel with its endpoints and their OpenAPI description exist. `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
+**Milestones M1, M1b, M2, M3, M4 and M5 are done:** the Docker environment with PostgreSQL, RabbitMQ, Redis and Elasticsearch, a Symfony 8.1 skeleton on PHP 8.5 with Doctrine, the QA tooling, `/health`, the three buses, the outbox with its relay, observability, the shared kernel (`Identifier`, `Money`, `Email`, `SalesRepId`, `Clock`, `UuidFactory`), the shared JSON replies of HTTP entry points, the modules `Leads`, `Customers` and `Sales`, the `worker` service, the first integration event (`LeadConvertedV1`) and the `Api` channel with its endpoints and their OpenAPI description exist; the channel is authenticated by OIDC access tokens that Keycloak issues and the API verifies offline (ADR 0034). `docs/` is the source of truth. Do not start a milestone from [docs/08-roadmap.md](docs/08-roadmap.md) until the user asks. If code and docs disagree, resolve it in the same change (update the doc or add an ADR).
 
 ## Language
 
@@ -50,6 +50,7 @@ make migration MODULE=Leads    # generate a migration for one module's schema
 make messaging-setup           # declare the exchanges and queues on RabbitMQ
 make api-fuzz                  # Schemathesis against the running stack, from /api/doc.json
 make prod-check                # build the production image and check it against the running stack
+make token                     # an access token of crm-tools for manual calls
 ```
 
 A task is finished only when `make qa` passes.
@@ -101,7 +102,8 @@ Decide in order:
 - No comments in PHP (ADR 0023): names explain the code, a doc comment declares types only, and a reason no name can carry goes into `docs/` or an ADR. ECS fails on any comment; configuration files keep short comments on why.
 - A controller returns a response DTO or a `JsonReply` from `Shared\UserInterface\Http\Response`, never a `Response` it builds (ADR 0026). Request and response DTOs sit in the resource's `Request/` and `Response/`.
 - Every endpoint of the `Api` channel is described for OpenAPI by attributes on its controller and DTOs; channel tests validate every exchange against `/api/doc.json` (ADR 0025).
-- New identifiers come from the `UuidFactory` port, which answers a UUID v7 string (ADR 0027).
+- New identifiers come from the `UuidFactory` port, which answers a UUID v7 string (ADR 0027). `SalesRepId` alone accepts a UUID of any version, because the identity provider issues it (ADR 0034).
+- Every route under `/api/v1/` needs a bearer token; the firewall in `src/Delivery/config/packages/security.yaml` is the only security configuration. Every endpoint of the `Api` channel carries `#[UnauthorizedResponse]`. The token's `sub` is the caller's `SalesRepId`, never an implicit input of a command: a representative a use case needs is a value in the request (ADR 0034).
 
 ## Commits
 

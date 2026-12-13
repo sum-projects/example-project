@@ -19,6 +19,8 @@ In the delivery layer, all invariants:
 - **E6.** A list that filters, sorts or paginates over several modules needs a read model in one module.
 - **E7.** A mapper here turns contract DTOs into the channel's response. A module never knows the response shape.
 
+Authentication belongs to the channel (E3): every route under `/api/v1/` needs a bearer token, checked by the firewall in `src/Delivery/config/packages/security.yaml`; `/health` and `/api/doc.json` stay public. A controller never reads the authenticated user to fill a command (ADR 0034).
+
 In a module's `UserInterface`: import the module's own `Application`, `Contracts\Command` and `Contracts\Query`, never its `Domain` or `Infrastructure`. A module's maintenance command, such as `sales:deals:reindex` in `Cli/`, reaches its `Infrastructure` only through an `Application` port.
 
 In the delivery layer and in a module's `UserInterface`, an entry point runs a use case:
@@ -27,9 +29,9 @@ In the delivery layer and in a module's `UserInterface`, an entry point runs a u
 - Identifiers of new resources are generated here, before the command is dispatched, by the `UuidFactory` port (ADR 0005, ADR 0027).
 - Constraints on what a command accepts are declared on the command, not repeated on the request DTO.
 
-In a channel: `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor (`LeadResponse::fromView`). The channel's shared pieces live beside the resources: `ProblemDetails/`, `Resource/` (path identifiers, the created-resource body, the money DTOs), `OpenApi/` (its attributes).
+In a channel: `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor (`LeadResponse::fromView`). The channel's shared pieces live beside the resources: `ProblemDetails/`, `Resource/` (path identifiers, the created-resource body, the money DTOs), `OpenApi/` (its attributes), `Security/` (the authenticated user, its provider, the 401 challenge, the redaction of the token in logs; ADR 0034).
 
-In the `Api` channel every endpoint is described for OpenAPI (ADR 0025): `OA\Get`/`OA\Post` with a summary and a tag, an `OA\Response` for each success and a `ProblemResponse` for each problem it can answer, `ResourceIdInPath` for `{id}`, and `OA\Property` on its DTOs restating the rules of the command (lengths, enums, `UuidV7::PATTERN`). The channel tests validate every exchange against the description; `make api-fuzz` fuzzes it.
+In the `Api` channel every endpoint is described for OpenAPI (ADR 0025): `OA\Get`/`OA\Post` with a summary and a tag, an `OA\Response` for each success and a `ProblemResponse` for each problem it can answer, `ResourceIdInPath` for `{id}`, `#[UnauthorizedResponse]` on every endpoint, and `OA\Property` on its DTOs restating the rules of the command (lengths, enums, `UuidV7::PATTERN`, `Uuid::PATTERN` for an `ownerId`). The channel tests validate every exchange against the description; `make api-fuzz` fuzzes it.
 
 In `src/Shared/UserInterface`: technical entry points of no module, such as the health endpoint in `Http/` and the broker topology and search setup commands in `Cli/`. There is no use case to dispatch; they call the technical adapters in `Shared\Infrastructure` directly and hold no business logic.
 

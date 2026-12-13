@@ -45,6 +45,7 @@ src/
       ProblemDetails/        the channel's error format: Problem, ProblemFactory, ProblemDetailsListener
       Resource/              what every resource shares: ResourceId and its value resolver, CreatedResourceResponse, MoneyRequest and MoneyResponse
       OpenApi/               the channel's OpenAPI attributes
+      Security/              who may call the channel: the authenticated user, its provider, the 401 challenge
     config/
   Shared/                    shared kernel
     Domain/                  base domain classes and Failure/, the failure types (see the domain model)
@@ -304,7 +305,11 @@ Besides `Contracts`, the delivery layer uses the shared kernel: it dispatches th
 
 ### Layout of a channel
 
-A channel groups its endpoints by resource. `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, one invokable controller per endpoint, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor, such as `LeadResponse::fromView(LeadView)`; that constructor is the mapper of E7. What the resources of a channel share sits beside them: `ProblemDetails/` (the error format), `Resource/` (the identifier in the path, the body of a created resource, and the money object that more than one resource reads and answers) and `OpenApi/` (the attributes the channel uses to describe itself, [ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)).
+A channel groups its endpoints by resource. `src/Delivery/<Channel>/<Resource>/` holds `Controller/`, one invokable controller per endpoint, `Request/` and `Response/`. A response DTO is a `readonly` class made from the contract DTO by a named constructor, such as `LeadResponse::fromView(LeadView)`; that constructor is the mapper of E7. What the resources of a channel share sits beside them: `ProblemDetails/` (the error format), `Resource/` (the identifier in the path, the body of a created resource, and the money object that more than one resource reads and answers), `OpenApi/` (the attributes the channel uses to describe itself, [ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)) and `Security/` (its authentication, [ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md)).
+
+### Authentication
+
+Authentication is a convention of a channel (E3), so it lives in the channel and in its `config/`, and no module knows it. The `Api` channel is an OIDC resource server: Symfony's stateless firewall for `/api/v1` and every path under it verifies the JWT access token of every request against the identity provider's published keys, and the channel's `Security/` turns the token's subject into an `AuthenticatedRepresentative`, which carries a `SalesRepId`. Its 401 answers are problem details rendered through `JsonReplyRenderer`, like every other error of the channel. A command or query never receives the caller implicitly: when a use case needs a representative, the endpoint puts one in the command as a value, like any other input. The firewall, the token rules and the routes that stay public are described in the [API document](04-api.md#authentication) and decided in [ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md).
 
 ### JSON replies
 
@@ -433,11 +438,13 @@ Test-only wiring is not module configuration. Fixtures and doubles from `tests/F
 
 UUID v7, generated at the entry point before a command is dispatched and passed in the command as a string ([ADR 0005](adr/0005-application-generated-uuid-v7.md)). The generator is the `UuidFactory` port of `Shared\Application`, whose `create()` answers the RFC 4122 string of a new UUID v7; `Shared\Infrastructure\Uid\SymfonyUuidFactory` implements it, and `src/Shared/config/packages/uid.yaml` pins the version to 7 ([ADR 0027](adr/0027-uuid-factory-port.md)). This keeps commands free of return values and lets the API answer with the new resource's location immediately.
 
+D4 and this section concern the identifiers the application generates for its aggregates. A sales representative is no aggregate of the application: the identity provider owns representatives and gives them their identifiers, so `SalesRepId` accepts a UUID of any version, and the constraints and the OpenAPI description of an `ownerId` say the same ([ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md)).
+
 ## Error handling
 
 - A domain rule violation throws a specific exception. Each one extends a failure type of the shared kernel and carries a stable, machine-readable code such as `lead-not-qualified`.
 - A failure crosses a module boundary only as those shared types. The delivery layer never names a module's exception class.
-- Each channel decides how a failure looks to its client. The `Api` channel has one listener that converts failures to RFC 9457 problem details: the failure type gives the status and the code gives the problem `type`, as described in the [API document](04-api.md) and [ADR 0022](adr/0022-request-mapping-and-problem-details-in-the-api-channel.md). The listener renders its `Problem` as a `JsonReply::problem` through the shared `JsonReplyRenderer`, like every other JSON answer ([ADR 0026](adr/0026-json-replies-through-the-shared-kernel.md)). Controllers contain no `try`/`catch`. A failure, and a request the channel refuses to map, is logged at the level `info`, so that a refused request does not look like a defect.
+- Each channel decides how a failure looks to its client. The `Api` channel has one listener that converts failures to RFC 9457 problem details: the failure type gives the status and the code gives the problem `type`, as described in the [API document](04-api.md) and [ADR 0022](adr/0022-request-mapping-and-problem-details-in-the-api-channel.md). The listener renders its `Problem` as a `JsonReply::problem` through the shared `JsonReplyRenderer`, like every other JSON answer ([ADR 0026](adr/0026-json-replies-through-the-shared-kernel.md)). A request the firewall refuses never becomes an exception the listener sees: the channel's `BearerChallenge` answers it with a 401 problem built by the same `ProblemFactory` and rendered the same way ([ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md)). Controllers contain no `try`/`catch`. A failure, a request the channel refuses to map, and a refused token are logged at the level `info`, so that a refused request does not look like a defect.
 
 The failure types ([ADR 0010](adr/0010-bus-contracts-and-shared-failure-types.md)):
 

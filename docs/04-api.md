@@ -5,7 +5,8 @@
 The API is the `Api` channel of the delivery layer (`src/Delivery/Api`, see the [architecture document](03-architecture.md#entry-points)). Its controllers dispatch the commands and queries that the modules expose in `Contracts`, and the channel owns the conventions below.
 
 - Base path `/api/v1`. JSON only (`application/json`); errors use `application/problem+json`.
-- Property names are `camelCase`. Timestamps are ISO 8601 in UTC, to the second, with the suffix `Z`. Identifiers are UUID v7 strings.
+- Every request under `/api/v1/` carries an access token: `Authorization: Bearer <token>` (see [Authentication](#authentication)).
+- Property names are `camelCase`. Timestamps are ISO 8601 in UTC, to the second, with the suffix `Z`. Identifiers are UUID v7 strings, except a representative's (`ownerId`), which is the identity provider's and may be a UUID of any version.
 - A request body needs the header `Content-Type: application/json`. Properties the API does not know are ignored.
 - Money is an object: `{"amount": 150000, "currency": "EUR"}` with the amount in minor units.
 - Resources are created with `POST` on the collection and answer `201 Created` with a `Location` header and `{"id": "..."}`.
@@ -23,6 +24,41 @@ The API is the `Api` channel of the delivery layer (`src/Delivery/Api`, see the 
 ```
 
 - An OpenAPI 3.0.3 description of the routes under `/api/v1/` is generated from attributes on the controllers and DTOs and served at `/api/doc.json` in every environment, with Swagger UI at `/api/doc` in the development environment only ([ADR 0025](adr/0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md)). It is the contract the channel's tests validate every exchange against, and `make api-fuzz` fuzzes the running API from it.
+
+## Authentication
+
+The API is an OAuth 2.0 resource server of an OpenID Connect provider ([ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md)). It never issues tokens and keeps no session: every request under `/api/v1/` brings an access token in the header `Authorization: Bearer`, and the API verifies it on its own, against the keys the provider publishes. A token in the query string or in the body is not read.
+
+A token is accepted when all of these hold:
+
+| Claim or part | Rule |
+| --- | --- |
+| Signature | ES256, by a key in the provider's published key set |
+| `iss` | Exactly the configured issuer (`OIDC_ISSUER`); in development `https://localhost:8443/realms/crm` |
+| `aud` | Contains `crm-api` (`OIDC_AUDIENCE`). The provider adds it when the client asks for the scope `crm-api` |
+| `exp`, `iat`, `nbf` | The token has not expired and is already valid. Tokens live five minutes |
+| `sub` | A UUID of any version, in canonical form: it becomes the `SalesRepId` of the caller |
+
+Every authenticated caller may do everything; there are no roles, so the API never answers 403. The caller is not taken as an input of any endpoint: a representative a use case needs, such as the owner in `POST /leads/{id}/assign`, is named in the request.
+
+Without a valid token a route under `/api/v1/` answers `401` with a problem details document (`type` `about:blank`, `title` `Unauthorized`) and the header `WWW-Authenticate`:
+
+| Request | `WWW-Authenticate` | `detail` |
+| --- | --- | --- |
+| No bearer token: no `Authorization` header, or another scheme; Symfony matches the scheme `Bearer` with this exact case, so `bearer` counts as another scheme | `Bearer realm="crm-api"` | `The request carries no access token.` |
+| A token that fails any rule above | `Bearer realm="crm-api", error="invalid_token"` | `The access token is invalid or has expired.` |
+
+The answer never says which rule failed; the reason is in the log. While the identity provider is unreachable and the cached keys have expired, a valid token is answered the same way, `401` with `error="invalid_token"`, and `/health` reports `identity_provider` as `fail`. Routing comes first, so a path that matches no route answers `404` and a wrong method `405` without a token. Everything else comes after the token: a request without one gets `401` even when its body or its path identifier is malformed.
+
+These need no token: `/health`, `/api/doc.json` and, in development, the Swagger UI at `/api/doc`. The OpenAPI description declares the scheme `bearerAuth` (HTTP bearer, JWT) for every operation and a `401` answer, with its `WWW-Authenticate` header, on each. In the Swagger UI, "Authorize" takes a token.
+
+In the development stack the provider is Keycloak, and `make token` prints a token for manual calls:
+
+```
+curl -H "Authorization: Bearer $(make -s token)" https://localhost/api/v1/leads
+```
+
+The token belongs to the client `crm-tools` of the realm `crm`, through its service account, and expires after five minutes ([infrastructure document](05-infrastructure.md#keycloak)).
 
 ## Endpoints
 
@@ -62,11 +98,11 @@ What a request accepts:
 | `email` | Required, an email address of at most 254 characters |
 | `companyName` | Optional, 1 to 200 characters; leave it out or send `null` for none |
 | `source` | Required: `website`, `referral`, `event`, `cold_call` or `other` |
-| `ownerId` | Required, a UUID v7 |
+| `ownerId` | Required, a UUID of any version (RFC 9562, canonical form): the representative's identifier at the identity provider |
 | `estimatedValue` | Required: `amount` is an integer greater than zero, `currency` an active ISO 4217 code |
 | `reason` | Required, 1 to 500 characters |
 
-The filters of the list are combined with "and". A filter that is given empty (`?status=`) is invalid and answered with `validation-failed`; leave the filter out instead. `status` is one of `new`, `contacted`, `qualified`, `converted` and `disqualified`.
+The filters of the list are combined with "and". A filter that is given empty (`?status=`) is invalid and answered with `validation-failed`; leave the filter out instead. `status` is one of `new`, `contacted`, `qualified`, `converted` and `disqualified`; `ownerId` is a UUID of any version, and any other value is answered with `validation-failed`.
 
 Lead representation:
 
@@ -135,7 +171,7 @@ What a request accepts:
 | `value` | Required: `amount` is an integer greater than zero, `currency` an active ISO 4217 code, as `estimatedValue` of a lead |
 | `reason` | Required, 1 to 500 characters |
 
-The filters of the list are combined with "and". A filter that is given empty (`?stage=`) is invalid and answered with `validation-failed`; leave the filter out instead. `stage` is one of `discovery`, `proposal`, `negotiation`, `won` and `lost`; `customerId` and `ownerId` are UUID v7, and any other value is answered with `validation-failed`. The list is paginated and sorted like every other.
+The filters of the list are combined with "and". A filter that is given empty (`?stage=`) is invalid and answered with `validation-failed`; leave the filter out instead. `stage` is one of `discovery`, `proposal`, `negotiation`, `won` and `lost`; `customerId` is a UUID v7 and `ownerId` a UUID of any version, and any other value is answered with `validation-failed`. The list is paginated and sorted like every other.
 
 The list is served from a search index that follows the deals asynchronously ([ADR 0030](adr/0030-deals-list-from-an-elasticsearch-projection.md)). A deal that was just opened, advanced, revalued, won or lost appears in the list, or shows its new state there, a moment after `/deals/{id}` does, normally within about a second and later while the platform is catching up. `/deals/{id}` always answers the current state; a client that has just acted on a deal reads it there. Items and `total` of one answer always agree with each other. What the client sees does not depend on where an answer came from: when the index cannot answer, and for a page that reaches past the first 10,000 matching deals (`(page - 1) * perPage + perPage` above 10,000) and lies inside the data, the list is read from the database instead, with the same shape, filters, order and `total`, and without the lag. A page that starts past the last matching deal is empty, and its `total` comes from the index, so it can lag like the rest of the list.
 
@@ -174,7 +210,7 @@ Deal representation. `leadId` is the lead the deal was converted from, `lossReas
 | --- | --- | --- |
 | GET | `/health` | Liveness and the state of the backing services; outside the versioned base path |
 
-`/health` is not part of the `Api` channel. It belongs to no module and is served from `Shared/UserInterface`.
+`/health` is not part of the `Api` channel and needs no token. It belongs to no module and is served from `Shared/UserInterface`.
 
 `/health` runs one check per backing service and reports them in a fixed order. Every answer is `application/json`, has the same shape and carries a `Cache-Control` header with the `no-store` directive:
 
@@ -185,7 +221,8 @@ Deal representation. `leadId` is the lead the deal was converted from, `lossReas
     "database": "ok",
     "redis": "ok",
     "elasticsearch": "ok",
-    "rabbitmq": "ok"
+    "rabbitmq": "ok",
+    "identity_provider": "ok"
   }
 }
 ```
@@ -196,6 +233,7 @@ Deal representation. `leadId` is the lead the deal was converted from, `lossReas
 | `redis` | Redis answers a ping | Optional | 1 second |
 | `elasticsearch` | The cluster reports its health and it is not red | Optional | 1 second |
 | `rabbitmq` | The broker completes the TLS handshake, answers the AMQP greeting and accepts a connection with the application's credentials | Optional | 1 second per step |
+| `identity_provider` | The provider's discovery document answers 200 and names the configured issuer (`OIDC_ISSUER`) as its `issuer` | Optional | 1 second |
 
 Every check is `ok` or `fail`. A check fails whether the service is unreachable, refuses the credentials, presents a certificate that cannot be verified or that does not name its host, or does not exist. The overall `status` follows from the kind of the checks that failed ([ADR 0015](adr/0015-health-reports-every-backing-service.md)):
 
@@ -205,9 +243,9 @@ Every check is `ok` or `fail`. A check fails whether the service is unreachable,
 | `degraded` | The required check passed and at least one optional check failed | 200 |
 | `fail` | The required check failed | 503 |
 
-The database is required because every use case needs it. The other three are optional because the API serves requests without them: a cache that cannot be reached degrades to misses, the list of deals is read from the database while Elasticsearch is away, and the outbox holds integration events while the broker is away.
+The database is required because every use case needs it. The other four are optional because the API serves requests without them: a cache that cannot be reached degrades to misses, the list of deals is read from the database while Elasticsearch is away, the outbox holds integration events while the broker is away, and the provider's keys stay cached for ten minutes, so tokens are still verified while the provider is away for a short time ([ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md)).
 
-A service that refuses the connection fails its check at once. One that does not respond at all is given up on after the time in the table, so the answer arrives within about six seconds even when no service responds. The RabbitMQ check awaits the broker's first answer on a plain socket before it opens the connection, because the extension's own handshake timeout is fixed at 12 seconds. A broker that answers the greeting and then hangs is not covered by the one-second bound. Each probe leaves a "client unexpectedly closed TCP connection" warning in the broker's log.
+A service that refuses the connection fails its check at once. One that does not respond at all is given up on after the time in the table, so the answer arrives within about seven seconds even when no service responds. The RabbitMQ check awaits the broker's first answer on a plain socket before it opens the connection, because the extension's own handshake timeout is fixed at 12 seconds. A broker that answers the greeting and then hangs is not covered by the one-second bound. Each probe leaves a "client unexpectedly closed TCP connection" warning in the broker's log.
 
 The `503` reports a state rather than a failed request, so it is not a problem details document, and no answer exposes internal details such as exception messages. The cause of a failed check is written to the log instead.
 
@@ -243,6 +281,7 @@ Validation errors add a `violations` array. `property` is the path of the value 
 | Status | When | Failure type |
 | --- | --- | --- |
 | 400 | The body is not JSON, or the identifier in the path is not a UUID v7 | None: the channel rejects the request before a command or query exists |
+| 401 | The request carries no access token, or one that is invalid or has expired; with `WWW-Authenticate` (see [Authentication](#authentication)) | None: the channel's firewall rejects the request before anything else but routing |
 | 404 | The resource does not exist | `NotFound` |
 | 404, 405 | No route has the path, or the route does not accept the method | None: routing |
 | 409 | The operation is not allowed in the resource's current state, a uniqueness conflict, or an optimistic-lock conflict | `Conflict` |

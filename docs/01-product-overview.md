@@ -29,7 +29,7 @@ A back-office CRM API for a small sales team. It tracks a potential customer fro
 
 ## Users
 
-One role: the sales representative. Every authenticated user may perform every operation. Authentication arrives in the last milestone; until then the API is open and the acting representative is passed explicitly where the process needs one.
+One role: the sales representative. Every authenticated user may perform every operation. Users authenticate with an identity provider and call the API with its access token; the token's subject identifies the representative ([ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md)). A representative the process needs, such as the owner a lead is assigned to, is still named explicitly in the request: who calls is not who owns.
 
 ## Scope
 
@@ -59,5 +59,6 @@ The scope is kept small so that every part of it can be built to a production st
 | Modules stay independent | Communication only through a module's `Contracts`, with integration events for every side effect; boundaries checked by Deptrac |
 | No lost or phantom events | Transactional outbox, a relay to the message broker, idempotent consumers |
 | Predictable API | One delivery channel that owns the conventions, RFC 9457 errors, generated OpenAPI description |
+| Only known users act | Every request to the API carries an access token of the identity provider, verified offline against its published keys |
 | Reproducible environment | Everything runs in Docker through one Makefile |
 | The running system can be understood | Structured logs, one trace from the HTTP request to the last consumer, metrics of every backing service, shown in Grafana on demand |
