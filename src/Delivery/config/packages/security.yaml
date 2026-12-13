@@ -1,0 +1,25 @@
+security:
+    providers:
+        representatives:
+            id: App\Delivery\Api\Security\RepresentativeProvider
+    firewalls:
+        api:
+            pattern: ^/api/v1(?:/|$)
+            stateless: true
+            provider: representatives
+            entry_point: App\Delivery\Api\Security\BearerChallenge
+            access_token:
+                token_extractors: header
+                failure_handler: App\Delivery\Api\Security\BearerChallenge
+                token_handler:
+                    oidc:
+                        claim: sub
+                        algorithms: [ES256]
+                        issuers: ['%env(OIDC_ISSUER)%']
+                        audience: '%env(OIDC_AUDIENCE)%'
+                        discovery:
+                            base_uri: '%env(OIDC_DISCOVERY_URL)%'
+                            cache:
+                                id: App\Delivery\Api\Security\FixedLifetimeCache
+    access_control:
+        - { path: ^/api/v1(?:/|$), roles: IS_AUTHENTICATED }

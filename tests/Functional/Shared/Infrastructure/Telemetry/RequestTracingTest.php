@@ -4,6 +4,8 @@ namespace App\Tests\Functional\Shared\Infrastructure\Telemetry;
 
 use App\Shared\Infrastructure\Telemetry\ActiveSpan;
 use App\Shared\Infrastructure\Telemetry\Http\RequestTracingSubscriber;
+use App\Tests\Support\Security\CachedKeys;
+use App\Tests\Support\Security\TestTokens;
 use App\Tests\Support\Telemetry\RecordedSpans;
 use App\Tests\Support\Telemetry\SpanRecorder;
 use OpenTelemetry\API\Trace\SpanKind;
@@ -140,6 +142,59 @@ final class RequestTracingTest extends WebTestCase
         self::assertSame([], $recorder->spans());
     }
 
+    public function test_the_subject_of_an_authenticated_request_is_the_user_of_its_server_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = self::createClient();
+        CachedKeys::clearThoseOfEarlierRuns($client->getContainer());
+        $this->subscribe($client, $recorder);
+
+        $client->request('GET', '/api/v1/leads', server: ['HTTP_AUTHORIZATION' => 'Bearer '.TestTokens::valid()]);
+
+        self::assertResponseStatusCodeSame(200);
+        $spans = $recorder->spans();
+        self::assertCount(1, $spans);
+        self::assertSame(TestTokens::REPRESENTATIVE, $spans[0]->getAttributes()->get('user.id'));
+    }
+
+    public function test_a_request_refused_for_its_token_has_no_user_on_its_server_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = self::createClient();
+        CachedKeys::clearThoseOfEarlierRuns($client->getContainer());
+        $this->subscribe($client, $recorder);
+
+        $client->request('GET', '/api/v1/leads', server: ['HTTP_AUTHORIZATION' => 'Bearer '.TestTokens::valid(['aud' => ['another-api']])]);
+
+        self::assertResponseStatusCodeSame(401);
+        $spans = $recorder->spans();
+        self::assertCount(1, $spans);
+        self::assertNull($spans[0]->getAttributes()->get('user.id'));
+    }
+
+    public function test_a_request_that_carries_no_token_has_no_user_on_its_server_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static fn (): Response => new Response('done'));
+
+        $client->request('GET', '/traced');
+
+        self::assertNull($recorder->spans()[0]->getAttributes()->get('user.id'));
+    }
+
+    public function test_the_token_of_a_request_is_in_no_attribute_of_its_span(): void
+    {
+        $recorder = SpanRecorder::create();
+        $client = self::createClient();
+        CachedKeys::clearThoseOfEarlierRuns($client->getContainer());
+        $this->subscribe($client, $recorder);
+        $token = TestTokens::valid();
+
+        $client->request('GET', '/api/v1/leads', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+
+        self::assertStringNotContainsString($token, RecordedSpans::everythingIn($recorder->spans()[0]));
+    }
+
     public function test_a_request_is_served_when_telemetry_is_off_and_no_collector_runs(): void
     {
         $client = self::createClient();
@@ -177,7 +232,7 @@ final class RequestTracingTest extends WebTestCase
 
     private function subscribe(KernelBrowser $client, SpanRecorder $recorder): void
     {
-        $subscriber = new RequestTracingSubscriber($recorder->tracer());
+        $subscriber = new RequestTracingSubscriber($recorder->tracer(), $client->getContainer()->get('security.token_storage'));
         $dispatcher = $this->dispatcher($client);
         $this->removeTheApplicationsOwnTracingSubscriber($dispatcher);
         $dispatcher->addListener(KernelEvents::REQUEST, $subscriber->onRequest(...), 4096);

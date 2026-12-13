@@ -7,6 +7,7 @@ use App\Shared\Infrastructure\Messaging\BrokerUrl;
 use App\Shared\Infrastructure\Redis\RedisConnectionFactory;
 use App\Shared\Infrastructure\Telemetry\HttpClient\TracingHttpClientFactory;
 use OpenTelemetry\API\Trace\NoopTracerProvider;
+use Symfony\Component\HttpClient\HttpClient;
 
 final class BackingServices
 {
@@ -123,5 +124,31 @@ final class BackingServices
         }
 
         return $errorCode;
+    }
+
+    public static function identityProviderUrl(): string
+    {
+        return self::url('OIDC_DISCOVERY_URL').'.well-known/openid-configuration';
+    }
+
+    public static function identityProviderAuthority(): string
+    {
+        return self::url('OIDC_CA_FILE');
+    }
+
+    public static function askIdentityProvider(string $url, string $caFile): int
+    {
+        return HttpClient::create(['cafile' => $caFile, 'timeout' => 3, 'max_duration' => 5, 'max_redirects' => 0])->request('GET', $url)->getStatusCode();
+    }
+
+    public static function identityProviderFailure(string $url, string $caFile): string
+    {
+        try {
+            self::askIdentityProvider($url, $caFile);
+        } catch (\Throwable $exception) {
+            return $exception::class.': '.$exception->getMessage();
+        }
+
+        throw new \LogicException('The request to the identity provider succeeded.');
     }
 }

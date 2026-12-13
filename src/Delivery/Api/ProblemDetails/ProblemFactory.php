@@ -82,6 +82,18 @@ final readonly class ProblemFactory
         );
     }
 
+    public function unauthorized(string $instance, string $detail): Problem
+    {
+        return new Problem(
+            type: self::NO_FAILURE_CODE,
+            title: Response::$statusTexts[Response::HTTP_UNAUTHORIZED],
+            status: Response::HTTP_UNAUTHORIZED,
+            instance: $instance,
+            detail: $detail,
+            violations: null,
+        );
+    }
+
     /**
      * @param non-empty-list<Violation> $violations
      */

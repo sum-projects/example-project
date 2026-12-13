@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Deals\Controller;
 use App\Delivery\Api\Deals\Request\ChangeDealValueRequest;
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\ProblemDetails\ProblemDetailsListener;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Sales\Contracts\Command\ChangeDealValue;
@@ -43,6 +44,7 @@ final readonly class ChangeDealValueController
     #[ProblemResponse(409, 'The deal is closed, or another request changed it first.')]
     #[ProblemResponse(415, 'The body is not declared as JSON.')]
     #[ProblemResponse(422, 'The value is missing or invalid, its currency is unknown, or it differs from the currency of the deal.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id, #[MapRequestPayload(acceptFormat: 'json')] ChangeDealValueRequest $request): JsonReply
     {
         $this->commandBus->dispatch(new ChangeDealValue(

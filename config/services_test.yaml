@@ -113,3 +113,19 @@ services:
     tests.elasticsearch_maintenance_client:
         alias: shared.elasticsearch.maintenance_client
         public: true
+
+    # The framework's HTTP client, which only the OIDC discovery of the Api channel uses (ADR 0034), answers
+    # the discovery document and a key set made of the realm's real keys and the test key.
+    App\Tests\Fixture\Security\TestIdentityProvider:
+        arguments:
+            $issuer: '%env(OIDC_ISSUER)%'
+            $discoveryUrl: '%env(OIDC_DISCOVERY_URL)%'
+            $authorityFile: '%env(OIDC_CA_FILE)%'
+
+    http_client:
+        alias: App\Tests\Fixture\Security\TestIdentityProvider
+
+    # The keys the token handler cached, which a test that changes them clears.
+    tests.oidc_discovery_cache:
+        alias: cache.api.oidc_discovery
+        public: true

@@ -7,6 +7,7 @@ use App\Customers\Contracts\Query\ListCustomers;
 use App\Delivery\Api\Customers\Request\ListCustomersRequest;
 use App\Delivery\Api\Customers\Response\CustomerListResponse;
 use App\Delivery\Api\OpenApi\ProblemResponse;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Shared\Application\QueryBus;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -29,6 +30,7 @@ final readonly class ListCustomersController
         content: new OA\JsonContent(ref: new Model(type: CustomerListResponse::class)),
     )]
     #[ProblemResponse(422, 'The filter or the paging is invalid.')]
+    #[UnauthorizedResponse]
     public function __invoke(#[MapQueryString] ListCustomersRequest $request = new ListCustomersRequest()): CustomerListResponse
     {
         $list = $this->queryBus->ask(

@@ -1,8 +1,10 @@
 .DEFAULT_GOAL := help
-.PHONY: help credentials up up-observability compose-check down logs sh install migrate migration messaging-setup search-setup deals-reindex test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz prod-check infection audit qa
+.PHONY: help credentials token keycloak-import up up-observability compose-check down logs sh install migrate migration messaging-setup search-setup deals-reindex test-db cs cs-fix stan deptrac rector rector-fix test test-unit test-integration test-functional api-fuzz prod-check infection audit qa
 
 MAKEFLAGS += --no-print-directory
 PHP := docker compose exec php
+# The one channel test that asks Keycloak for a real token needs the client's secret, passed by name.
+PHP_TESTS := docker compose exec -e KEYCLOAK_TOOLS_CLIENT_SECRET php
 
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
@@ -11,7 +13,16 @@ export HOST_GID := $(shell id -g)
 # included, so make creates it before it reads the rest, and exported, so every docker compose below
 # interpolates the values (compose.yaml fails without them).
 CREDENTIALS_FILE := docker/local/credentials.env
-CREDENTIAL_NAMES := DATABASE_ADMIN_PASSWORD DATABASE_PASSWORD DATABASE_MONITOR_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD ELASTICSEARCH_PASSWORD
+CREDENTIAL_NAMES := DATABASE_ADMIN_PASSWORD DATABASE_PASSWORD DATABASE_MONITOR_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD ELASTICSEARCH_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DATABASE_PASSWORD KEYCLOAK_TOOLS_CLIENT_SECRET
+
+# A clone made before a name existed gets a value for it, as soon as make reads this file; the values
+# it already has stay. A new database credential needs the init script of the database to run again.
+$(shell test -f $(CREDENTIALS_FILE) && { umask 077; for name in $(CREDENTIAL_NAMES); do \
+	grep -q "^$$name=" $(CREDENTIALS_FILE) || { \
+		printf '%s=%s\n' "$$name" "$$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" >> $(CREDENTIALS_FILE); \
+		echo "make: added $$name to $(CREDENTIALS_FILE)" >&2; \
+	}; \
+done; })
 
 $(CREDENTIALS_FILE):
 	@mkdir -p $(dir $@)
@@ -114,16 +125,16 @@ rector-fix: ## Apply Rector changes
 	$(PHP) vendor/bin/rector process --no-progress-bar
 
 test: test-db ## Run all test suites (FILTER=name, FILE=path)
-	$(PHP) vendor/bin/phpunit $(if $(FILTER),--filter '$(FILTER)') $(FILE)
+	$(PHP_TESTS) vendor/bin/phpunit $(if $(FILTER),--filter '$(FILTER)') $(FILE)
 
 test-unit: ## Run the unit suite
-	$(PHP) vendor/bin/phpunit --testsuite unit
+	$(PHP_TESTS) vendor/bin/phpunit --testsuite unit
 
 test-integration: test-db ## Run the integration suite
-	$(PHP) vendor/bin/phpunit --testsuite integration
+	$(PHP_TESTS) vendor/bin/phpunit --testsuite integration
 
 test-functional: test-db ## Run the functional suite
-	$(PHP) vendor/bin/phpunit --testsuite functional
+	$(PHP_TESTS) vendor/bin/phpunit --testsuite functional
 
 # Tests run against app_test, whose schema comes from the same migrations.
 test-db:
@@ -145,13 +156,47 @@ test -n "$$php_container" || { echo 'The php container is not running; start the
 endef
 CADDY_ROOT := /data/caddy/pki/authorities/local/root.crt
 
+# A token of the machine client crm-tools for the API's scope, requested inside the php container from
+# the provider's own address and verified against the stack's authority. The secret goes to curl on
+# its standard input, never into an argument (ADR 0034).
+define REQUEST_TOKEN
+printf 'user = "crm-tools:%s"\n' "$$KEYCLOAK_TOOLS_CLIENT_SECRET" \
+	| docker compose exec -T php sh -c 'curl -sf --max-time 10 --cacert "$$OIDC_CA_FILE" --config - --data grant_type=client_credentials --data scope=crm-api "$${OIDC_DISCOVERY_URL}protocol/openid-connect/token"' \
+	| sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'
+endef
+
+token: ## Print an access token of the client crm-tools (curl -H "Authorization: Bearer $(make -s token)" ...)
+	@set -eu; \
+	$(REQUIRE_PHP_CONTAINER); \
+	token=$$($(REQUEST_TOKEN)); \
+	test -n "$$token" || { echo 'token: Keycloak issued no token; is the stack up (make up) and the realm imported?' >&2; exit 1; }; \
+	printf '%s\n' "$$token"
+
+keycloak-import: ## Replace the realm crm from docker/keycloak/realm/crm.json and make the API fetch the keys again
+	docker compose stop keycloak
+	docker compose run --rm --no-deps --entrypoint /opt/keycloak/bin/kc.sh keycloak import --file /opt/keycloak/data/import/crm.json --override true
+	@$(WITH_REVISIONS) docker compose up --detach --wait --no-deps keycloak
+	$(PHP) bin/console cache:pool:clear cache.api.oidc_discovery --env=dev
+
 api-fuzz: ## Fuzz the Api channel from its OpenAPI description against the running stack
 	@set -eu; \
 	$(REQUIRE_PHP_CONTAINER); \
 	volume=$$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' $(PHP_CONTAINER)); \
 	test -n "$$volume" || { echo 'api-fuzz: the php container has no volume at /data; is the stack up (make up)?'; exit 1; }; \
+	credentials=$$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/run/credentials"}}{{.Name}}{{end}}{{end}}' $(PHP_CONTAINER)); \
+	test -n "$$credentials" || { echo 'api-fuzz: the php container has no credentials volume; is the stack up (make up)?'; exit 1; }; \
+	token=$$($(REQUEST_TOKEN)); \
+	test -n "$$token" || { echo 'api-fuzz: Keycloak issued no token for crm-tools'; exit 1; }; \
+	answer=$$(printf 'header = "Authorization: Bearer %s"\n' "$$token" | docker compose exec -T php curl -s --cacert $(CADDY_ROOT) -o /dev/null -w '%{http_code}' --config - https://localhost/api/v1/leads); \
+	test "$$answer" = 200 || { echo "api-fuzz: GET /api/v1/leads answered $$answer with a token of crm-tools, not 200"; exit 1; }; \
 	owner=$$(docker exec $(PHP_CONTAINER) id -u); \
-	docker run --rm --user "$$owner" --workdir /tmp --network container:$(PHP_CONTAINER) --volume "$$volume:/data:ro" $(SCHEMATHESIS_IMAGE) run https://localhost/api/doc.json \
+	docker run --rm --user "$$owner" --workdir /tmp --network container:$(PHP_CONTAINER) \
+		--volume "$$volume:/data:ro" \
+		--mount "type=volume,source=$$credentials,target=/run/credentials,readonly,volume-subpath=public" \
+		--volume "$(CURDIR)/docker/schemathesis:/hooks:ro" \
+		--env SCHEMATHESIS_HOOKS=/hooks/hooks.py --env KEYCLOAK_TOOLS_CLIENT_SECRET \
+		--env OIDC_CA_FILE=/run/credentials/tls/ca.crt --env OIDC_DISCOVERY_URL=https://keycloak:8443/realms/crm/ \
+		$(SCHEMATHESIS_IMAGE) run https://localhost/api/doc.json \
 		--tls-verify $(CADDY_ROOT) --checks all --exclude-checks positive_data_acceptance --max-examples 50 --no-color
 
 # The production image is built from the same sources and started beside the running stack, with the
@@ -161,7 +206,7 @@ api-fuzz: ## Fuzz the Api channel from its OpenAPI description against the runni
 # /health with every backing service ok. The container is removed however the check ends.
 PROD_IMAGE := crm-api:prod-check
 PROD_CONTAINER := crm-prod-check
-PROD_SETTINGS := DATABASE_URL RABBITMQ_URL REDIS_URL ELASTICSEARCH_URL ELASTICSEARCH_CA_FILE OTEL_SDK_DISABLED OTEL_EXPORTER_OTLP_ENDPOINT
+PROD_SETTINGS := DATABASE_URL RABBITMQ_URL REDIS_URL ELASTICSEARCH_URL ELASTICSEARCH_CA_FILE OTEL_SDK_DISABLED OTEL_EXPORTER_OTLP_ENDPOINT OIDC_ISSUER OIDC_AUDIENCE OIDC_DISCOVERY_URL OIDC_CA_FILE
 
 define PROD_IMAGE_IS_CLEAN
 test "$$(id -u)" != 0 && command -v curl > /dev/null \
@@ -193,12 +238,24 @@ prod-check: ## Build the production image, check it holds no development default
 		--env-file "$$settings" $(PROD_IMAGE) > /dev/null; \
 	for attempt in $$(seq 30); do \
 		answer=$$(docker exec $(PROD_CONTAINER) curl -s -w ' HTTP %{http_code}' http://localhost/health 2> /dev/null); \
-		case "$$answer" in *'"status":"ok"'*' HTTP 200') echo "prod-check: $$answer"; exit 0;; esac; \
+		case "$$answer" in *'"status":"ok"'*' HTTP 200') healthy=yes; break;; esac; \
 		sleep 1; \
 	done; \
-	echo "prod-check: /health answered: $$answer"; \
-	docker logs --tail 50 $(PROD_CONTAINER); \
-	exit 1
+	if [ "$${healthy:-no}" != yes ]; then \
+		echo "prod-check: /health answered: $$answer"; \
+		docker logs --tail 50 $(PROD_CONTAINER); \
+		exit 1; \
+	fi; \
+	echo "prod-check: $$answer"; \
+	challenge=$$(docker exec $(PROD_CONTAINER) curl -s -i http://localhost/api/v1/leads | tr -d '\r'); \
+	for expected in 'HTTP/1.1 401' 'content-type: application/problem+json' 'www-authenticate: Bearer'; do \
+		printf '%s' "$$challenge" | grep -qi "^$$expected" || { echo "prod-check: without a token, GET /api/v1/leads did not answer with '$$expected':"; echo "$$challenge"; docker logs --tail 50 $(PROD_CONTAINER); exit 1; }; \
+	done; \
+	token=$$($(REQUEST_TOKEN)); \
+	test -n "$$token" || { echo 'prod-check: Keycloak issued no token for crm-tools'; exit 1; }; \
+	authenticated=$$(printf 'header = "Authorization: Bearer %s"\n' "$$token" | docker exec -i $(PROD_CONTAINER) curl -s -o /dev/null -w '%{http_code}' --config - http://localhost/api/v1/leads); \
+	test "$$authenticated" = 200 || { echo "prod-check: with a token of crm-tools, GET /api/v1/leads answered $$authenticated, not 200"; docker logs --tail 50 $(PROD_CONTAINER); exit 1; }; \
+	echo 'prod-check: GET /api/v1/leads answers 401 without a token and 200 with one'
 
 infection: ## Run mutation testing on Domain and Application
 	docker compose exec -e XDEBUG_MODE=coverage php vendor/bin/infection --threads=max --no-progress --show-mutations --with-uncovered

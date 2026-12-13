@@ -123,16 +123,16 @@ final class ApiConventionsTest extends ApiTestCase
         self::assertSame('The identifier in the path is not a UUID v7.', $this->problem(400)['detail']);
     }
 
-    public function test_an_identifier_in_the_body_that_is_no_uuid_v7_is_a_422_and_not_a_400(): void
+    public function test_an_owner_in_the_body_that_is_no_uuid_is_a_422_and_not_a_400(): void
     {
         $id = $this->captured();
 
-        $this->request('POST', '/api/v1/leads/'.$id.'/assign', ['ownerId' => '0b3d2c9e-4d5a-4b0e-8c1d-9a7e6f5d4c3b']);
+        $this->request('POST', '/api/v1/leads/'.$id.'/assign', ['ownerId' => 'someone']);
 
         self::assertSame(['ownerId'], self::violatedProperties($this->problem(422)));
     }
 
-    public function test_an_identifier_in_a_filter_that_is_no_uuid_v7_is_a_422_and_not_a_400(): void
+    public function test_an_owner_in_a_filter_that_is_no_uuid_is_a_422_and_not_a_400(): void
     {
         $this->request('GET', '/api/v1/leads?ownerId=someone');
 

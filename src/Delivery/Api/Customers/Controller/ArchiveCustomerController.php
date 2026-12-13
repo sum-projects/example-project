@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Customers\Controller;
 use App\Customers\Contracts\Command\ArchiveCustomer;
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Shared\Application\CommandBus;
 use App\Shared\UserInterface\Http\Response\JsonReply;
@@ -26,6 +27,7 @@ final readonly class ArchiveCustomerController
     #[ProblemResponse(400, 'The identifier in the path is not a UUID v7.')]
     #[ProblemResponse(404, 'No customer has this identifier.')]
     #[ProblemResponse(409, 'The customer is already archived, or another request changed it first.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id): JsonReply
     {
         $this->commandBus->dispatch(new ArchiveCustomer($id->value));

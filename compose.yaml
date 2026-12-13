@@ -7,6 +7,10 @@ x-app-environment: &app-environment
   REDIS_URL: rediss://app:${REDIS_PASSWORD:?run docker compose through make}@redis:6379?ssl[cafile]=/run/credentials/tls/ca.crt
   ELASTICSEARCH_URL: https://app:${ELASTICSEARCH_PASSWORD:?run docker compose through make}@elasticsearch:9200
   ELASTICSEARCH_CA_FILE: /run/credentials/tls/ca.crt
+  OIDC_ISSUER: https://localhost:${KEYCLOAK_PORT:-8443}/realms/crm
+  OIDC_AUDIENCE: crm-api
+  OIDC_DISCOVERY_URL: https://keycloak:8443/realms/crm/
+  OIDC_CA_FILE: /run/credentials/tls/ca.crt
   OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
   OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
 
@@ -178,6 +182,7 @@ services:
       DATABASE_ADMIN_PASSWORD: ${DATABASE_ADMIN_PASSWORD:?run docker compose through make}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?run docker compose through make}
       DATABASE_MONITOR_PASSWORD: ${DATABASE_MONITOR_PASSWORD:?run docker compose through make}
+      KEYCLOAK_DATABASE_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?run docker compose through make}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?run docker compose through make}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?run docker compose through make}
       ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:?run docker compose through make}
@@ -357,6 +362,55 @@ services:
       timeout: 5s
       retries: 10
       start_period: 40s
+
+  # The identity provider of the development stack and CI (ADR 0034): HTTPS only, its state in the
+  # database `keycloak`, the realm `crm` imported on the first start. A deployment brings its own.
+  keycloak:
+    # A new certificate or credential file changes this, so that `make up` recreates the service.
+    labels:
+      credentials.revision: ${KEYCLOAK_REVISION:-}
+    build:
+      context: docker/keycloak
+    command: ["start", "--optimized", "--import-realm"]
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      # The same value as at build, so that `kc.sh import` does not rebuild the server for another database.
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak?sslmode=verify-full&sslrootcert=/run/credentials/tls/ca.crt
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?run docker compose through make}
+      # The frontend URL, which is the issuer of every token. The backchannel (keys, token endpoint)
+      # follows the address a request came to, so a container uses https://keycloak:8443.
+      KC_HOSTNAME: https://localhost:${KEYCLOAK_PORT:-8443}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "false"
+      KC_HTTPS_CERTIFICATE_FILE: /run/credentials/tls/keycloak.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /run/credentials/tls/keycloak.key
+      KC_HTTPS_PROTOCOLS: TLSv1.3
+      KC_HEALTH_ENABLED: "true"
+      # Created on the first start of an empty database; later changes of the password do nothing.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run docker compose through make}
+      # Filled into the realm file's placeholder when the realm is imported.
+      KEYCLOAK_TOOLS_CLIENT_SECRET: ${KEYCLOAK_TOOLS_CLIENT_SECRET:?run docker compose through make}
+    volumes:
+      - ./docker/keycloak/realm/crm.json:/opt/keycloak/data/import/crm.json:ro
+      - type: volume
+        source: credentials
+        target: /run/credentials
+        read_only: true
+        volume:
+          subpath: keycloak
+    # Readiness on the management port, over TLS: it answers only once the database migrations and the
+    # realm import have finished. curl comes from the image's ubi9 build stage.
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "--cacert", "/run/credentials/tls/ca.crt", "https://localhost:9000/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
 
   # ---- Profile "observability": make up-observability -------------------------
   # Development only. Nothing here keeps data: no service has a volume, so everything is gone when the containers are removed.

@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Deals\Controller;
 use App\Delivery\Api\Deals\Request\ListDealsRequest;
 use App\Delivery\Api\Deals\Response\DealListResponse;
 use App\Delivery\Api\OpenApi\ProblemResponse;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Sales\Contracts\Query\DealList;
 use App\Sales\Contracts\Query\ListDeals;
 use App\Shared\Application\QueryBus;
@@ -29,6 +30,7 @@ final readonly class ListDealsController
         content: new OA\JsonContent(ref: new Model(type: DealListResponse::class)),
     )]
     #[ProblemResponse(422, 'A filter or the paging is invalid.')]
+    #[UnauthorizedResponse]
     public function __invoke(#[MapQueryString] ListDealsRequest $request = new ListDealsRequest()): DealListResponse
     {
         $list = $this->queryBus->ask(

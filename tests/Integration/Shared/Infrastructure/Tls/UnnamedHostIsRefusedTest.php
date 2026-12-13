@@ -45,4 +45,13 @@ final class UnnamedHostIsRefusedTest extends TestCase
         self::assertStringContainsString('Psr18NetworkException', $failure);
         self::assertStringContainsString('no alternative certificate subject name matches', $failure);
     }
+
+    public function test_keycloak_is_refused_when_reached_by_an_address_its_certificate_does_not_carry(): void
+    {
+        $url = str_replace('//keycloak:', '//'.BackingServices::addressOf('keycloak').':', BackingServices::identityProviderUrl());
+
+        $failure = BackingServices::identityProviderFailure($url, BackingServices::identityProviderAuthority());
+
+        self::assertStringContainsString('no alternative certificate subject name matches', $failure);
+    }
 }

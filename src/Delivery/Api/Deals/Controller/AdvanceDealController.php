@@ -4,6 +4,7 @@ namespace App\Delivery\Api\Deals\Controller;
 
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Sales\Contracts\Command\AdvanceDeal;
 use App\Shared\Application\CommandBus;
@@ -26,6 +27,7 @@ final readonly class AdvanceDealController
     #[ProblemResponse(400, 'The identifier in the path is not a UUID v7.')]
     #[ProblemResponse(404, 'No deal has this identifier.')]
     #[ProblemResponse(409, 'The deal is closed or already in negotiation, or another request changed it first.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id): JsonReply
     {
         $this->commandBus->dispatch(new AdvanceDeal($id->value));

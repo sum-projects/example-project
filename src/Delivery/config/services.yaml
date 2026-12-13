@@ -14,6 +14,7 @@ services:
             - '../Api/*/Response/'
             - '../Api/OpenApi/'
             - '../Api/ProblemDetails/Problem.php'
+            - '../Api/Security/AuthenticatedRepresentative.php'
             - '../Api/Resource/ResourceId.php'
             - '../Api/Resource/CreatedResourceResponse.php'
 
@@ -22,3 +23,10 @@ services:
         autoconfigure: false
         tags:
             - { name: controller.argument_value_resolver, priority: 150 }
+
+    # The token handler keeps the keys for as long as the provider's headers say, or an hour when they
+    # say nothing, which Keycloak does not. The rotation procedure counts on ten minutes (ADR 0034).
+    App\Delivery\Api\Security\FixedLifetimeCache:
+        arguments:
+            $pool: '@cache.api.oidc_discovery'
+            $lifetimeSeconds: 600

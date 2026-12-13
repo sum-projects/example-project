@@ -11,10 +11,12 @@ use OpenTelemetry\API\Trace\TracerInterface;
 use OpenTelemetry\Context\ScopeInterface;
 use OpenTelemetry\SemConv\Attributes\HttpAttributes;
 use OpenTelemetry\SemConv\Attributes\UrlAttributes;
+use OpenTelemetry\SemConv\Incubating\Attributes\UserIncubatingAttributes;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 final readonly class RequestTracingSubscriber
 {
@@ -23,8 +25,10 @@ final readonly class RequestTracingSubscriber
 
     private const string UNTRACED_PATH = '/health';
 
-    public function __construct(private TracerInterface $tracer)
-    {
+    public function __construct(
+        private TracerInterface $tracer,
+        private TokenStorageInterface $tokens,
+    ) {
     }
 
     #[\Symfony\Component\EventDispatcher\Attribute\AsEventListener(event: KernelEvents::REQUEST, priority: 4096)]
@@ -78,6 +82,11 @@ final readonly class RequestTracingSubscriber
         $span->setAttribute(HttpAttributes::HTTP_RESPONSE_STATUS_CODE, $status);
         if ($status >= 500) {
             $span->setStatus(StatusCode::STATUS_ERROR);
+        }
+
+        $user = $this->tokens->getToken()?->getUser();
+        if (null !== $user) {
+            $span->setAttribute(UserIncubatingAttributes::USER_ID, $user->getUserIdentifier());
         }
 
         $scope->detach();

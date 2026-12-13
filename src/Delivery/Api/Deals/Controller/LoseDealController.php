@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Deals\Controller;
 use App\Delivery\Api\Deals\Request\LoseDealRequest;
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Sales\Contracts\Command\LoseDeal;
 use App\Shared\Application\CommandBus;
@@ -30,6 +31,7 @@ final readonly class LoseDealController
     #[ProblemResponse(409, 'The deal is closed, or another request changed it first.')]
     #[ProblemResponse(415, 'The body is not declared as JSON.')]
     #[ProblemResponse(422, 'The reason is missing or invalid.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id, #[MapRequestPayload(acceptFormat: 'json')] LoseDealRequest $request): JsonReply
     {
         $this->commandBus->dispatch(new LoseDeal($id->value, $request->reason));

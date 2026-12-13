@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Leads\Controller;
 use App\Delivery\Api\Leads\Request\DisqualifyLeadRequest;
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Leads\Contracts\Command\DisqualifyLead;
 use App\Shared\Application\CommandBus;
@@ -30,6 +31,7 @@ final readonly class DisqualifyLeadController
     #[ProblemResponse(409, 'The lead is closed, or another request changed it first.')]
     #[ProblemResponse(415, 'The body is not declared as JSON.')]
     #[ProblemResponse(422, 'The reason is missing or invalid.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id, #[MapRequestPayload(acceptFormat: 'json')] DisqualifyLeadRequest $request): JsonReply
     {
         $this->commandBus->dispatch(new DisqualifyLead($id->value, $request->reason));
