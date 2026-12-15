@@ -4,6 +4,7 @@ namespace App\Delivery\Api\Leads\Controller;
 
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Leads\Contracts\Command\MarkLeadContacted;
 use App\Shared\Application\CommandBus;
@@ -26,6 +27,7 @@ final readonly class MarkLeadContactedController
     #[ProblemResponse(400, 'The identifier in the path is not a UUID v7.')]
     #[ProblemResponse(404, 'No lead has this identifier.')]
     #[ProblemResponse(409, 'The lead is not new or has no owner, or another request changed it first.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id): JsonReply
     {
         $this->commandBus->dispatch(new MarkLeadContacted($id->value));

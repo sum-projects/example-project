@@ -4,7 +4,7 @@
 #
 # The volume holds one directory per consumer, and each consumer mounts only its own (compose
 # `subpath`): `public` (the authority's certificate, for the application and the collector) and one
-# for each of database, rabbitmq, redis and elasticsearch. No file permission has to keep a private
+# for each of database, rabbitmq, redis, elasticsearch and keycloak. No file permission has to keep a private
 # key from the application, because the application never has it mounted. The authority's key is in
 # a volume of its own that no service mounts.
 set -eu
@@ -13,7 +13,7 @@ credentials=/run/credentials
 authority=/run/credentials-ca
 host=/opt/host
 
-for name in DATABASE_ADMIN_PASSWORD DATABASE_PASSWORD DATABASE_MONITOR_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD ELASTICSEARCH_PASSWORD HOST_UID HOST_GID; do
+for name in DATABASE_ADMIN_PASSWORD DATABASE_PASSWORD DATABASE_MONITOR_PASSWORD KEYCLOAK_DATABASE_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD ELASTICSEARCH_PASSWORD HOST_UID HOST_GID; do
     eval "value=\${$name:-}"
     [ -n "$value" ] || { echo "credentials: $name is empty; run this through make" >&2; exit 1; }
 done
@@ -115,13 +115,16 @@ issue_certificate database serverAuth 70
 issue_certificate rabbitmq serverAuth 101
 issue_certificate redis serverAuth 1000
 issue_certificate elasticsearch serverAuth,clientAuth 0
+# Keycloak's user is in group 0 as well.
+issue_certificate keycloak serverAuth 0
 
-# The image reads the superuser's password from a file, and the init script the two roles' passwords.
-for role in admin app monitor; do
+# The image reads the superuser's password from a file, and the init script the other roles' passwords.
+for role in admin app monitor keycloak; do
     case $role in
         admin) password=$DATABASE_ADMIN_PASSWORD ;;
         app) password=$DATABASE_PASSWORD ;;
         monitor) password=$DATABASE_MONITOR_PASSWORD ;;
+        keycloak) password=$KEYCLOAK_DATABASE_PASSWORD ;;
     esac
     printf '%s' "$password" > "$credentials/database/${role}_password"
     render "$credentials/database/${role}_password" 70
@@ -170,6 +173,7 @@ revision_of() {
     printf 'RABBITMQ_REVISION=%s\n' "$(revision_of rabbitmq)"
     printf 'REDIS_REVISION=%s\n' "$(revision_of redis)"
     printf 'ELASTICSEARCH_REVISION=%s\n' "$(revision_of elasticsearch)"
+    printf 'KEYCLOAK_REVISION=%s\n' "$(revision_of keycloak)"
 } > "$host/revisions.env"
 chown "$HOST_UID:$HOST_GID" "$host/revisions.env"
 chmod 0600 "$host/revisions.env"

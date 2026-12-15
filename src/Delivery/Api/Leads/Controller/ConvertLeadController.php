@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Leads\Controller;
 use App\Delivery\Api\Leads\Response\LeadConversionResponse;
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Leads\Contracts\Command\ConvertLead;
 use App\Shared\Application\CommandBus;
@@ -39,6 +40,7 @@ final readonly class ConvertLeadController
     #[ProblemResponse(400, 'The identifier in the path is not a UUID v7.')]
     #[ProblemResponse(404, 'No lead has this identifier.')]
     #[ProblemResponse(409, 'The lead is not qualified, or another request changed it first.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id): JsonReply
     {
         $conversion = LeadConversionResponse::of(

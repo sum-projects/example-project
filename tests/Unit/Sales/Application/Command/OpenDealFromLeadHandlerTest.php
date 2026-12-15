@@ -128,7 +128,7 @@ final class OpenDealFromLeadHandlerTest extends TestCase
         yield 'a deal identifier that is not a UUID v7' => [self::opening(dealId: 'deal'), InvalidIdentifier::class];
         yield 'a customer identifier that is not a UUID v7' => [self::opening(customerId: 'customer'), InvalidIdentifier::class];
         yield 'a lead identifier that is not a UUID v7' => [self::opening(leadId: 'lead'), InvalidIdentifier::class];
-        yield 'an owner identifier that is not a UUID v7' => [self::opening(ownerId: 'owner'), InvalidIdentifier::class];
+        yield 'an owner identifier that is not a UUID' => [self::opening(ownerId: 'owner'), InvalidIdentifier::class];
         yield 'an empty company' => [self::opening(companyName: ' '), InvalidDealTitle::class];
         yield 'an empty first name' => [self::opening(companyName: null, firstName: ''), InvalidDealTitle::class];
         yield 'an empty last name' => [self::opening(companyName: null, lastName: "\t"), InvalidDealTitle::class];

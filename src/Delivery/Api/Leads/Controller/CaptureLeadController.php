@@ -4,6 +4,7 @@ namespace App\Delivery\Api\Leads\Controller;
 
 use App\Delivery\Api\Leads\Request\CaptureLeadRequest;
 use App\Delivery\Api\OpenApi\ProblemResponse;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\Resource\CreatedResourceResponse;
 use App\Leads\Contracts\Command\CaptureLead;
 use App\Shared\Application\CommandBus;
@@ -38,6 +39,7 @@ final readonly class CaptureLeadController
     #[ProblemResponse(409, 'An open lead already has this email address.')]
     #[ProblemResponse(415, 'The body is not declared as JSON.')]
     #[ProblemResponse(422, 'A value is missing, of the wrong type or invalid.')]
+    #[UnauthorizedResponse]
     public function __invoke(#[MapRequestPayload(acceptFormat: 'json')] CaptureLeadRequest $request): JsonReply
     {
         $leadId = $this->uuidFactory->create();

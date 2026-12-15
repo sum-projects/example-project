@@ -31,4 +31,9 @@ final class VerifiedConnectionTest extends TestCase
     {
         BackingServices::askSearch(BackingServices::url('ELASTICSEARCH_URL'), BackingServices::authorityFile());
     }
+
+    public function test_keycloak_answers_a_verified_request(): void
+    {
+        self::assertSame(200, BackingServices::askIdentityProvider(BackingServices::identityProviderUrl(), BackingServices::identityProviderAuthority()));
+    }
 }

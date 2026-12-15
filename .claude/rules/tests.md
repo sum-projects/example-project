@@ -15,6 +15,7 @@ Digest for these paths. The binding text is `docs/06-quality-standards.md` ("Tes
 - Elasticsearch is real, under the alias `crm_test_sales_deals`. A test that uses an index recreates it before it starts, because deleted documents leave version tombstones, and refreshes it before it reads. A list served by a projection is fed by handing `DealProjectionDue` to the event bus as received from `sales`.
 - **Functional, module:** dispatch the commands and queries from the module's `Contracts` on the bus, without HTTP. This is where a module's behaviour is proven.
 - **Functional, channel:** thin. One happy path and the main error path per endpoint: routing, status, headers, body shape, problem details. Business rules are not re-tested here.
+- `ApiTestCase` sends a token signed by `tests/Support/Security/TestTokens` with every request unless the test asks for none. In the `test` environment the discovery transport is the fixture `TestIdentityProvider` (`config/services_test.yaml`). Only one test asks Keycloak for a real token, with the real clock (`self::mockTime(false)`); the client secret reaches PHPUnit through `make test` (ADR 0034).
 - Name tests after behaviour: `test_a_lead_without_owner_cannot_be_marked_contacted`.
 - Build data with builders or object mothers. Mock only ports at the edge of the system; never a domain object.
 - Never weaken an assertion or skip a test to get a suite green. A failing test that shows a defect in `src/` is a result to report.

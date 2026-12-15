@@ -2,7 +2,7 @@
 
 namespace App\Delivery\Api\Leads\Request;
 
-use App\Delivery\Api\OpenApi\UuidV7;
+use App\Delivery\Api\OpenApi\Uuid;
 use OpenApi\Attributes as OA;
 
 final readonly class ListLeadsRequest
@@ -10,7 +10,7 @@ final readonly class ListLeadsRequest
     public function __construct(
         #[OA\Property(enum: ['new', 'contacted', 'qualified', 'converted', 'disqualified'])]
         public ?string $status = null,
-        #[OA\Property(format: 'uuid', pattern: UuidV7::PATTERN)]
+        #[OA\Property(format: 'uuid', pattern: Uuid::PATTERN)]
         public ?string $ownerId = null,
         #[OA\Property(enum: ['website', 'referral', 'event', 'cold_call', 'other'])]
         public ?string $source = null,

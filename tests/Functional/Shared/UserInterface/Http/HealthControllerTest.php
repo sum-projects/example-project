@@ -21,7 +21,7 @@ final class HealthControllerTest extends WebTestCase
         self::assertSame('application/json', $response->headers->get('Content-Type'));
         self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
         self::assertSame(
-            '{"status":"ok","checks":{"database":"ok","redis":"ok","elasticsearch":"ok","rabbitmq":"ok"}}',
+            '{"status":"ok","checks":{"database":"ok","redis":"ok","elasticsearch":"ok","rabbitmq":"ok","identity_provider":"ok"}}',
             $response->getContent(),
         );
     }
@@ -50,15 +50,19 @@ final class HealthControllerTest extends WebTestCase
     {
         yield 'redis' => [
             'REDIS_URL',
-            '{"status":"degraded","checks":{"database":"ok","redis":"fail","elasticsearch":"ok","rabbitmq":"ok"}}',
+            '{"status":"degraded","checks":{"database":"ok","redis":"fail","elasticsearch":"ok","rabbitmq":"ok","identity_provider":"ok"}}',
         ];
         yield 'elasticsearch' => [
             'ELASTICSEARCH_URL',
-            '{"status":"degraded","checks":{"database":"ok","redis":"ok","elasticsearch":"fail","rabbitmq":"ok"}}',
+            '{"status":"degraded","checks":{"database":"ok","redis":"ok","elasticsearch":"fail","rabbitmq":"ok","identity_provider":"ok"}}',
         ];
         yield 'rabbitmq' => [
             'RABBITMQ_URL',
-            '{"status":"degraded","checks":{"database":"ok","redis":"ok","elasticsearch":"ok","rabbitmq":"fail"}}',
+            '{"status":"degraded","checks":{"database":"ok","redis":"ok","elasticsearch":"ok","rabbitmq":"fail","identity_provider":"ok"}}',
+        ];
+        yield 'identity provider' => [
+            'OIDC_DISCOVERY_URL',
+            '{"status":"degraded","checks":{"database":"ok","redis":"ok","elasticsearch":"ok","rabbitmq":"ok","identity_provider":"fail"}}',
         ];
     }
 
@@ -74,7 +78,7 @@ final class HealthControllerTest extends WebTestCase
         self::assertSame('application/json', $response->headers->get('Content-Type'));
         self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
         self::assertSame(
-            '{"status":"fail","checks":{"database":"fail","redis":"ok","elasticsearch":"ok","rabbitmq":"ok"}}',
+            '{"status":"fail","checks":{"database":"fail","redis":"ok","elasticsearch":"ok","rabbitmq":"ok","identity_provider":"ok"}}',
             $response->getContent(),
         );
     }
@@ -85,6 +89,7 @@ final class HealthControllerTest extends WebTestCase
         $this->pointAtClosedPort('REDIS_URL');
         $this->pointAtClosedPort('ELASTICSEARCH_URL');
         $this->pointAtClosedPort('RABBITMQ_URL');
+        $this->pointAtClosedPort('OIDC_DISCOVERY_URL');
         $client = self::createClient();
 
         $client->request('GET', '/health');
@@ -94,7 +99,7 @@ final class HealthControllerTest extends WebTestCase
             self::assertStringNotContainsString($leak, $content);
         }
         self::assertSame(
-            '{"status":"fail","checks":{"database":"fail","redis":"fail","elasticsearch":"fail","rabbitmq":"fail"}}',
+            '{"status":"fail","checks":{"database":"fail","redis":"fail","elasticsearch":"fail","rabbitmq":"fail","identity_provider":"fail"}}',
             $content,
         );
     }

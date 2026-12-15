@@ -12,3 +12,19 @@ framework:
             log_level: info
         Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException:
             log_level: info
+
+    cache:
+        pools:
+            # The provider's signing keys, shared by every replica in Redis (ADR 0034). One
+            # `cache:pool:clear cache.api.oidc_discovery` makes all of them fetch the keys again.
+            cache.api.oidc_discovery:
+                adapter: cache.app
+                default_lifetime: 600
+
+    # Only the OIDC discovery uses the default client. It trusts the provider's authority and gives up
+    # after two seconds, so a provider that stalls cannot hold a request.
+    http_client:
+        default_options:
+            cafile: '%env(OIDC_CA_FILE)%'
+            timeout: 2
+            max_duration: 2

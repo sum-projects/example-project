@@ -35,10 +35,17 @@ services:
                 - '@App\Shared\Infrastructure\Health\RedisHealthCheck'
                 - '@App\Shared\Infrastructure\Health\ElasticsearchHealthCheck'
                 - '@App\Shared\Infrastructure\Health\RabbitMqHealthCheck'
+                - '@App\Shared\Infrastructure\Health\IdentityProviderHealthCheck'
 
     App\Shared\Infrastructure\Health\RedisHealthCheck:
         arguments:
             $redisUrl: '%env(REDIS_URL)%'
+
+    App\Shared\Infrastructure\Health\IdentityProviderHealthCheck:
+        arguments:
+            $discoveryUrl: '%env(OIDC_DISCOVERY_URL)%'
+            $issuer: '%env(OIDC_ISSUER)%'
+            $caFile: '%env(OIDC_CA_FILE)%'
 
     App\Shared\Infrastructure\Health\RabbitMqHealthCheck:
         arguments:

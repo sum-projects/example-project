@@ -9,6 +9,8 @@ use App\Tests\Support\Customers\CustomersThroughTheBus;
 use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\Leads\LeadsThroughTheBus;
 use App\Tests\Support\Sales\SalesThroughTheBus;
+use App\Tests\Support\Security\CachedKeys;
+use App\Tests\Support\Security\TestTokens;
 use Doctrine\DBAL\Connection;
 use Osteel\OpenApi\Testing\ValidatorBuilder;
 use Osteel\OpenApi\Testing\ValidatorInterface;
@@ -31,12 +33,17 @@ abstract class ApiTestCase extends WebTestCase
 
     private static ?ValidatorInterface $openApiContract = null;
 
+    private ?string $authorization = null;
+
+    private bool $sendsNoCredentials = false;
+
     protected KernelBrowser $client;
 
     protected function setUp(): void
     {
         self::mockTime(LeadMother::CAPTURED_AT);
         $this->client = self::createClient();
+        CachedKeys::clearThoseOfEarlierRuns(self::getContainer());
         $this->keepOneKernelSoTheRolledBackTransactionSpansEveryRequest();
         if ($this->rollsBackEachTest()) {
             $this->connection()->beginTransaction();
@@ -48,6 +55,26 @@ abstract class ApiTestCase extends WebTestCase
         $this->rollBackBeforeTheKernelShutsDown();
 
         parent::tearDown();
+    }
+
+    protected function withoutToken(): void
+    {
+        $this->sendsNoCredentials = true;
+    }
+
+    protected function withToken(string $token): void
+    {
+        $this->withAuthorization('Bearer '.$token);
+    }
+
+    protected function withAuthorization(string $header): void
+    {
+        $this->authorization = $header;
+    }
+
+    protected function clearTheCachedKeys(): void
+    {
+        CachedKeys::clear(self::getContainer());
     }
 
     protected function rollsBackEachTest(): bool
@@ -66,6 +93,9 @@ abstract class ApiTestCase extends WebTestCase
     protected function rawRequest(string $method, string $uri, string $content = '', ?string $contentType = 'application/json'): void
     {
         $server = ['HTTP_ACCEPT' => 'application/json'];
+        if (!$this->sendsNoCredentials) {
+            $server['HTTP_AUTHORIZATION'] = $this->authorization ?? 'Bearer '.TestTokens::valid();
+        }
         if (null !== $contentType) {
             $server['CONTENT_TYPE'] = $contentType;
         }

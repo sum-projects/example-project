@@ -18,6 +18,36 @@ final class ConstraintsTest extends TestCase
     private const string UUID_V4 = '0193a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b';
 
     /**
+     * @return array<string, string>
+     */
+    private static function ownersOfEveryAcceptedKind(): array
+    {
+        return [
+            'a UUID v1' => 'c232ab00-9414-11ec-b3c8-9e6bdeced846',
+            'a UUID v4' => self::UUID_V4,
+            'a UUID v7' => DealMother::OWNER_ID,
+            'a UUID v8' => '2489e9ad-2ee2-8e00-8ec9-32d5f69181c0',
+            'a UUID in upper case' => strtoupper(self::UUID_V4),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function ownersThatAreNotAUuid(): array
+    {
+        return [
+            'nothing' => '',
+            'a word' => 'owner',
+            'the nil UUID' => '00000000-0000-0000-0000-000000000000',
+            'version 9' => '0193a1b2-c3d4-9e5f-8a6b-7c8d9e0f1a2b',
+            'another variant' => '0193a1b2-c3d4-4e5f-ca6b-7c8d9e0f1a2b',
+            'no hyphens' => '0193a1b2c3d44e5f8a6b7c8d9e0f1a2b',
+            'a trailing newline' => self::UUID_V4."\n",
+        ];
+    }
+
+    /**
      * @return iterable<string, array{object}>
      */
     public static function acceptedMessages(): iterable
@@ -38,6 +68,10 @@ final class ConstraintsTest extends TestCase
         yield 'a list of lost deals' => [new ListDeals(stage: 'lost')];
         yield 'a list of one customer in upper case' => [new ListDeals(customerId: strtoupper(DealMother::CUSTOMER_ID))];
         yield 'the last page, at its greatest size' => [new ListDeals(page: 1_000_000, perPage: 100)];
+
+        foreach (self::ownersOfEveryAcceptedKind() as $case => $ownerId) {
+            yield 'ListDeals, owner: '.$case => [new ListDeals(ownerId: $ownerId)];
+        }
     }
 
     #[DataProvider('acceptedMessages')]
@@ -61,7 +95,10 @@ final class ConstraintsTest extends TestCase
 
         foreach (['nothing' => '', 'a word' => 'customer', 'a UUID v4' => self::UUID_V4] as $case => $id) {
             yield 'ListDeals, customer: '.$case => [new ListDeals(customerId: $id), 'customerId'];
-            yield 'ListDeals, owner: '.$case => [new ListDeals(ownerId: $id), 'ownerId'];
+        }
+
+        foreach (self::ownersThatAreNotAUuid() as $case => $ownerId) {
+            yield 'ListDeals, owner: '.$case => [new ListDeals(ownerId: $ownerId), 'ownerId'];
         }
 
         yield 'a value of zero' => [new ChangeDealValue(DealMother::ID, 0, 'EUR'), 'valueAmount'];

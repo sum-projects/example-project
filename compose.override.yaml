@@ -48,6 +48,10 @@ services:
     ports:
       - "127.0.0.1:${ELASTICSEARCH_PORT:-9200}:9200"
 
+  keycloak:
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8443}:8443"
+
   grafana:
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"

@@ -1,6 +1,6 @@
 # 0019. Value objects of the shared kernel
 
-Status: Accepted (2026-12-10)
+Status: Accepted (2026-12-10). Replaced in part by [0034](0034-stateless-authentication-with-an-oidc-resource-server.md): `SalesRepId` accepts any RFC 9562 UUID; every other identifier still accepts only a UUID v7.
 
 ## Context
 

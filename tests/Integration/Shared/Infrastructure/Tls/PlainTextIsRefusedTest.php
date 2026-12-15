@@ -50,6 +50,20 @@ final class PlainTextIsRefusedTest extends TestCase
         self::assertMatchesRegularExpression('/Empty reply|reset|SSL/i', $failure);
     }
 
+    public function test_keycloak_refuses_a_plain_http_request_on_its_tls_port(): void
+    {
+        $url = str_replace('https://', 'http://', BackingServices::identityProviderUrl());
+
+        $failure = BackingServices::identityProviderFailure($url, BackingServices::identityProviderAuthority());
+
+        self::assertStringContainsString('TransportException', $failure);
+    }
+
+    public function test_keycloak_listens_on_no_plain_http_port(): void
+    {
+        self::assertSame(self::CONNECTION_REFUSED, BackingServices::refusedConnectionCode('keycloak', 8080));
+    }
+
     #[DataProvider('plainTextPortsOfRabbitMq')]
     public function test_rabbitmq_listens_on_no_plain_text_port(int $port): void
     {

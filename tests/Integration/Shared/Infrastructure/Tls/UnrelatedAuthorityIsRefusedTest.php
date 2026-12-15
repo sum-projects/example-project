@@ -51,4 +51,11 @@ final class UnrelatedAuthorityIsRefusedTest extends TestCase
         self::assertStringContainsString('Psr18NetworkException', $failure);
         self::assertStringContainsString('SSL certificate problem', $failure);
     }
+
+    public function test_keycloak_is_not_trusted_through_an_authority_that_did_not_sign_its_certificate(): void
+    {
+        $failure = BackingServices::identityProviderFailure(BackingServices::identityProviderUrl(), $this->unrelated->certificateFile());
+
+        self::assertStringContainsString('SSL certificate problem', $failure);
+    }
 }

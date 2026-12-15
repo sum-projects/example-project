@@ -18,7 +18,7 @@ final class LeadActionsEndpointTest extends ApiTestCase
         self::assertSame(LeadMother::OWNER_ID, $this->view($id)->ownerId);
     }
 
-    public function test_assigning_an_owner_that_is_no_uuid_v7_is_a_422_that_names_the_property(): void
+    public function test_assigning_an_owner_that_is_no_uuid_is_a_422_that_names_the_property(): void
     {
         $id = $this->captured();
 
@@ -26,6 +26,19 @@ final class LeadActionsEndpointTest extends ApiTestCase
 
         $problem = $this->problem(422);
         self::assertSame(['ownerId'], self::violatedProperties($problem));
+    }
+
+    public function test_an_owner_issued_by_the_identity_provider_as_a_uuid_v4_is_assigned_and_found_by_the_filter(): void
+    {
+        $id = $this->captured();
+        $ownerIssuedAsUuidV4 = '9b2e4f6a-1c3d-4e5f-8a7b-6c5d4e3f2a1b';
+
+        $this->request('POST', '/api/v1/leads/'.$id.'/assign', ['ownerId' => $ownerIssuedAsUuidV4]);
+        self::assertSame(204, $this->client->getResponse()->getStatusCode());
+
+        $this->request('GET', '/api/v1/leads?ownerId='.$ownerIssuedAsUuidV4);
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        self::assertSame([$id], array_column(self::rows($this->body()['items']), 'id'));
     }
 
     public function test_marking_a_lead_as_contacted_answers_204(): void

@@ -9,6 +9,18 @@ nelmio_api_doc:
             version: 1.0.0
         servers:
             - url: /
+        components:
+            securitySchemes:
+                bearerAuth:
+                    type: http
+                    scheme: bearer
+                    bearerFormat: JWT
+                    description: >-
+                        An ES256 access token of the identity provider, whose discovery document is at
+                        OIDC_DISCOVERY_URL, requested with the scope crm-api.
+        # Every operation needs a token; /health and this description are outside the channel's routes.
+        security:
+            - bearerAuth: []
     areas:
         default:
             path_patterns:

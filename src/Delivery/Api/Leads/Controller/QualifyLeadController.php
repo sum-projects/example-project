@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Leads\Controller;
 use App\Delivery\Api\Leads\Request\QualifyLeadRequest;
 use App\Delivery\Api\OpenApi\ProblemResponse;
 use App\Delivery\Api\OpenApi\ResourceIdInPath;
+use App\Delivery\Api\OpenApi\UnauthorizedResponse;
 use App\Delivery\Api\ProblemDetails\ProblemDetailsListener;
 use App\Delivery\Api\Resource\ResourceId;
 use App\Leads\Contracts\Command\QualifyLead;
@@ -39,6 +40,7 @@ final readonly class QualifyLeadController
     #[ProblemResponse(409, 'The lead is not contacted, or another request changed it first.')]
     #[ProblemResponse(415, 'The body is not declared as JSON.')]
     #[ProblemResponse(422, 'The estimated value is missing or invalid, or its currency is unknown.')]
+    #[UnauthorizedResponse]
     public function __invoke(ResourceId $id, #[MapRequestPayload(acceptFormat: 'json')] QualifyLeadRequest $request): JsonReply
     {
         $this->commandBus->dispatch(new QualifyLead(
