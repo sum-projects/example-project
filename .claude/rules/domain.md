@@ -9,7 +9,7 @@ Digest for these paths. The binding text is `docs/03-architecture.md` ("Domain",
 
 - **D1, invariant.** Import only `App\Shared\Domain` and PHP itself (`Shared\Domain` imports only PHP). No Symfony, no Doctrine, no attributes, no other module, and not the module's own `Application`, `Contracts` or `Infrastructure`.
 - Use the words of the ubiquitous language in `docs/02-domain-model.md`. A new concept is added there first.
-- **D2.** `final` classes, `final readonly` value objects, enums for closed sets, named constructors, no setters. State changes only through methods that express business intent and guard the invariants.
+- **D2.** `final` classes, `final readonly` value objects, enums for closed sets, named constructors, no setters. State changes only through methods that express business intent and guard the invariants. `make stan` requires `readonly` on every class in `Domain`, `Application` and `Contracts` except an aggregate and an exception (`InnerLayerClassesAreReadonlyRule`, ADR 0035).
 - **D3.** Small aggregates; another aggregate is referenced by its identifier.
 - **D4.** The identifier is a value object (UUID v7) that exists before persistence. `SalesRepId` is no aggregate's identifier: the identity provider issues it, so it accepts any RFC 9562 UUID (ADR 0034).
 - **D5.** "Now" comes from the `Clock` port, never from `new DateTimeImmutable()`. Aggregates carry a version for optimistic locking.

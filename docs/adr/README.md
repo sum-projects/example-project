@@ -25,7 +25,7 @@
 | [0021](0021-money-in-one-jsonb-column.md) | Money in one jsonb column | Accepted |
 | [0022](0022-request-mapping-and-problem-details-in-the-api-channel.md) | Request mapping and problem details in the Api channel | Accepted |
 | [0023](0023-code-explains-itself-without-comments.md) | Code explains itself, without comments | Accepted |
-| [0024](0024-ecs-runs-the-coding-standard.md) | ECS runs the coding standard | Accepted |
+| [0024](0024-ecs-runs-the-coding-standard.md) | ECS runs the coding standard | Accepted; the `readonly` part of D2 checked by PHPStan since 0035 |
 | [0025](0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md) | OpenAPI from attributes, enforced by the channel's tests and by fuzzing | Accepted; the fuzzer verifies TLS by 0033; a bearer security scheme and an authenticated fuzzer by 0034 |
 | [0026](0026-json-replies-through-the-shared-kernel.md) | JSON replies of every HTTP entry point through the shared kernel | Accepted; changes the dependency rules under L2 with the user's approval |
 | [0027](0027-uuid-factory-port.md) | A UuidFactory port for identifiers | Accepted; names the generator of 0005 |
@@ -36,6 +36,7 @@
 | [0032](0032-production-image-configured-only-by-its-environment.md) | The production image is configured only by its environment | Accepted |
 | [0033](0033-credentials-and-tls-for-the-backing-services.md) | Credentials and TLS for the backing services, in development too | Accepted; replaces in part 0014 and 0025; extended to Keycloak by 0034 |
 | [0034](0034-stateless-authentication-with-an-oidc-resource-server.md) | Stateless authentication of the Api channel as an OIDC resource server, with Keycloak in the stack | Accepted; replaces in part 0019 |
+| [0035](0035-phpstan-rules-for-contracts-and-readonly-classes.md) | PHPStan rules for the contracts and for readonly classes | Accepted |
 
 ## When to write one
 
