@@ -11,7 +11,7 @@ Each milestone ends with a green `make qa` and updated docs. Milestones are impl
 | M3 | Leads module | `Lead` aggregate with all transitions, commands and queries, persistence, its endpoints in the `Api` channel with problem-details error handling, full test pyramid (done) |
 | M4 | Customers module | The integration event contract `LeadConvertedV1` with its name, the queue of `Customers` and the `worker` service that consumes it, `Customer` aggregate, registration on `LeadConvertedV1` (done) |
 | M5 | Sales module | `Deal` aggregate, its queue, opening on `LeadConvertedV1`, pipeline endpoints, end-to-end conversion test (done) |
-| M6 | Hardening | Production image without development defaults, credentials and encryption for the backing services, stateless authentication, mutation score at threshold across modules |
+| M6 | Hardening | Production image without development defaults, credentials and encryption for the backing services, stateless authentication, mutation score at threshold across modules (done) |
 
 ## What M1b delivers
 
@@ -44,7 +44,7 @@ The deals list of `Sales` is read from an Elasticsearch projection, at the user'
 
 ## M6 in parts
 
-M6 is delivered in four pull requests, each from `master` after the previous one merged: the production image, credentials and encryption for the backing services, stateless authentication, the mutation score per module. Done so far: the production image, configured only by its environment and checked by `make prod-check` ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md)); credentials and TLS for the four backing services, in development as in a deployment ([ADR 0033](adr/0033-credentials-and-tls-for-the-backing-services.md)).
+M6 is delivered in four pull requests, each from `master` after the previous one merged: the production image, credentials and encryption for the backing services, stateless authentication, the mutation score per module. All four are done: the production image, configured only by its environment and checked by `make prod-check` ([ADR 0032](adr/0032-production-image-configured-only-by-its-environment.md)); credentials and TLS for the four backing services, in development as in a deployment ([ADR 0033](adr/0033-credentials-and-tls-for-the-backing-services.md)); the `Api` channel authenticated by OIDC access tokens from Keycloak ([ADR 0034](adr/0034-stateless-authentication-with-an-oidc-resource-server.md)); and the mutation threshold held by every module and the shared kernel on its own, not by their sum ([quality standards](06-quality-standards.md#quality-gate)).
 
 ## Order rationale
 
