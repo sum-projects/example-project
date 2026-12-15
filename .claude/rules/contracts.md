@@ -7,7 +7,7 @@ paths:
 
 Digest for these paths. The binding text is `docs/03-architecture.md` ("Contracts") and ADR 0007. Everything here is public: a change can break another module or a channel.
 
-- **C2, invariant.** No domain types. Only `final readonly` DTOs made of scalars and identifiers, with identifiers as strings. No behaviour.
+- **C2, invariant.** No domain types. Only `final readonly` DTOs made of scalars and identifiers, with identifiers as strings. No behaviour. A list property declares its element type (`@param list<LeadView>`). No enum; the facade interface takes and returns only these types. `make stan` checks it (`ContractsCarryOnlyScalarsRule`, ADR 0035).
 - Import nothing but PHP itself. The one exception: `Symfony\Component\Validator\Constraints` attributes on commands and queries (ADR 0009).
 - **C1, invariant.** Each part has one audience:
   - `Command/`, `Query/` (queries with their result DTOs): outside this module, the delivery layer only.

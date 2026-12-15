@@ -8,7 +8,7 @@ A change is complete when `make qa` passes. CI also runs mutation testing, the f
 | --- | --- |
 | ECS | Run on its PHP engine (`--no-blink`) from `ecs.php` ([ADR 0024](adr/0024-ecs-runs-the-coding-standard.md)). The PHP-CS-Fixer rules: the `@PER-CS` and `@Symfony` rule sets, the PHP and PHPUnit migration sets for the versions required in `composer.json`, `<?php declare(strict_types=1);` on the opening line, ordered imports, test methods in snake case, no generated comments in migrations. Slevomat's `RequireAbstractOrFinal`: every class is `final` unless it is abstract. The project's `NoCommentSniff` (`tools/CodingStandard/`): no comments, and doc comments that declare types only ([ADR 0023](adr/0023-code-explains-itself-without-comments.md)) |
 | Rector | No pending changes for the PHP sets of the required PHP version, the upgrade sets of the installed Symfony, PHPUnit and Doctrine versions, and Symfony code quality |
-| PHPStan | Level max with strict rules and the Symfony, Doctrine and PHPUnit extensions; no baseline |
+| PHPStan | Level max with strict rules and the Symfony, Doctrine and PHPUnit extensions; no baseline. The project's rules in `tools/PHPStan/`: `ContractsCarryOnlyScalarsRule` (C2) and `InnerLayerClassesAreReadonlyRule` (the `readonly` part of D2) ([ADR 0035](adr/0035-phpstan-rules-for-contracts-and-readonly-classes.md)) |
 | Deptrac | Layer and module rules from the architecture document, encoded in `deptrac.php` for every module found in `src/`; zero violations |
 | PHPUnit | All suites green; no skipped, incomplete or risky tests, no warnings or notices, and no deprecations that project code triggers or calls into (deprecations raised between two vendor packages are not reported) |
 | Infection | Minimum 85% mutation score on `Domain` and `Application`, measured with the unit suite and counting code no test covers, reached by every module and by the shared kernel on its own |
@@ -109,8 +109,6 @@ The [architecture document](03-architecture.md#enforcement) lists what the tools
 | Rule | What would enforce it | Waits for |
 | --- | --- | --- |
 | B2, joins | Review. A database role per module that can read only its own schema would enforce it, at a cost out of proportion here | A decision by the user |
-| C2 | A custom PHPStan rule, or PHPat, that allows only `readonly` classes with scalar properties in `Contracts` | A decision by the user: it adds a dependency or a custom rule |
-| D2, `readonly` | A PHPStan rule or a sniff that requires `readonly` on value objects, commands, queries, events and DTOs | A decision by the user on the rule |
 | Q1, state outside PostgreSQL | Review. The read-only transaction on `query.bus` covers PostgreSQL; a query that writes to the cache or to a search index is not stopped by it. The deals list reads Elasticsearch through a client that could write | |
 | Q3, a change that records no event | Review. The command pipeline stops a second aggregate that records an event and a command inside a command; an aggregate changed silently is not seen | |
 | A backing-service client that is installed and not fenced | Review of every change that adds a package or an extension: a new client of a backing service is added to the fence in the same change. Deptrac checks the list it is given, not that the list is complete | |
@@ -127,6 +125,8 @@ Closed with the first publishing module, by `ContractEventNamesTest`: I7 for nam
 Closed with the deals projection: Q7 for `Sales` in part. `DealEventsTest` fails when a domain event of `Sales` does not implement `DealEvent`, which would leave its changes out of the index; `DealListContract` runs every case of the list against the Elasticsearch and the PostgreSQL read model, so the fallback and the projection cannot drift apart; `DealProjectionReachesTheIndexTest` proves the binding of `sales.deal_projection_due.v1` to `crm.sales`.
 
 Closed by ECS ([ADR 0024](adr/0024-ecs-runs-the-coding-standard.md)): the `final` part of D2, by Slevomat's `RequireAbstractOrFinal`.
+
+Closed by the project's PHPStan rules ([ADR 0035](adr/0035-phpstan-rules-for-contracts-and-readonly-classes.md)): C2, by `ContractsCarryOnlyScalarsRule`, which accepts in a module's `Contracts` only `final readonly` classes whose properties are scalars or lists of scalars or of the module's own `Contracts` DTOs, interfaces whose methods take and return only such types, and no enum; and the `readonly` part of D2, by `InnerLayerClassesAreReadonlyRule`, which requires `readonly` on every class in `Domain`, `Application` and `Contracts`, of the modules and of `Shared`, and in a channel's `Request` and `Response`, except an aggregate and an exception. The rules recognise a class by its namespace: a class outside those namespaces is not checked.
 
 Closed by Deptrac ([ADR 0018](adr/0018-only-infrastructure-names-backing-service-clients.md)): the clients of the backing services, Doctrine, PDO, the Elasticsearch client, `ext-redis`, `ext-amqp` and Messenger, can be named only by a module's `Infrastructure` outside `Acl/` and by `Shared\Infrastructure`. The same check keeps the OpenTelemetry API inside `Shared\Infrastructure\Telemetry`.
 

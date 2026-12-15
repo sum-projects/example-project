@@ -1,3 +1,8 @@
+# The project's own rules: C2 and the readonly part of D2 (docs/06-quality-standards.md).
+rules:
+    - App\Tools\PHPStan\ContractsCarryOnlyScalarsRule
+    - App\Tools\PHPStan\InnerLayerClassesAreReadonlyRule
+
 parameters:
     level: max
     paths:
