@@ -17,7 +17,7 @@ All tools run in Docker through the Makefile. Use only `make` targets; do not ca
 | `make stan` | Static analysis |
 | `make deptrac` | Architecture boundaries |
 | `make test`, `make test-unit`, `make test-integration`, `make test-functional` | Tests; `FILTER=` and `FILE=` narrow the run |
-| `make infection` | Mutation testing |
+| `make infection` | Mutation testing, one run per module and `Shared`, each held to the threshold on its own |
 | `make api-fuzz` | Schemathesis against the running stack, from the OpenAPI description |
 | `make prod-check` | The production image: no development tool or default, and `/health` served against the running stack |
 | `make audit` | Known vulnerabilities in dependencies |

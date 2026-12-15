@@ -13,9 +13,6 @@
     },
     "testFrameworkOptions": "--testsuite=unit",
     "tmpDir": "var/infection",
-    "logs": {
-        "text": "var/infection/infection.log"
-    },
     "minMsi": 85,
     "mutators": {
         "@default": true

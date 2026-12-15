@@ -11,12 +11,14 @@ A change is complete when `make qa` passes. CI also runs mutation testing, the f
 | PHPStan | Level max with strict rules and the Symfony, Doctrine and PHPUnit extensions; no baseline |
 | Deptrac | Layer and module rules from the architecture document, encoded in `deptrac.php` for every module found in `src/`; zero violations |
 | PHPUnit | All suites green; no skipped, incomplete or risky tests, no warnings or notices, and no deprecations that project code triggers or calls into (deprecations raised between two vendor packages are not reported) |
-| Infection | Minimum 85% mutation score on `Domain` and `Application`, measured with the unit suite and counting code no test covers |
+| Infection | Minimum 85% mutation score on `Domain` and `Application`, measured with the unit suite and counting code no test covers, reached by every module and by the shared kernel on its own |
 | Composer audit | No known vulnerabilities |
 
 Suppressions (`@phpstan-ignore`, baseline entries, Deptrac skips) are not used to get a change through. If a rule is wrong for the project, change the rule in its own commit and explain why.
 
-An empty test suite and a mutation run without mutations both fail the gate: every suite has tests, and `Shared\Domain` has logic to mutate.
+An empty test suite and a mutation run without mutations both fail the gate: every suite has tests, and every module and `Shared` have logic in `Domain` or `Application` to mutate. A future module with nothing to mutate there, only interfaces or a read model, would fail the gate by design and needs the rule revisited first.
+
+The mutation score is measured for each top-level directory of `src/` that has a `Domain` or an `Application`, every module and `Shared`, in a run of its own: one score over all of them would let a well-tested module carry one that is not. `make infection` finds the units from the directories, so a new module is measured without a change to the target, and a unit without a single mutation fails as the whole run did. Every unit runs even when one fails, and the target names the units below the threshold at the end.
 
 ## Coding rules
 
