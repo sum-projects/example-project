@@ -6,7 +6,9 @@ use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Application\Failure\Violation;
 use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
+use Closure;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Throwable;
 
 abstract class LeadsTestCase extends SharedKernelTestCase
 {
@@ -22,13 +24,13 @@ abstract class LeadsTestCase extends SharedKernelTestCase
     }
 
     /**
-     * @param \Closure(): mixed $dispatch
+     * @param Closure(): mixed $dispatch
      */
-    protected function refusal(\Closure $dispatch): \Throwable
+    protected function refusal(Closure $dispatch): Throwable
     {
         try {
             $dispatch();
-        } catch (\Throwable $refusal) {
+        } catch (Throwable $refusal) {
             return $refusal;
         }
 

@@ -3,6 +3,7 @@
 namespace App\Tests\Integration\Shared\Infrastructure\Clock;
 
 use App\Shared\Domain\Clock;
+use DateTimeImmutable;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
@@ -12,7 +13,7 @@ final class SymfonyClockTest extends KernelTestCase
 
     public function test_the_clock_service_tells_the_time_in_utc(): void
     {
-        self::mockTime(new \DateTimeImmutable('2026-01-01T12:00:00.123456+02:00'));
+        self::mockTime(new DateTimeImmutable('2026-01-01T12:00:00.123456+02:00'));
 
         $now = self::getContainer()->get(Clock::class)->now();
 

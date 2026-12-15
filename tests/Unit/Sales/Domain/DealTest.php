@@ -26,6 +26,8 @@ use App\Shared\Domain\SalesRepId;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Sales\DealBuilder;
 use App\Tests\Support\Sales\DealMother;
+use Closure;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -147,7 +149,7 @@ final class DealTest extends TestCase
         self::assertEquals(self::now(), $deal->closedAt);
         self::assertEquals(self::now(), $deal->updatedAt);
         self::assertEquals($deal->updatedAt, $deal->closedAt);
-        self::assertEquals(new \DateTimeImmutable(DealMother::OPENED_AT), $deal->createdAt);
+        self::assertEquals(new DateTimeImmutable(DealMother::OPENED_AT), $deal->createdAt);
         self::assertNull($deal->lossReason);
         self::assertEquals([new DealWon($deal->id, self::now())], $deal->releaseEvents());
     }
@@ -345,7 +347,7 @@ final class DealTest extends TestCase
     }
 
     /**
-     * @return array<string, \Closure(Deal): void>
+     * @return array<string, Closure(Deal): void>
      */
     private static function operations(): array
     {
@@ -366,9 +368,9 @@ final class DealTest extends TestCase
     }
 
     /**
-     * @param \Closure(Deal): void $operation
+     * @param Closure(Deal): void $operation
      */
-    private static function assertRefused(Deal $deal, \Closure $operation): Failure
+    private static function assertRefused(Deal $deal, Closure $operation): Failure
     {
         $before = clone $deal;
 
@@ -389,8 +391,8 @@ final class DealTest extends TestCase
         return new FixedClock(self::NOW);
     }
 
-    private static function now(): \DateTimeImmutable
+    private static function now(): DateTimeImmutable
     {
-        return new \DateTimeImmutable(self::NOW);
+        return new DateTimeImmutable(self::NOW);
     }
 }

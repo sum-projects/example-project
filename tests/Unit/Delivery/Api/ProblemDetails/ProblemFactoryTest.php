@@ -7,8 +7,10 @@ use App\Shared\Application\Failure\ConcurrentModification;
 use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Application\Failure\Violation;
 use App\Tests\Support\TestFailures;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -21,6 +23,7 @@ use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
+use Throwable;
 
 final class ProblemFactoryTest extends TestCase
 {
@@ -137,7 +140,7 @@ final class ProblemFactoryTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{\Throwable, int, string}>
+     * @return iterable<string, array{Throwable, int, string}>
      */
     public static function provideHttpExceptionsBelow500(): iterable
     {
@@ -149,7 +152,7 @@ final class ProblemFactoryTest extends TestCase
     }
 
     #[DataProvider('provideHttpExceptionsBelow500')]
-    public function test_an_http_exception_below_500_is_about_blank_with_the_phrase_of_its_status_and_its_message(\Throwable $exception, int $status, string $title): void
+    public function test_an_http_exception_below_500_is_about_blank_with_the_phrase_of_its_status_and_its_message(Throwable $exception, int $status, string $title): void
     {
         $problem = new ProblemFactory()->create($exception, self::PATH);
 
@@ -203,7 +206,7 @@ final class ProblemFactoryTest extends TestCase
 
     public function test_anything_else_is_a_500_that_exposes_no_internals(): void
     {
-        $problem = new ProblemFactory()->create(new \RuntimeException('SQLSTATE[08006] password=hunter2 host=db'), self::PATH);
+        $problem = new ProblemFactory()->create(new RuntimeException('SQLSTATE[08006] password=hunter2 host=db'), self::PATH);
 
         self::assertSame('about:blank', $problem->type);
         self::assertSame('Internal Server Error', $problem->title);
@@ -216,7 +219,7 @@ final class ProblemFactoryTest extends TestCase
     public function test_the_document_has_its_members_in_the_order_of_the_rfc_and_omits_what_it_does_not_have(): void
     {
         $withViolations = new ProblemFactory()->create(ValidationFailed::withViolations([new Violation('email', 'Bad.')]), '/api/v1/leads');
-        $unexpected = new ProblemFactory()->create(new \LogicException('x'), '/api/v1/leads');
+        $unexpected = new ProblemFactory()->create(new LogicException('x'), '/api/v1/leads');
 
         self::assertSame(['type', 'title', 'status', 'detail', 'instance', 'violations'], array_keys($withViolations->jsonSerialize()));
         self::assertSame([['property' => 'email', 'message' => 'Bad.']], $withViolations->jsonSerialize()['violations']);

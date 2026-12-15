@@ -5,6 +5,7 @@ namespace App\Tests\Support\Customers;
 use App\Customers\Domain\Customer;
 use App\Customers\Domain\CustomerId;
 use App\Customers\Domain\CustomerRepository;
+use Override;
 
 final class BlindableCustomerRepository implements CustomerRepository
 {
@@ -19,19 +20,19 @@ final class BlindableCustomerRepository implements CustomerRepository
         $this->blind = true;
     }
 
-    #[\Override]
+    #[Override]
     public function get(CustomerId $id): Customer
     {
         return $this->inner->get($id);
     }
 
-    #[\Override]
+    #[Override]
     public function save(Customer $customer): void
     {
         $this->inner->save($customer);
     }
 
-    #[\Override]
+    #[Override]
     public function exists(CustomerId $id): bool
     {
         return !$this->blind && $this->inner->exists($id);

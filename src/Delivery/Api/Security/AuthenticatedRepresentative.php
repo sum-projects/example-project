@@ -3,6 +3,7 @@
 namespace App\Delivery\Api\Security;
 
 use App\Shared\Domain\SalesRepId;
+use Override;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 final readonly class AuthenticatedRepresentative implements UserInterface
@@ -13,13 +14,13 @@ final readonly class AuthenticatedRepresentative implements UserInterface
     {
     }
 
-    #[\Override]
+    #[Override]
     public function getRoles(): array
     {
         return [self::ROLE];
     }
 
-    #[\Override]
+    #[Override]
     public function getUserIdentifier(): string
     {
         /** @var non-empty-string $identifier */

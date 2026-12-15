@@ -11,7 +11,9 @@ use App\Tests\Fixture\Query\FindNoteHandler;
 use App\Tests\Support\Wiring\DuplicateFindNoteHandler;
 use App\Tests\Support\Wiring\DuplicateWriteNoteHandler;
 use App\Tests\Support\Wiring\SecondNoteWrittenHandler;
+use LogicException;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 
@@ -24,7 +26,7 @@ final class HandlerRegistrationTest extends TestCase
             'command.bus',
         );
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains('is handled twice on command.bus');
 
         new BusWiring()->process($container);
@@ -37,7 +39,7 @@ final class HandlerRegistrationTest extends TestCase
             'query.bus',
         );
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains('is handled twice on query.bus');
 
         new BusWiring()->process($container);
@@ -53,7 +55,7 @@ final class HandlerRegistrationTest extends TestCase
         try {
             new BusWiring()->process($container);
             self::fail('The container should not build.');
-        } catch (\LogicException $exception) {
+        } catch (LogicException $exception) {
             self::assertStringContainsString('fixture.write_note', $exception->getMessage());
             self::assertStringContainsString('duplicate.write_note', $exception->getMessage());
         }
@@ -75,7 +77,7 @@ final class HandlerRegistrationTest extends TestCase
         try {
             new BusWiring()->process($container);
             self::fail('The container should not build.');
-        } catch (\LogicException $failure) {
+        } catch (LogicException $failure) {
             self::assertStringContainsString('"tests"', $failure->getMessage());
             self::assertStringContainsString('fixture.consumer', $failure->getMessage());
             self::assertStringContainsString('framework.messenger.transports.tests', $failure->getMessage());
@@ -85,7 +87,7 @@ final class HandlerRegistrationTest extends TestCase
     public function test_a_handler_of_an_integration_event_hears_the_transport_of_its_module_when_it_is_declared(): void
     {
         $container = $this->containerWith(['fixture.consumer' => AcknowledgeWrittenNote::class], 'event.bus');
-        $container->setDefinition('messenger.transport.tests', new Definition(\stdClass::class));
+        $container->setDefinition('messenger.transport.tests', new Definition(stdClass::class));
 
         new BusWiring()->process($container);
 
@@ -104,10 +106,10 @@ final class HandlerRegistrationTest extends TestCase
     public function test_the_pass_hands_the_warmer_what_the_handlers_take_and_what_the_queues_are_bound_to(): void
     {
         $container = $this->containerWith(['fixture.consumer' => AcknowledgeWrittenNote::class], 'event.bus');
-        $container->setDefinition('messenger.transport.tests', new Definition(\stdClass::class))
+        $container->setDefinition('messenger.transport.tests', new Definition(stdClass::class))
             ->setArguments(['amqp://broker', ['queues' => ['crm.tests' => ['binding_keys' => ['tests.note_written.v1', 'tests.note_stats.v1']]]]])
             ->addTag('messenger.receiver', ['alias' => 'tests']);
-        $container->setDefinition('messenger.transport.events', new Definition(\stdClass::class))
+        $container->setDefinition('messenger.transport.events', new Definition(stdClass::class))
             ->setArguments(['amqp://broker', ['queues' => []]])
             ->addTag('messenger.receiver', ['alias' => 'events']);
 

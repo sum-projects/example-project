@@ -8,12 +8,13 @@ use App\Customers\Domain\Failure\CustomerAlreadyArchived;
 use App\Shared\Domain\AggregateRoot;
 use App\Shared\Domain\Clock;
 use App\Shared\Domain\Email;
+use DateTimeImmutable;
 
 final class Customer extends AggregateRoot
 {
     public private(set) CustomerStatus $status = CustomerStatus::Active;
 
-    public private(set) \DateTimeImmutable $updatedAt;
+    public private(set) DateTimeImmutable $updatedAt;
 
     public private(set) int $version = 1;
 
@@ -23,7 +24,7 @@ final class Customer extends AggregateRoot
         public private(set) Email $email,
         public private(set) ?CompanyName $companyName,
         public private(set) LeadId $leadId,
-        public private(set) \DateTimeImmutable $createdAt,
+        public private(set) DateTimeImmutable $createdAt,
     ) {
         $this->updatedAt = $createdAt;
     }

@@ -8,6 +8,7 @@ use App\Sales\Domain\DealRepository;
 use App\Sales\Domain\Failure\DealNotFound;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Override;
 
 final readonly class DoctrineDealRepository implements DealRepository
 {
@@ -17,19 +18,19 @@ final readonly class DoctrineDealRepository implements DealRepository
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function get(DealId $id): Deal
     {
         return $this->entityManager->find(Deal::class, $id) ?? throw DealNotFound::withId($id);
     }
 
-    #[\Override]
+    #[Override]
     public function save(Deal $deal): void
     {
         $this->entityManager->persist($deal);
     }
 
-    #[\Override]
+    #[Override]
     public function exists(DealId $id): bool
     {
         return false !== $this->connection->fetchOne(

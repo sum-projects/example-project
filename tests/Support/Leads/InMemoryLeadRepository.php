@@ -6,6 +6,7 @@ use App\Leads\Domain\Failure\LeadNotFound;
 use App\Leads\Domain\Lead;
 use App\Leads\Domain\LeadId;
 use App\Leads\Domain\LeadRepository;
+use Override;
 
 final class InMemoryLeadRepository implements LeadRepository
 {
@@ -17,13 +18,13 @@ final class InMemoryLeadRepository implements LeadRepository
         array_walk($leads, $this->save(...));
     }
 
-    #[\Override]
+    #[Override]
     public function get(LeadId $id): Lead
     {
         return clone ($this->leads[$id->value] ?? throw LeadNotFound::withId($id));
     }
 
-    #[\Override]
+    #[Override]
     public function save(Lead $lead): void
     {
         $this->leads[$lead->id->value] = clone $lead;

@@ -2,6 +2,8 @@
 
 namespace App\Tests\Support;
 
+use RuntimeException;
+
 final class SilentServer
 {
     /**
@@ -15,12 +17,12 @@ final class SilentServer
     {
         $socket = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);
         if (false === $socket) {
-            throw new \RuntimeException(sprintf('Cannot listen: %s (%d).', $errorMessage, $errorCode));
+            throw new RuntimeException(sprintf('Cannot listen: %s (%d).', $errorMessage, $errorCode));
         }
 
         $name = stream_socket_get_name($socket, false);
         if (false === $name) {
-            throw new \RuntimeException('Cannot read the address of the socket.');
+            throw new RuntimeException('Cannot read the address of the socket.');
         }
 
         return new self($socket, (int) substr($name, (int) strrpos($name, ':') + 1));

@@ -11,6 +11,7 @@ use App\Shared\Domain\DomainEvent;
 use App\Shared\Domain\Email;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
+use DateTimeImmutable;
 
 final readonly class LeadConverted implements DomainEvent
 {
@@ -23,7 +24,7 @@ final readonly class LeadConverted implements DomainEvent
         public ?CompanyName $companyName,
         public SalesRepId $ownerId,
         public Money $estimatedValue,
-        public \DateTimeImmutable $occurredAt,
+        public DateTimeImmutable $occurredAt,
     ) {
     }
 }

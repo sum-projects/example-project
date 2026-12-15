@@ -5,8 +5,10 @@ namespace App\Tests\Unit\Shared\Domain;
 use App\Shared\Domain\Currency;
 use App\Shared\Domain\Failure\CurrencyMismatch;
 use App\Shared\Domain\Money;
+use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 final class MoneyTest extends TestCase
 {
@@ -41,7 +43,7 @@ final class MoneyTest extends TestCase
 
     public function test_a_sum_beyond_the_integer_range_fails_instead_of_losing_precision(): void
     {
-        $this->expectException(\TypeError::class);
+        $this->expectException(TypeError::class);
 
         new Money(\PHP_INT_MAX, Currency::EUR)->add(new Money(1, Currency::EUR));
     }
@@ -56,7 +58,7 @@ final class MoneyTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{\Closure(Money, Money): mixed}>
+     * @return iterable<string, array{Closure(Money, Money): mixed}>
      */
     public static function operationsWithinOneCurrency(): iterable
     {
@@ -66,10 +68,10 @@ final class MoneyTest extends TestCase
     }
 
     /**
-     * @param \Closure(Money, Money): mixed $operation
+     * @param Closure(Money, Money): mixed $operation
      */
     #[DataProvider('operationsWithinOneCurrency')]
-    public function test_an_operation_on_two_currencies_is_rejected(\Closure $operation): void
+    public function test_an_operation_on_two_currencies_is_rejected(Closure $operation): void
     {
         try {
             $operation(new Money(100, Currency::EUR), new Money(100, Currency::PLN));

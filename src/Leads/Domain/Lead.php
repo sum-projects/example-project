@@ -20,6 +20,7 @@ use App\Shared\Domain\Clock;
 use App\Shared\Domain\Email;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
+use DateTimeImmutable;
 
 final class Lead extends AggregateRoot
 {
@@ -31,7 +32,7 @@ final class Lead extends AggregateRoot
 
     public private(set) ?DisqualificationReason $disqualificationReason = null;
 
-    public private(set) \DateTimeImmutable $updatedAt;
+    public private(set) DateTimeImmutable $updatedAt;
 
     public private(set) int $version = 1;
 
@@ -41,7 +42,7 @@ final class Lead extends AggregateRoot
         public private(set) Email $email,
         public private(set) ?CompanyName $companyName,
         public private(set) LeadSource $source,
-        public private(set) \DateTimeImmutable $createdAt,
+        public private(set) DateTimeImmutable $createdAt,
     ) {
         $this->updatedAt = $createdAt;
     }

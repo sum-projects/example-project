@@ -17,6 +17,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Monolog\Level;
+use RuntimeException;
+use Throwable;
 
 final class LostTransactionTest extends MessagingTestCase
 {
@@ -65,8 +67,8 @@ final class LostTransactionTest extends MessagingTestCase
         try {
             $this->queries()->ask(new FindNoteThenFail($this->uuid()), NoteView::class);
             self::fail('The query should have failed.');
-        } catch (\Throwable $failure) {
-            self::assertSame(\RuntimeException::class, $failure::class);
+        } catch (Throwable $failure) {
+            self::assertSame(RuntimeException::class, $failure::class);
             self::assertSame('The query failed.', $failure->getMessage());
         }
         self::assertCount(1, $this->rollbackErrors());
@@ -108,7 +110,7 @@ final class LostTransactionTest extends MessagingTestCase
     {
         try {
             $this->queries()->ask(new FindNoteThenFail($this->uuid()), NoteView::class);
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));

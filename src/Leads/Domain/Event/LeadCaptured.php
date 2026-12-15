@@ -8,6 +8,7 @@ use App\Leads\Domain\LeadSource;
 use App\Leads\Domain\PersonName;
 use App\Shared\Domain\DomainEvent;
 use App\Shared\Domain\Email;
+use DateTimeImmutable;
 
 final readonly class LeadCaptured implements DomainEvent
 {
@@ -17,7 +18,7 @@ final readonly class LeadCaptured implements DomainEvent
         public Email $email,
         public ?CompanyName $companyName,
         public LeadSource $source,
-        public \DateTimeImmutable $occurredAt,
+        public DateTimeImmutable $occurredAt,
     ) {
     }
 }

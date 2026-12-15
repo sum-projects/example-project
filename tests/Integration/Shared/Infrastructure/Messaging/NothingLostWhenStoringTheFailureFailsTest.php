@@ -5,6 +5,7 @@ namespace App\Tests\Integration\Shared\Infrastructure\Messaging;
 use App\Tests\Fixture\Event\NoteWrittenIntegrationEvent;
 use App\Tests\Support\MessagingTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Throwable;
 
 final class NothingLostWhenStoringTheFailureFailsTest extends MessagingTestCase
 {
@@ -34,7 +35,7 @@ final class NothingLostWhenStoringTheFailureFailsTest extends MessagingTestCase
         $death = null;
         try {
             $this->consume('tests', 1, 20);
-        } catch (\Throwable $failure) {
+        } catch (Throwable $failure) {
             $death = $failure;
         }
         self::assertNotNull($death, 'The worker should have died: the failure could not be stored.');

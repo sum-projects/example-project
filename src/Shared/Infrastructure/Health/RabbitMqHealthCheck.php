@@ -2,8 +2,14 @@
 
 namespace App\Shared\Infrastructure\Health;
 
+use AMQPConnection;
+use AMQPConnectionException;
+use AMQPException;
 use App\Shared\Infrastructure\Messaging\BrokerUrl;
+use InvalidArgumentException;
+use Override;
 use Psr\Log\LoggerInterface;
+use SensitiveParameter;
 
 final readonly class RabbitMqHealthCheck implements HealthCheck
 {
@@ -12,35 +18,35 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
     private const string PROTOCOL_HEADER = "AMQP\x00\x00\x09\x01";
 
     public function __construct(
-        #[\SensitiveParameter]
+        #[SensitiveParameter]
         private string $rabbitMqUrl,
         private LoggerInterface $logger,
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function name(): string
     {
         return 'rabbitmq';
     }
 
-    #[\Override]
+    #[Override]
     public function isRequired(): bool
     {
         return false;
     }
 
-    #[\Override]
+    #[Override]
     public function check(): HealthStatus
     {
         try {
             $url = BrokerUrl::parse($this->rabbitMqUrl);
             $this->assertBrokerAnswers($url);
 
-            $connection = new \AMQPConnection($url->connectionCredentials(self::TIMEOUT_SECONDS));
+            $connection = new AMQPConnection($url->connectionCredentials(self::TIMEOUT_SECONDS));
             $connection->connect();
             $connection->disconnect();
-        } catch (\AMQPException|\InvalidArgumentException $exception) {
+        } catch (AMQPException|InvalidArgumentException $exception) {
             $this->logger->warning('The RabbitMQ health check failed.', ['exception' => $exception]);
 
             return HealthStatus::Fail;
@@ -60,7 +66,7 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
             $this->streamContext($url),
         );
         if (false === $socket) {
-            throw new \AMQPConnectionException(\sprintf('The broker cannot be reached: %s', $errorMessage));
+            throw new AMQPConnectionException(\sprintf('The broker cannot be reached: %s', $errorMessage));
         }
 
         try {
@@ -72,7 +78,7 @@ final readonly class RabbitMqHealthCheck implements HealthCheck
         }
 
         if (false === $answer || '' === $answer) {
-            throw new \AMQPConnectionException('The broker accepted the connection and did not answer, or reset it.');
+            throw new AMQPConnectionException('The broker accepted the connection and did not answer, or reset it.');
         }
     }
 

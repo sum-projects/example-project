@@ -2,6 +2,7 @@
 
 namespace App\Tools\PHPStan;
 
+use Override;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\InClassNode;
@@ -21,7 +22,7 @@ final readonly class ContractsCarryOnlyScalarsRule implements Rule
     private const string CONTRACTS_NAMESPACE = '/^App\\\\(?<module>[A-Za-z0-9]+)\\\\Contracts\\\\/';
     private const string ALLOWED = 'Contracts carry only scalars, identifiers as strings, and lists of them or of the Contracts DTOs of their own module.';
 
-    #[\Override]
+    #[Override]
     public function getNodeType(): string
     {
         return InClassNode::class;
@@ -30,7 +31,7 @@ final readonly class ContractsCarryOnlyScalarsRule implements Rule
     /**
      * @return list<IdentifierRuleError>
      */
-    #[\Override]
+    #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
         $class = $node->getClassReflection();

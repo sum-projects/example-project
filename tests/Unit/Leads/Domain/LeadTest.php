@@ -34,6 +34,8 @@ use App\Tests\Support\FixedClock;
 use App\Tests\Support\Leads\InMemoryLeadRepository;
 use App\Tests\Support\Leads\InMemoryUniqueLeadEmailSpecification;
 use App\Tests\Support\Leads\LeadMother;
+use Closure;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -139,7 +141,7 @@ final class LeadTest extends TestCase
         $lead->assignOwner(SalesRepId::fromString(LeadMother::OWNER_ID), self::clock());
 
         self::assertSame(LeadMother::OWNER_ID, $lead->ownerId?->value);
-        self::assertEquals(new \DateTimeImmutable(LeadMother::ASSIGNED_AT), $lead->updatedAt);
+        self::assertEquals(new DateTimeImmutable(LeadMother::ASSIGNED_AT), $lead->updatedAt);
         self::assertSame([], $lead->releaseEvents());
     }
 
@@ -208,7 +210,7 @@ final class LeadTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{LeadStatus, \Closure(Lead): void, class-string<Failure>, string, string}>
+     * @return iterable<string, array{LeadStatus, Closure(Lead): void, class-string<Failure>, string, string}>
      */
     public static function refusedTransitions(): iterable
     {
@@ -258,13 +260,13 @@ final class LeadTest extends TestCase
     }
 
     /**
-     * @param \Closure(Lead): void  $operation
+     * @param Closure(Lead): void   $operation
      * @param class-string<Failure> $type
      */
     #[DataProvider('refusedTransitions')]
     public function test_an_operation_the_status_does_not_allow_is_refused(
         LeadStatus $status,
-        \Closure $operation,
+        Closure $operation,
         string $type,
         string $code,
         string $message,
@@ -353,7 +355,7 @@ final class LeadTest extends TestCase
     }
 
     /**
-     * @return array<string, \Closure(Lead): void>
+     * @return array<string, Closure(Lead): void>
      */
     private static function operations(): array
     {
@@ -399,9 +401,9 @@ final class LeadTest extends TestCase
     }
 
     /**
-     * @param \Closure(Lead): void $operation
+     * @param Closure(Lead): void $operation
      */
-    private static function assertRefused(Lead $lead, \Closure $operation): Failure
+    private static function assertRefused(Lead $lead, Closure $operation): Failure
     {
         $before = clone $lead;
 
@@ -416,9 +418,9 @@ final class LeadTest extends TestCase
     }
 
     /**
-     * @param \Closure(): mixed $operation
+     * @param Closure(): mixed $operation
      */
-    private static function failureOf(\Closure $operation): Failure
+    private static function failureOf(Closure $operation): Failure
     {
         try {
             $operation();
@@ -432,7 +434,7 @@ final class LeadTest extends TestCase
     private static function assertChangedNow(Lead $lead): void
     {
         self::assertEquals(self::now(), $lead->updatedAt);
-        self::assertEquals(new \DateTimeImmutable(LeadMother::CAPTURED_AT), $lead->createdAt);
+        self::assertEquals(new DateTimeImmutable(LeadMother::CAPTURED_AT), $lead->createdAt);
     }
 
     private static function onlyEvent(Lead $lead): DomainEvent
@@ -448,8 +450,8 @@ final class LeadTest extends TestCase
         return new FixedClock(self::NOW);
     }
 
-    private static function now(): \DateTimeImmutable
+    private static function now(): DateTimeImmutable
     {
-        return new \DateTimeImmutable(self::NOW);
+        return new DateTimeImmutable(self::NOW);
     }
 }

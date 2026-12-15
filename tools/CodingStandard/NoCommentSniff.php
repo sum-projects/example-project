@@ -2,6 +2,7 @@
 
 namespace App\Tools\CodingStandard;
 
+use Override;
 use PHP_CodeSniffer\Files\File;
 use PHP_CodeSniffer\Sniffs\Sniff;
 use SlevomatCodingStandard\Helpers\AnnotationHelper;
@@ -32,13 +33,13 @@ final class NoCommentSniff implements Sniff
     /**
      * @return list<int|string>
      */
-    #[\Override]
+    #[Override]
     public function register(): array
     {
         return [\T_COMMENT, \T_DOC_COMMENT_OPEN_TAG];
     }
 
-    #[\Override]
+    #[Override]
     public function process(File $phpcsFile, int $stackPtr): void
     {
         if (self::isComment($phpcsFile, $stackPtr)) {

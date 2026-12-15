@@ -6,6 +6,7 @@ use App\Shared\Application\CommandBus;
 use App\Shared\Application\EventHandler;
 use App\Tests\Fixture\Command\AcknowledgeNote;
 use App\Tests\Fixture\Event\NoteWrittenIntegrationEvent;
+use RuntimeException;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 
 final readonly class AcknowledgeWrittenNote implements EventHandler
@@ -18,7 +19,7 @@ final readonly class AcknowledgeWrittenNote implements EventHandler
     public function __invoke(NoteWrittenIntegrationEvent $event): void
     {
         if (NoteWrittenIntegrationEvent::FAIL_IN_CONSUMER === $event->text) {
-            throw new \RuntimeException('The consumer failed.');
+            throw new RuntimeException('The consumer failed.');
         }
 
         if (NoteWrittenIntegrationEvent::REJECT_IN_CONSUMER === $event->text) {

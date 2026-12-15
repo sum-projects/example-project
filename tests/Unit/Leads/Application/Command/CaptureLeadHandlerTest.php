@@ -13,6 +13,7 @@ use App\Tests\Support\FixedClock;
 use App\Tests\Support\Leads\InMemoryLeadRepository;
 use App\Tests\Support\Leads\InMemoryUniqueLeadEmailSpecification;
 use App\Tests\Support\Leads\LeadMother;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class CaptureLeadHandlerTest extends TestCase
@@ -35,7 +36,7 @@ final class CaptureLeadHandlerTest extends TestCase
         self::assertSame('Example Ltd', $lead->companyName?->value);
         self::assertSame(LeadSource::ColdCall, $lead->source);
         self::assertSame(LeadStatus::New, $lead->status);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $lead->createdAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $lead->createdAt);
         $events = $lead->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(LeadCaptured::class, $events[0]);

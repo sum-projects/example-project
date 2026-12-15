@@ -2,16 +2,19 @@
 
 namespace App\Sales\Infrastructure\Search;
 
+use Override;
+use RuntimeException;
 use Symfony\Component\Messenger\Exception\RecoverableExceptionInterface;
+use Throwable;
 
-final class DealSearchUnavailable extends \RuntimeException implements RecoverableExceptionInterface
+final class DealSearchUnavailable extends RuntimeException implements RecoverableExceptionInterface
 {
-    public function __construct(string $message, ?\Throwable $previous = null)
+    public function __construct(string $message, ?Throwable $previous = null)
     {
         parent::__construct($message, 0, $previous);
     }
 
-    #[\Override]
+    #[Override]
     public function getRetryDelay(): ?int
     {
         return null;

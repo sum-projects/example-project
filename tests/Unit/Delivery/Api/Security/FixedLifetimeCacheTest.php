@@ -3,6 +3,7 @@
 namespace App\Tests\Unit\Delivery\Api\Security;
 
 use App\Delivery\Api\Security\FixedLifetimeCache;
+use Override;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
@@ -17,7 +18,7 @@ final class FixedLifetimeCacheTest extends TestCase
     private FixedLifetimeCache $cache;
     private int $computations = 0;
 
-    #[\Override]
+    #[Override]
     protected function setUp(): void
     {
         $this->clock = new MockClock('2026-12-13 12:00:00');

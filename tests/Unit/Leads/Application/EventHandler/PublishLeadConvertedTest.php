@@ -16,13 +16,14 @@ use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\RecordingEventBus;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class PublishLeadConvertedTest extends TestCase
 {
     public function test_every_property_of_the_conversion_is_published(): void
     {
-        $published = self::publish(self::converted(new CompanyName('Example Ltd'), new \DateTimeImmutable('2026-11-14T14:00:00Z')));
+        $published = self::publish(self::converted(new CompanyName('Example Ltd'), new DateTimeImmutable('2026-11-14T14:00:00Z')));
 
         self::assertEquals(
             new LeadConvertedV1(
@@ -44,14 +45,14 @@ final class PublishLeadConvertedTest extends TestCase
 
     public function test_a_lead_without_a_company_is_published_with_a_null_company(): void
     {
-        $published = self::publish(self::converted(null, new \DateTimeImmutable('2026-11-14T14:00:00Z')));
+        $published = self::publish(self::converted(null, new DateTimeImmutable('2026-11-14T14:00:00Z')));
 
         self::assertNull($published->companyName);
     }
 
     public function test_the_time_is_published_in_utc_to_the_second_with_the_suffix_z(): void
     {
-        $published = self::publish(self::converted(null, new \DateTimeImmutable('2026-11-14T15:30:45.987654+02:00')));
+        $published = self::publish(self::converted(null, new DateTimeImmutable('2026-11-14T15:30:45.987654+02:00')));
 
         self::assertSame('2026-11-14T13:30:45Z', $published->occurredAt);
     }
@@ -68,7 +69,7 @@ final class PublishLeadConvertedTest extends TestCase
         return $events->published[0];
     }
 
-    private static function converted(?CompanyName $companyName, \DateTimeImmutable $occurredAt): LeadConverted
+    private static function converted(?CompanyName $companyName, DateTimeImmutable $occurredAt): LeadConverted
     {
         return new LeadConverted(
             LeadId::fromString(LeadMother::ID),

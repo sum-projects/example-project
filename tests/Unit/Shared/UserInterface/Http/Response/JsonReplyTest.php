@@ -4,12 +4,13 @@ namespace App\Tests\Unit\Shared\UserInterface\Http\Response;
 
 use App\Shared\UserInterface\Http\Response\JsonReply;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class JsonReplyTest extends TestCase
 {
     public function test_an_ok_reply_is_json_with_status_200(): void
     {
-        $body = new \stdClass();
+        $body = new stdClass();
 
         $reply = JsonReply::ok($body);
 
@@ -20,7 +21,7 @@ final class JsonReplyTest extends TestCase
 
     public function test_a_created_reply_carries_the_location(): void
     {
-        $reply = JsonReply::created(new \stdClass(), '/leads/1');
+        $reply = JsonReply::created(new stdClass(), '/leads/1');
 
         self::assertSame(201, $reply->status);
         self::assertSame(['Content-Type' => 'application/json', 'Location' => '/leads/1'], $reply->headers);
@@ -28,7 +29,7 @@ final class JsonReplyTest extends TestCase
 
     public function test_an_accepted_reply_is_json_with_status_202(): void
     {
-        $reply = JsonReply::accepted(new \stdClass());
+        $reply = JsonReply::accepted(new stdClass());
 
         self::assertSame(202, $reply->status);
         self::assertSame(['Content-Type' => 'application/json'], $reply->headers);
@@ -45,7 +46,7 @@ final class JsonReplyTest extends TestCase
 
     public function test_a_reply_with_status_is_json_with_that_status(): void
     {
-        $reply = JsonReply::withStatus(new \stdClass(), 207);
+        $reply = JsonReply::withStatus(new stdClass(), 207);
 
         self::assertSame(207, $reply->status);
         self::assertSame(['Content-Type' => 'application/json'], $reply->headers);
@@ -53,7 +54,7 @@ final class JsonReplyTest extends TestCase
 
     public function test_a_problem_reply_is_problem_json(): void
     {
-        $problem = new \stdClass();
+        $problem = new stdClass();
 
         $reply = JsonReply::problem($problem, 422);
 
@@ -64,21 +65,21 @@ final class JsonReplyTest extends TestCase
 
     public function test_a_problem_reply_adds_the_given_headers(): void
     {
-        $reply = JsonReply::problem(new \stdClass(), 429, ['Retry-After' => '5']);
+        $reply = JsonReply::problem(new stdClass(), 429, ['Retry-After' => '5']);
 
         self::assertSame(['Content-Type' => 'application/problem+json', 'Retry-After' => '5'], $reply->headers);
     }
 
     public function test_a_problem_reply_keeps_its_content_type_over_a_given_one(): void
     {
-        $reply = JsonReply::problem(new \stdClass(), 400, ['Content-Type' => 'text/plain']);
+        $reply = JsonReply::problem(new stdClass(), 400, ['Content-Type' => 'text/plain']);
 
         self::assertSame('application/problem+json', $reply->headers['Content-Type']);
     }
 
     public function test_with_header_adds_a_header_and_keeps_the_others(): void
     {
-        $original = JsonReply::created(new \stdClass(), '/leads/1');
+        $original = JsonReply::created(new stdClass(), '/leads/1');
 
         $reply = $original->withHeader('ETag', '"3"');
 
@@ -91,7 +92,7 @@ final class JsonReplyTest extends TestCase
 
     public function test_with_header_does_not_change_the_original_reply(): void
     {
-        $original = JsonReply::ok(new \stdClass());
+        $original = JsonReply::ok(new stdClass());
 
         $original->withHeader('ETag', '"3"');
 

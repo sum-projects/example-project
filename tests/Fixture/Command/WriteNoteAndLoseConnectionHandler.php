@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\ORM\EntityManagerInterface;
+use RuntimeException;
 
 final readonly class WriteNoteAndLoseConnectionHandler implements CommandHandler
 {
@@ -30,6 +31,6 @@ final readonly class WriteNoteAndLoseConnectionHandler implements CommandHandler
         $other->executeStatement('SELECT pg_terminate_backend(?)', [$backend]);
         $other->close();
 
-        throw new \RuntimeException('The command failed after the connection was lost.');
+        throw new RuntimeException('The command failed after the connection was lost.');
     }
 }

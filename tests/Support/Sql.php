@@ -3,6 +3,7 @@
 namespace App\Tests\Support;
 
 use Doctrine\DBAL\Connection;
+use LogicException;
 
 final readonly class Sql
 {
@@ -13,7 +14,7 @@ final readonly class Sql
     {
         $value = $connection->fetchOne($sql, $parameters);
 
-        return \is_numeric($value) ? (int) $value : throw new \LogicException(\sprintf('"%s" did not answer with a number.', $sql));
+        return \is_numeric($value) ? (int) $value : throw new LogicException(\sprintf('"%s" did not answer with a number.', $sql));
     }
 
     /**
@@ -23,7 +24,7 @@ final readonly class Sql
     {
         $value = $connection->fetchOne($sql, $parameters);
 
-        return \is_string($value) ? $value : throw new \LogicException(\sprintf('"%s" did not answer with a string.', $sql));
+        return \is_string($value) ? $value : throw new LogicException(\sprintf('"%s" did not answer with a string.', $sql));
     }
 
     /**
@@ -33,6 +34,6 @@ final readonly class Sql
     {
         $value = $row[$column] ?? null;
 
-        return \is_string($value) ? $value : throw new \LogicException(\sprintf('The column "%s" holds no string.', $column));
+        return \is_string($value) ? $value : throw new LogicException(\sprintf('The column "%s" holds no string.', $column));
     }
 }

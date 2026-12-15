@@ -10,6 +10,7 @@ use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
 use App\Tests\Support\Sql;
+use RuntimeException;
 
 final class OutboxTest extends SharedKernelTestCase
 {
@@ -75,7 +76,7 @@ final class OutboxTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteAndEditNote($this->uuid(), 'hello', NoteEdited::FAIL_IN_HANDLER));
             self::fail('The event handler should have failed.');
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         self::assertSame([], $this->outbox());
@@ -85,7 +86,7 @@ final class OutboxTest extends SharedKernelTestCase
     {
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         self::assertSame([], $this->outbox());

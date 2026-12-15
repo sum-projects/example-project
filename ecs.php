@@ -20,6 +20,9 @@ $phpCsFixerRules = new RuleSet([
     'declare_strict_types' => true,
     'ordered_imports' => true,
     'php_unit_method_casing' => ['case' => 'snake_case'],
+    // Global classes are imported like any other; functions and constants keep the leading
+    // backslash, which lets OPcache resolve a native function at compile time.
+    'global_namespace_import' => ['import_classes' => true, 'import_constants' => false, 'import_functions' => false],
     // Project style: "<?php declare(strict_types=1);" on the opening line.
     // The two stock rules would move the declaration back to its own line.
     'blank_line_after_opening_tag' => false,

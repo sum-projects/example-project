@@ -4,6 +4,7 @@ namespace App\Tests\Integration\Shared\Infrastructure\Telemetry;
 
 use App\Shared\Infrastructure\Telemetry\Log\TraceContextProcessor;
 use App\Tests\Support\Telemetry\SpanRecorder;
+use DateTimeImmutable;
 use Monolog\Level;
 use Monolog\LogRecord;
 use OpenTelemetry\API\Trace\Span;
@@ -79,6 +80,6 @@ final class TraceContextProcessorTest extends TestCase
      */
     private function record(array $extra = []): LogRecord
     {
-        return new LogRecord(new \DateTimeImmutable('2026-01-01T00:00:00+00:00'), 'app', Level::Info, 'A message.', [], $extra);
+        return new LogRecord(new DateTimeImmutable('2026-01-01T00:00:00+00:00'), 'app', Level::Info, 'A message.', [], $extra);
     }
 }

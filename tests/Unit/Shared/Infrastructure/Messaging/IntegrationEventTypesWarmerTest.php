@@ -13,6 +13,8 @@ use App\Tests\Fixture\Event\FixtureIntegrationEvents;
 use App\Tests\Fixture\Event\NoteStatsPublished;
 use App\Tests\Fixture\Event\NoteWrittenIntegrationEvent;
 use App\Tests\Fixture\Event\UnregisteredEvent;
+use LogicException;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -39,7 +41,7 @@ final class IntegrationEventTypesWarmerTest extends TestCase
                 return $class;
             }
 
-            #[\Override]
+            #[Override]
             public function events(): array
             {
                 return ['tests.missing.v1' => self::classNamed('App\\Tests\\Fixture\\Event\\DoesNotExist')];
@@ -47,7 +49,7 @@ final class IntegrationEventTypesWarmerTest extends TestCase
         };
         $warmer = new IntegrationEventTypesWarmer(new IntegrationEventTypes([$map]));
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains('"tests.missing.v1" is registered for App\Tests\Fixture\Event\DoesNotExist, which does not exist');
 
         $warmer->warmUp(sys_get_temp_dir());
@@ -75,7 +77,7 @@ final class IntegrationEventTypesWarmerTest extends TestCase
     {
         $warmer = $this->warmerFor(['tests' => [NoteWrittenIntegrationEvent::class]], ['tests' => ['tests.note_written.v1', $key]]);
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains('"tests"');
         $this->expectExceptionMessageIsOrContains($key);
 
@@ -86,7 +88,7 @@ final class IntegrationEventTypesWarmerTest extends TestCase
     {
         $warmer = $this->warmerFor(['tests' => [UnregisteredEvent::class]], ['tests' => ['tests.note_written.v1']]);
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains(UnregisteredEvent::class.', which no IntegrationEventMap registers');
 
         $warmer->warmUp(sys_get_temp_dir());
@@ -96,7 +98,7 @@ final class IntegrationEventTypesWarmerTest extends TestCase
     {
         $warmer = $this->warmerFor(['tests' => [NoteWrittenIntegrationEvent::class, NoteStatsPublished::class]], ['tests' => ['tests.note_written.v1']]);
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains('"tests.note_stats.v1", but the queue of that transport is not bound to it');
 
         $warmer->warmUp(sys_get_temp_dir());
@@ -106,7 +108,7 @@ final class IntegrationEventTypesWarmerTest extends TestCase
     {
         $warmer = $this->warmerFor(['tests' => [NoteWrittenIntegrationEvent::class]], []);
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains('not bound to it');
 
         $warmer->warmUp(sys_get_temp_dir());
@@ -126,7 +128,7 @@ final class IntegrationEventTypesWarmerTest extends TestCase
     {
         $warmer = $this->warmerOfTheModules(['customers' => ['sales.deal_projection_due.v1']]);
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains('The transport "customers" binds its queue to "sales.deal_projection_due.v1"');
         $this->expectExceptionMessageIsOrContains(DealProjectionDue::class);
         $this->expectExceptionMessageIsOrContains('Only that module hears it');

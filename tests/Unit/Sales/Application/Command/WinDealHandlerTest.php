@@ -14,6 +14,7 @@ use App\Shared\Domain\Failure\Failure;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Sales\DealMother;
 use App\Tests\Support\Sales\InMemoryDealRepository;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -31,8 +32,8 @@ final class WinDealHandlerTest extends TestCase
 
         $deal = $deals->get(DealId::fromString(DealMother::ID));
         self::assertSame(DealStage::Won, $deal->stage);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $deal->closedAt);
-        self::assertEquals([new DealWon($deal->id, new \DateTimeImmutable(self::NOW))], $deal->releaseEvents());
+        self::assertEquals(new DateTimeImmutable(self::NOW), $deal->closedAt);
+        self::assertEquals([new DealWon($deal->id, new DateTimeImmutable(self::NOW))], $deal->releaseEvents());
         self::assertEquals(DealMother::inNegotiation(self::OTHER_ID), $deals->get(DealId::fromString(self::OTHER_ID)));
     }
 

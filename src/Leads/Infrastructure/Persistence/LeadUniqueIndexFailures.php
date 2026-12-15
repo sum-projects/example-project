@@ -4,10 +4,11 @@ namespace App\Leads\Infrastructure\Persistence;
 
 use App\Leads\Domain\Failure\LeadEmailAlreadyTaken;
 use App\Shared\Infrastructure\Bus\UniqueIndexFailures;
+use Override;
 
 final readonly class LeadUniqueIndexFailures implements UniqueIndexFailures
 {
-    #[\Override]
+    #[Override]
     public function failures(): array
     {
         return [

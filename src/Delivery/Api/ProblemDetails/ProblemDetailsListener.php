@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Throwable;
 
 #[AsEventListener(event: KernelEvents::EXCEPTION, priority: self::AFTER_THE_FRAMEWORK_LOGS_BEFORE_IT_RENDERS)]
 final readonly class ProblemDetailsListener
@@ -39,7 +40,7 @@ final readonly class ProblemDetailsListener
     /**
      * @return array<string, string>
      */
-    private static function headersOf(\Throwable $throwable): array
+    private static function headersOf(Throwable $throwable): array
     {
         $headers = [];
         foreach ($throwable instanceof HttpExceptionInterface ? $throwable->getHeaders() : [] as $name => $value) {

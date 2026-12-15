@@ -2,7 +2,9 @@
 
 namespace App\Shared\Infrastructure\Bus;
 
-final class IntegrationEventOutsideTransaction extends \LogicException
+use LogicException;
+
+final class IntegrationEventOutsideTransaction extends LogicException
 {
     public static function of(object $event): self
     {

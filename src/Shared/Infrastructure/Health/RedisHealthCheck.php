@@ -3,44 +3,48 @@
 namespace App\Shared\Infrastructure\Health;
 
 use App\Shared\Infrastructure\Redis\RedisConnectionFactory;
+use Override;
 use Psr\Log\LoggerInterface;
+use Redis;
+use RedisException;
+use SensitiveParameter;
 use Symfony\Component\Cache\Exception\CacheException;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
 
 final readonly class RedisHealthCheck implements HealthCheck
 {
     public function __construct(
-        #[\SensitiveParameter]
+        #[SensitiveParameter]
         private string $redisUrl,
         private LoggerInterface $logger,
         private RedisConnectionFactory $connections = new RedisConnectionFactory(),
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function name(): string
     {
         return 'redis';
     }
 
-    #[\Override]
+    #[Override]
     public function isRequired(): bool
     {
         return false;
     }
 
-    #[\Override]
+    #[Override]
     public function check(): HealthStatus
     {
         try {
             $redis = $this->connections->create($this->redisUrl);
-            if (!$redis instanceof \Redis) {
-                throw new \RedisException('REDIS_URL does not describe a single Redis server.');
+            if (!$redis instanceof Redis) {
+                throw new RedisException('REDIS_URL does not describe a single Redis server.');
             }
 
             $redis->ping();
             $redis->close();
-        } catch (\RedisException|InvalidArgumentException|CacheException $exception) {
+        } catch (RedisException|InvalidArgumentException|CacheException $exception) {
             $this->logger->warning('The Redis health check failed.', ['exception' => $exception]);
 
             return HealthStatus::Fail;

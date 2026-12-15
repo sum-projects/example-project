@@ -6,6 +6,7 @@ use App\Sales\Application\Query\DealReadModel;
 use App\Sales\Contracts\Query\DealList;
 use App\Sales\Contracts\Query\DealView;
 use App\Sales\Contracts\Query\ListDeals;
+use Override;
 
 final readonly class InMemoryDealReadModel implements DealReadModel
 {
@@ -17,13 +18,13 @@ final readonly class InMemoryDealReadModel implements DealReadModel
         $this->views = array_values($views);
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $dealId): ?DealView
     {
         return array_find($this->views, static fn (DealView $view): bool => $view->id === $dealId);
     }
 
-    #[\Override]
+    #[Override]
     public function list(ListDeals $query): DealList
     {
         $matching = array_values(array_filter(

@@ -5,12 +5,14 @@ namespace App\Tests\Unit\Shared\Application\Failure;
 use App\Shared\Application\Failure\ConcurrentModification;
 use App\Shared\Domain\Failure\Conflict;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use RuntimeException;
 
 final class ConcurrentModificationTest extends TestCase
 {
     public function test_a_concurrent_modification_is_a_conflict(): void
     {
-        self::assertTrue(new \ReflectionClass(ConcurrentModification::class)->isSubclassOf(Conflict::class));
+        self::assertTrue(new ReflectionClass(ConcurrentModification::class)->isSubclassOf(Conflict::class));
     }
 
     public function test_a_concurrent_modification_carries_the_concurrent_modification_code(): void
@@ -23,7 +25,7 @@ final class ConcurrentModificationTest extends TestCase
 
     public function test_a_concurrent_modification_keeps_the_previous_exception(): void
     {
-        $lostLock = new \RuntimeException('The optimistic lock failed.');
+        $lostLock = new RuntimeException('The optimistic lock failed.');
 
         self::assertSame($lostLock, ConcurrentModification::duringWrite($lostLock)->getPrevious());
     }

@@ -8,6 +8,7 @@ use App\Tests\Support\PersistenceTypeTestCase;
 use Doctrine\DBAL\Types\Exception\InvalidType;
 use Doctrine\DBAL\Types\Exception\ValueNotConvertible;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Throwable;
 
 final class SalesRepIdTypeTest extends PersistenceTypeTestCase
 {
@@ -92,7 +93,7 @@ final class SalesRepIdTypeTest extends PersistenceTypeTestCase
         try {
             $this->read();
             self::fail('The value should not have been convertible.');
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             self::assertInstanceOf(ValueNotConvertible::class, $exception);
         }
     }

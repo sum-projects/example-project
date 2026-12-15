@@ -3,6 +3,7 @@
 namespace App\Shared\Infrastructure\Bus;
 
 use App\Shared\Application\QueryBus;
+use Override;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
@@ -17,7 +18,7 @@ final readonly class MessengerQueryBus implements QueryBus
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function ask(object $query, string $resultType): object
     {
         $result = $this->dispatchOn($this->bus, $query)->last(HandledStamp::class)?->getResult();

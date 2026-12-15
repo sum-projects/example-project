@@ -3,12 +3,14 @@
 namespace App\Shared\Infrastructure\Bus;
 
 use App\Shared\Domain\Failure\Failure;
+use Closure;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use LogicException;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 final readonly class UniqueIndexes
 {
-    /** @var array<non-empty-string, \Closure(): Failure> */
+    /** @var array<non-empty-string, Closure(): Failure> */
     private array $failures;
 
     /**
@@ -21,7 +23,7 @@ final readonly class UniqueIndexes
         foreach ($registries as $registry) {
             foreach ($registry->failures() as $index => $failure) {
                 if (isset($failures[$index])) {
-                    throw new \LogicException(\sprintf('The unique index "%s" is registered twice; registered again by %s. A name is unique across modules, and starts with the name of its table.', $index, $registry::class));
+                    throw new LogicException(\sprintf('The unique index "%s" is registered twice; registered again by %s. A name is unique across modules, and starts with the name of its table.', $index, $registry::class));
                 }
 
                 $failures[$index] = $failure;

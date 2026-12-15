@@ -2,6 +2,7 @@
 
 namespace App\Delivery\Api\Security;
 
+use Override;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
@@ -16,7 +17,7 @@ final readonly class FixedLifetimeCache implements CacheInterface
     /**
      * @param array<mixed>|null $metadata
      */
-    #[\Override]
+    #[Override]
     public function get(string $key, callable $callback, ?float $beta = null, ?array &$metadata = null): mixed
     {
         return $this->pool->get($key, function (ItemInterface $item, bool &$save) use ($callback): mixed {
@@ -27,7 +28,7 @@ final readonly class FixedLifetimeCache implements CacheInterface
         }, $beta, $metadata);
     }
 
-    #[\Override]
+    #[Override]
     public function delete(string $key): bool
     {
         return $this->pool->delete($key);

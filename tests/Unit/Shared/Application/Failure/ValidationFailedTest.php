@@ -5,13 +5,15 @@ namespace App\Tests\Unit\Shared\Application\Failure;
 use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Application\Failure\Violation;
 use App\Shared\Domain\Failure\InvalidValue;
+use LogicException;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 final class ValidationFailedTest extends TestCase
 {
     public function test_a_validation_failure_is_an_invalid_value(): void
     {
-        self::assertTrue(new \ReflectionClass(ValidationFailed::class)->isSubclassOf(InvalidValue::class));
+        self::assertTrue(new ReflectionClass(ValidationFailed::class)->isSubclassOf(InvalidValue::class));
     }
 
     public function test_a_validation_failure_carries_the_validation_failed_code(): void
@@ -36,7 +38,7 @@ final class ValidationFailedTest extends TestCase
 
     public function test_a_validation_failure_needs_at_least_one_violation(): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
 
         ValidationFailed::withViolations([]);
     }

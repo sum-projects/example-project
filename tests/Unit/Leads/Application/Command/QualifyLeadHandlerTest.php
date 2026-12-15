@@ -13,6 +13,7 @@ use App\Shared\Domain\Failure\UnknownCurrency;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Leads\InMemoryLeadRepository;
 use App\Tests\Support\Leads\LeadMother;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class QualifyLeadHandlerTest extends TestCase
@@ -34,7 +35,7 @@ final class QualifyLeadHandlerTest extends TestCase
         self::assertSame(LeadStatus::Qualified, $lead->status);
         self::assertSame(250000, $lead->estimatedValue?->amount);
         self::assertSame(Currency::PLN, $lead->estimatedValue->currency);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $lead->updatedAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $lead->updatedAt);
         $events = $lead->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(LeadQualified::class, $events[0]);

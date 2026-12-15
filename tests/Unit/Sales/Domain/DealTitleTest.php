@@ -5,6 +5,7 @@ namespace App\Tests\Unit\Sales\Domain;
 use App\Sales\Domain\DealTitle;
 use App\Sales\Domain\Failure\InvalidDealTitle;
 use App\Tests\Support\Sales\SalesTexts;
+use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -116,9 +117,9 @@ final class DealTitleTest extends TestCase
     }
 
     /**
-     * @param \Closure(): DealTitle $build
+     * @param Closure(): DealTitle $build
      */
-    private static function assertRefused(\Closure $build): void
+    private static function assertRefused(Closure $build): void
     {
         try {
             $build();

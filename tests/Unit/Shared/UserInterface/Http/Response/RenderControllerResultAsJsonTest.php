@@ -7,6 +7,7 @@ use App\Shared\UserInterface\Http\Response\RenderControllerResultAsJson;
 use App\Tests\Support\JsonReplies;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ViewEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -28,7 +29,7 @@ final class RenderControllerResultAsJsonTest extends TestCase
 
     public function test_a_json_reply_is_rendered_as_it_is(): void
     {
-        $event = $this->handle(JsonReply::created(new \stdClass(), '/leads/1'));
+        $event = $this->handle(JsonReply::created(new stdClass(), '/leads/1'));
 
         self::assertSame(201, $event->getResponse()?->getStatusCode());
         self::assertSame('/leads/1', $event->getResponse()->headers->get('Location'));

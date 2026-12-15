@@ -2,8 +2,10 @@
 
 namespace App\Tests\Integration\Shared\Infrastructure\Tls;
 
+use AMQPConnectionException;
 use App\Tests\Support\Tls\BackingServices;
 use App\Tests\Support\Tls\ThrowawayAuthority;
+use PDOException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Exception\InvalidArgumentException as CacheInvalidArgumentException;
 
@@ -20,7 +22,7 @@ final class UnrelatedAuthorityIsRefusedTest extends TestCase
     {
         $url = BackingServices::withAuthority(BackingServices::url('DATABASE_URL'), $this->unrelated->certificateFile());
 
-        $this->expectException(\PDOException::class);
+        $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/certificate verify failed/i');
 
         BackingServices::connectToDatabase($url);
@@ -30,7 +32,7 @@ final class UnrelatedAuthorityIsRefusedTest extends TestCase
     {
         $url = BackingServices::withAuthority(BackingServices::url('RABBITMQ_URL'), $this->unrelated->certificateFile());
 
-        $this->expectException(\AMQPConnectionException::class);
+        $this->expectException(AMQPConnectionException::class);
 
         BackingServices::connectToBroker($url);
     }

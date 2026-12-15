@@ -8,6 +8,7 @@ use App\Customers\Domain\LeadId;
 use App\Customers\Domain\PersonName;
 use App\Shared\Domain\DomainEvent;
 use App\Shared\Domain\Email;
+use DateTimeImmutable;
 
 final readonly class CustomerRegistered implements DomainEvent
 {
@@ -17,7 +18,7 @@ final readonly class CustomerRegistered implements DomainEvent
         public PersonName $name,
         public Email $email,
         public ?CompanyName $companyName,
-        public \DateTimeImmutable $occurredAt,
+        public DateTimeImmutable $occurredAt,
     ) {
     }
 }

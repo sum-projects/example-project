@@ -8,6 +8,7 @@ use App\Customers\Domain\CustomerRepository;
 use App\Customers\Domain\Failure\CustomerNotFound;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Override;
 
 final readonly class DoctrineCustomerRepository implements CustomerRepository
 {
@@ -17,19 +18,19 @@ final readonly class DoctrineCustomerRepository implements CustomerRepository
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function get(CustomerId $id): Customer
     {
         return $this->entityManager->find(Customer::class, $id) ?? throw CustomerNotFound::withId($id);
     }
 
-    #[\Override]
+    #[Override]
     public function save(Customer $customer): void
     {
         $this->entityManager->persist($customer);
     }
 
-    #[\Override]
+    #[Override]
     public function exists(CustomerId $id): bool
     {
         return false !== $this->connection->fetchOne(

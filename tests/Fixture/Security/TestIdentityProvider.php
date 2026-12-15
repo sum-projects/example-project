@@ -3,6 +3,8 @@
 namespace App\Tests\Fixture\Security;
 
 use App\Tests\Support\Security\TestTokens;
+use LogicException;
+use Override;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -31,13 +33,13 @@ final class TestIdentityProvider implements HttpClientInterface
     /**
      * @param array<mixed> $options
      */
-    #[\Override]
+    #[Override]
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
         return $this->transport->request($method, $url, $options);
     }
 
-    #[\Override]
+    #[Override]
     public function stream(ResponseInterface|iterable $responses, ?float $timeout = null): ResponseStreamInterface
     {
         return $this->transport->stream($responses, $timeout);
@@ -46,7 +48,7 @@ final class TestIdentityProvider implements HttpClientInterface
     /**
      * @param array<mixed> $options
      */
-    #[\Override]
+    #[Override]
     public function withOptions(array $options): static
     {
         $clone = clone $this;
@@ -63,7 +65,7 @@ final class TestIdentityProvider implements HttpClientInterface
         $document = match (true) {
             str_ends_with($url, self::DISCOVERY_DOCUMENT) => ['issuer' => $this->issuer, 'jwks_uri' => $this->discoveryUrl.self::KEY_SET],
             str_ends_with($url, self::KEY_SET) => ['keys' => [...$this->realmKeys(), TestTokens::publicKey()]],
-            default => throw new \LogicException(\sprintf('The identity provider of the tests does not serve %s.', $url)),
+            default => throw new LogicException(\sprintf('The identity provider of the tests does not serve %s.', $url)),
         };
 
         return new MockResponse(json_encode($document, \JSON_THROW_ON_ERROR), ['response_headers' => ['content-type' => 'application/json']]);

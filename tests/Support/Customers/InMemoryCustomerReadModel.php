@@ -6,6 +6,7 @@ use App\Customers\Application\Query\CustomerReadModel;
 use App\Customers\Contracts\Query\CustomerList;
 use App\Customers\Contracts\Query\CustomerView;
 use App\Customers\Contracts\Query\ListCustomers;
+use Override;
 
 final readonly class InMemoryCustomerReadModel implements CustomerReadModel
 {
@@ -17,13 +18,13 @@ final readonly class InMemoryCustomerReadModel implements CustomerReadModel
         $this->views = array_values($views);
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $customerId): ?CustomerView
     {
         return array_find($this->views, static fn (CustomerView $view): bool => $view->id === $customerId);
     }
 
-    #[\Override]
+    #[Override]
     public function list(ListCustomers $query): CustomerList
     {
         $matching = array_values(array_filter(

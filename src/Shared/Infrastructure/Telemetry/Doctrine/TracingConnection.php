@@ -6,6 +6,7 @@ use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Middleware\AbstractConnectionMiddleware;
 use Doctrine\DBAL\Driver\Result;
 use Doctrine\DBAL\Driver\Statement;
+use Override;
 
 final class TracingConnection extends AbstractConnectionMiddleware
 {
@@ -14,19 +15,19 @@ final class TracingConnection extends AbstractConnectionMiddleware
         parent::__construct($wrappedConnection);
     }
 
-    #[\Override]
+    #[Override]
     public function prepare(string $sql): Statement
     {
         return new TracingStatement(parent::prepare($sql), $this->tracer, $sql);
     }
 
-    #[\Override]
+    #[Override]
     public function query(string $sql): Result
     {
         return $this->tracer->trace($sql, fn (): Result => parent::query($sql));
     }
 
-    #[\Override]
+    #[Override]
     public function exec(string $sql): int|string
     {
         return $this->tracer->trace($sql, fn (): int|string => parent::exec($sql));

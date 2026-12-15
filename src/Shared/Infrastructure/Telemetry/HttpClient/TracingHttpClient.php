@@ -11,9 +11,11 @@ use OpenTelemetry\SemConv\Attributes\ErrorAttributes;
 use OpenTelemetry\SemConv\Attributes\HttpAttributes;
 use OpenTelemetry\SemConv\Attributes\ServerAttributes;
 use OpenTelemetry\SemConv\Attributes\UrlAttributes;
+use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Throwable;
 
 final readonly class TracingHttpClient implements ClientInterface
 {
@@ -23,7 +25,7 @@ final readonly class TracingHttpClient implements ClientInterface
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
         if (null === ActiveSpan::context()) {
@@ -49,7 +51,7 @@ final readonly class TracingHttpClient implements ClientInterface
             }
 
             return $response;
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             SpanFailure::record($span, $exception);
 
             throw $exception;

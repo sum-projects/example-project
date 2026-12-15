@@ -7,6 +7,7 @@ use App\Leads\Domain\Lead;
 use App\Leads\Domain\LeadId;
 use App\Leads\Domain\LeadRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Override;
 
 final readonly class DoctrineLeadRepository implements LeadRepository
 {
@@ -14,13 +15,13 @@ final readonly class DoctrineLeadRepository implements LeadRepository
     {
     }
 
-    #[\Override]
+    #[Override]
     public function get(LeadId $id): Lead
     {
         return $this->entityManager->find(Lead::class, $id) ?? throw LeadNotFound::withId($id);
     }
 
-    #[\Override]
+    #[Override]
     public function save(Lead $lead): void
     {
         $this->entityManager->persist($lead);

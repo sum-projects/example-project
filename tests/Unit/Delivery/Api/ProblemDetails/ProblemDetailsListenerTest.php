@@ -10,18 +10,20 @@ use App\Tests\Support\JsonReplies;
 use App\Tests\Support\TestFailures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Throwable;
 
 final class ProblemDetailsListenerTest extends TestCase
 {
     public function test_an_error_under_api_is_answered_as_problem_details(): void
     {
-        $event = $this->handle(Request::create('/api/v1/leads/0193a1b2'), new \RuntimeException('internal'));
+        $event = $this->handle(Request::create('/api/v1/leads/0193a1b2'), new RuntimeException('internal'));
 
         $response = $event->getResponse();
         self::assertNotNull($response);
@@ -106,7 +108,7 @@ final class ProblemDetailsListenerTest extends TestCase
     {
         $request = new Request(server: ['REQUEST_URI' => "/api/v1/leads/\xFF\xFE"]);
 
-        $event = $this->handle($request, new \RuntimeException('internal'));
+        $event = $this->handle($request, new RuntimeException('internal'));
 
         $response = $event->getResponse();
         self::assertSame(500, $response?->getStatusCode());
@@ -118,7 +120,7 @@ final class ProblemDetailsListenerTest extends TestCase
 
     public function test_slashes_and_unicode_are_written_as_they_are(): void
     {
-        $event = $this->handle(Request::create('/api/v1/leads/zażółć'), new \RuntimeException('internal'));
+        $event = $this->handle(Request::create('/api/v1/leads/zażółć'), new RuntimeException('internal'));
 
         self::assertStringContainsString('/api/v1/leads/', (string) $event->getResponse()?->getContent());
         self::assertStringNotContainsString('\/', (string) $event->getResponse()?->getContent());
@@ -138,19 +140,19 @@ final class ProblemDetailsListenerTest extends TestCase
     #[DataProvider('providePathsOutsideTheApi')]
     public function test_an_error_outside_api_is_left_to_the_framework(string $path): void
     {
-        $event = $this->handle(Request::create($path), new \RuntimeException('internal'));
+        $event = $this->handle(Request::create($path), new RuntimeException('internal'));
 
         self::assertNull($event->getResponse());
     }
 
     public function test_an_error_of_a_sub_request_is_left_to_the_framework(): void
     {
-        $event = $this->handle(Request::create('/api/v1/leads'), new \RuntimeException('internal'), HttpKernelInterface::SUB_REQUEST);
+        $event = $this->handle(Request::create('/api/v1/leads'), new RuntimeException('internal'), HttpKernelInterface::SUB_REQUEST);
 
         self::assertNull($event->getResponse());
     }
 
-    private function handle(Request $request, \Throwable $throwable, int $type = HttpKernelInterface::MAIN_REQUEST): ExceptionEvent
+    private function handle(Request $request, Throwable $throwable, int $type = HttpKernelInterface::MAIN_REQUEST): ExceptionEvent
     {
         $event = new ExceptionEvent(self::createStub(HttpKernelInterface::class), $request, $type, $throwable);
 

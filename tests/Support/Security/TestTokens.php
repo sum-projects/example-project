@@ -8,6 +8,7 @@ use Jose\Component\KeyManagement\JWKFactory;
 use Jose\Component\Signature\Algorithm\ES256;
 use Jose\Component\Signature\JWSBuilder;
 use Jose\Component\Signature\Serializer\CompactSerializer;
+use LogicException;
 use Symfony\Component\Clock\Clock;
 
 final class TestTokens
@@ -64,7 +65,7 @@ final class TestTokens
             'ES256' => self::signWithEs256($claims, self::key(), $keyId),
             'none' => self::encode(['alg' => 'none', 'typ' => 'JWT'], $claims).'.',
             'HS256' => self::signWithHmac($claims, $keyId),
-            default => throw new \LogicException(\sprintf('The tests cannot sign with %s.', $algorithm)),
+            default => throw new LogicException(\sprintf('The tests cannot sign with %s.', $algorithm)),
         };
     }
 
@@ -171,14 +172,14 @@ final class TestTokens
     {
         $bytes = base64_decode($base64, true);
 
-        return false === $bytes ? throw new \LogicException('The segment is not base64url.') : $bytes;
+        return false === $bytes ? throw new LogicException('The segment is not base64url.') : $bytes;
     }
 
     private static function environment(string $name): string
     {
         $value = $_SERVER[$name] ?? null;
         if (!\is_string($value) || '' === $value) {
-            throw new \LogicException(\sprintf('%s is not defined.', $name));
+            throw new LogicException(\sprintf('%s is not defined.', $name));
         }
 
         return $value;

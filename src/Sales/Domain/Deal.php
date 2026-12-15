@@ -16,6 +16,7 @@ use App\Shared\Domain\AggregateRoot;
 use App\Shared\Domain\Clock;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
+use DateTimeImmutable;
 
 final class Deal extends AggregateRoot
 {
@@ -23,9 +24,9 @@ final class Deal extends AggregateRoot
 
     public private(set) ?LossReason $lossReason = null;
 
-    public private(set) \DateTimeImmutable $updatedAt;
+    public private(set) DateTimeImmutable $updatedAt;
 
-    public private(set) ?\DateTimeImmutable $closedAt = null;
+    public private(set) ?DateTimeImmutable $closedAt = null;
 
     public private(set) int $version = 1;
 
@@ -36,7 +37,7 @@ final class Deal extends AggregateRoot
         public private(set) DealTitle $title,
         public private(set) Money $value,
         public private(set) SalesRepId $ownerId,
-        public private(set) \DateTimeImmutable $createdAt,
+        public private(set) DateTimeImmutable $createdAt,
     ) {
         $this->updatedAt = $createdAt;
     }
@@ -117,7 +118,7 @@ final class Deal extends AggregateRoot
         $this->record(new DealLost($this->id, $reason, $now));
     }
 
-    private function close(DealStage $closedStage, \DateTimeImmutable $now): void
+    private function close(DealStage $closedStage, DateTimeImmutable $now): void
     {
         $this->stage = $closedStage;
         $this->updatedAt = $now;

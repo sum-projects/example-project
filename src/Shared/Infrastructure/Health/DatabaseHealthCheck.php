@@ -4,6 +4,7 @@ namespace App\Shared\Infrastructure\Health;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DbalException;
+use Override;
 use Psr\Log\LoggerInterface;
 
 final readonly class DatabaseHealthCheck implements HealthCheck
@@ -14,19 +15,19 @@ final readonly class DatabaseHealthCheck implements HealthCheck
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function name(): string
     {
         return 'database';
     }
 
-    #[\Override]
+    #[Override]
     public function isRequired(): bool
     {
         return true;
     }
 
-    #[\Override]
+    #[Override]
     public function check(): HealthStatus
     {
         try {

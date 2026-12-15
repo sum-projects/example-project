@@ -2,6 +2,9 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
+use InvalidArgumentException;
+use SensitiveParameter;
+
 final readonly class BrokerUrl
 {
     private const int AMQP_PORT = 5672;
@@ -22,11 +25,11 @@ final readonly class BrokerUrl
     ) {
     }
 
-    public static function parse(#[\SensitiveParameter] string $url): self
+    public static function parse(#[SensitiveParameter] string $url): self
     {
         $parts = parse_url($url);
         if (false === $parts || !isset($parts['scheme'], $parts['host']) || !\in_array($parts['scheme'], ['amqp', 'amqps'], true)) {
-            throw new \InvalidArgumentException('The broker URL must be an amqp:// or amqps:// URL with a host.');
+            throw new InvalidArgumentException('The broker URL must be an amqp:// or amqps:// URL with a host.');
         }
 
         parse_str($parts['query'] ?? '', $query);

@@ -2,9 +2,11 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
+use RuntimeException;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransport;
+use Throwable;
 
 final readonly class TopologySetup
 {
@@ -20,7 +22,7 @@ final readonly class TopologySetup
     /**
      * @return list<string>
      *
-     * @throws \RuntimeException
+     * @throws RuntimeException
      */
     public function setUp(): array
     {
@@ -36,13 +38,13 @@ final readonly class TopologySetup
 
                 $transport->setup();
                 $declared[] = $name;
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $failures[] = \sprintf('%s (%s: %s)', $name, $e::class, $e->getMessage());
             }
         }
 
         if ([] !== $failures) {
-            throw new \RuntimeException(\sprintf('The broker topology could not be declared for: %s.', implode('; ', $failures)));
+            throw new RuntimeException(\sprintf('The broker topology could not be declared for: %s.', implode('; ', $failures)));
         }
 
         return $declared;

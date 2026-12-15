@@ -17,6 +17,7 @@ use App\Shared\Domain\Money;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Sales\DealMother;
 use App\Tests\Support\Sales\InMemoryDealRepository;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,7 +43,7 @@ final class OpenDealFromLeadHandlerTest extends TestCase
         self::assertEquals(new Money(250000, Currency::PLN), $deal->value);
         self::assertSame(DealMother::OWNER_ID, $deal->ownerId->value);
         self::assertSame(DealStage::Discovery, $deal->stage);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $deal->createdAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $deal->createdAt);
         $events = $deal->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(DealOpened::class, $events[0]);
@@ -77,7 +78,7 @@ final class OpenDealFromLeadHandlerTest extends TestCase
 
         self::assertCount(1, $deals->all());
         $deal = $deals->get(DealId::fromString(DealMother::ID));
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $deal->createdAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $deal->createdAt);
         self::assertCount(1, $deal->releaseEvents());
     }
 

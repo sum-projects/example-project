@@ -2,7 +2,9 @@
 
 namespace App\Shared\Infrastructure\Bus;
 
-final class UnexpectedQueryResult extends \LogicException
+use LogicException;
+
+final class UnexpectedQueryResult extends LogicException
 {
     public static function of(object $query, string $expected, mixed $actual): self
     {

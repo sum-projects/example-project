@@ -12,6 +12,7 @@ use App\Customers\Domain\Failure\CustomerNotFound;
 use App\Tests\Support\Customers\CustomerMother;
 use App\Tests\Support\Customers\InMemoryCustomerRepository;
 use App\Tests\Support\FixedClock;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class ArchiveCustomerHandlerTest extends TestCase
@@ -28,8 +29,8 @@ final class ArchiveCustomerHandlerTest extends TestCase
 
         $customer = $customers->get(CustomerId::fromString(CustomerMother::ID));
         self::assertSame(CustomerStatus::Archived, $customer->status);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $customer->updatedAt);
-        self::assertEquals([new CustomerArchived($customer->id, new \DateTimeImmutable(self::NOW))], $customer->releaseEvents());
+        self::assertEquals(new DateTimeImmutable(self::NOW), $customer->updatedAt);
+        self::assertEquals([new CustomerArchived($customer->id, new DateTimeImmutable(self::NOW))], $customer->releaseEvents());
         self::assertEquals(CustomerMother::active(self::OTHER_ID), $customers->get(CustomerId::fromString(self::OTHER_ID)));
     }
 

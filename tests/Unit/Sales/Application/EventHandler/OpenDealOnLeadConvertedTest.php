@@ -14,6 +14,8 @@ use App\Tests\Support\FixedClock;
 use App\Tests\Support\RecordingCommandBus;
 use App\Tests\Support\Sales\DealMother;
 use App\Tests\Support\Sales\InMemoryDealRepository;
+use DateTimeImmutable;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class OpenDealOnLeadConvertedTest extends TestCase
@@ -67,7 +69,7 @@ final class OpenDealOnLeadConvertedTest extends TestCase
 
         self::assertCount(1, $deals->all());
         $deal = $deals->get(DealId::fromString(DealMother::ID));
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $deal->createdAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $deal->createdAt);
         $events = $deal->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(DealOpened::class, $events[0]);
@@ -92,7 +94,7 @@ final class OpenDealOnLeadConvertedTest extends TestCase
             {
             }
 
-            #[\Override]
+            #[Override]
             public function dispatch(object $command): void
             {
                 \assert($command instanceof OpenDealFromLead);

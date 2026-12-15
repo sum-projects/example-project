@@ -18,7 +18,10 @@ use App\Tests\Support\Sales\InMemoryDealDocuments;
 use App\Tests\Support\Sales\StoresDealsAndProjectsThem;
 use App\Tests\Support\Sales\TheDealsIndex;
 use App\Tests\Support\SharedKernelTestCase;
+use Closure;
 use Elastic\Elasticsearch\Client;
+use Override;
+use RuntimeException;
 
 final class ElasticsearchDealIndexMaintenanceTest extends SharedKernelTestCase
 {
@@ -69,23 +72,23 @@ final class ElasticsearchDealIndexMaintenanceTest extends SharedKernelTestCase
     {
         $this->deleteTheDealsIndexes();
         $source = new class implements DealDocuments {
-            #[\Override]
+            #[Override]
             public function find(string $dealId): ?DealDocument
             {
                 return null;
             }
 
-            #[\Override]
+            #[Override]
             public function all(): iterable
             {
-                throw new \RuntimeException('The table cannot be read.');
+                throw new RuntimeException('The table cannot be read.');
             }
         };
 
         try {
             $this->indexOver($source)->setUp();
             self::fail('The setup should have failed.');
-        } catch (\RuntimeException $failure) {
+        } catch (RuntimeException $failure) {
             self::assertSame('The table cannot be read.', $failure->getMessage());
         }
 
@@ -190,22 +193,22 @@ final class ElasticsearchDealIndexMaintenanceTest extends SharedKernelTestCase
         self::assertSame([self::NAME_OF_THE_REBUILT_INDEX], $this->theDealsIndexes());
     }
 
-    private function sourceThatRuns(\Closure $beforeTheFirstDocument): DealDocuments
+    private function sourceThatRuns(Closure $beforeTheFirstDocument): DealDocuments
     {
         return new class($beforeTheFirstDocument) implements DealDocuments {
             private int $reads = 0;
 
-            public function __construct(private readonly \Closure $beforeTheFirstDocument)
+            public function __construct(private readonly Closure $beforeTheFirstDocument)
             {
             }
 
-            #[\Override]
+            #[Override]
             public function find(string $dealId): ?DealDocument
             {
                 return null;
             }
 
-            #[\Override]
+            #[Override]
             public function all(): iterable
             {
                 if (0 === $this->reads++) {

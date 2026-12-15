@@ -2,6 +2,8 @@
 
 namespace App\Tests\Support\Messaging;
 
+use Override;
+use RuntimeException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 
@@ -13,11 +15,11 @@ final readonly class SwitchableEventsSender implements SenderInterface
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function send(Envelope $envelope): Envelope
     {
         if ($this->failing) {
-            throw new \RuntimeException('The relay failed for a reason of its own.');
+            throw new RuntimeException('The relay failed for a reason of its own.');
         }
 
         return $this->events->send($envelope);

@@ -4,6 +4,7 @@ namespace App\Tests\Support\Sales;
 
 use App\Sales\Application\Projection\DealDocument;
 use App\Sales\Application\Projection\DealDocuments;
+use Override;
 
 final class InMemoryDealDocuments implements DealDocuments
 {
@@ -20,13 +21,13 @@ final class InMemoryDealDocuments implements DealDocuments
         $this->documents[$currentState->id] = $currentState;
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $dealId): ?DealDocument
     {
         return $this->documents[$dealId] ?? null;
     }
 
-    #[\Override]
+    #[Override]
     public function all(): iterable
     {
         yield from array_values($this->documents);

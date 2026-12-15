@@ -7,6 +7,7 @@ use App\Leads\Domain\UniqueLeadEmailSpecification;
 use App\Shared\Domain\Email;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Override;
 
 final readonly class DoctrineUniqueLeadEmailSpecification implements UniqueLeadEmailSpecification
 {
@@ -14,7 +15,7 @@ final readonly class DoctrineUniqueLeadEmailSpecification implements UniqueLeadE
     {
     }
 
-    #[\Override]
+    #[Override]
     public function isSatisfiedBy(Email $email): bool
     {
         $terminal = array_map(

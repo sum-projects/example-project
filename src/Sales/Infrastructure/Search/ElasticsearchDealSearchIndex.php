@@ -10,7 +10,9 @@ use App\Shared\Infrastructure\Elasticsearch\SearchIndexOutcome;
 use App\Shared\Infrastructure\Elasticsearch\SearchIndexSetup;
 use App\Shared\Infrastructure\Elasticsearch\SearchIndexState;
 use Elastic\Elasticsearch\Client;
+use Override;
 use Symfony\Component\DependencyInjection\Attribute\Target;
+use Throwable;
 
 final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, SearchIndexSetup
 {
@@ -29,7 +31,7 @@ final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, Se
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function put(DealDocument $document): void
     {
         try {
@@ -49,7 +51,7 @@ final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, Se
         }
     }
 
-    #[\Override]
+    #[Override]
     public function rebuild(DealDocuments $source, bool $discardUnfinished): int
     {
         $current = $this->aliasTargets();
@@ -71,7 +73,7 @@ final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, Se
             DealSearchCall::run(fn (): mixed => $this->maintenanceClient->indices()->refresh(['index' => $target]));
             $this->assertCreatedWithTheCurrentMapping($target);
             $replaced = $this->moveAlias($target);
-        } catch (\Throwable $failure) {
+        } catch (Throwable $failure) {
             $this->deleteWhateverTheOutcome([$target]);
 
             throw $failure;
@@ -83,13 +85,13 @@ final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, Se
         return $count;
     }
 
-    #[\Override]
+    #[Override]
     public function name(): string
     {
         return $this->index->alias();
     }
 
-    #[\Override]
+    #[Override]
     public function setUp(): SearchIndexOutcome
     {
         if ([] !== $this->aliasTargets()) {
@@ -115,7 +117,7 @@ final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, Se
             DealSearchCall::run(fn (): mixed => $this->maintenanceClient->indices()->refresh(['index' => $initial]));
             $this->assertCreatedWithTheCurrentMapping($initial);
             $this->addAlias($initial);
-        } catch (\Throwable $failure) {
+        } catch (Throwable $failure) {
             $this->deleteWhateverTheOutcome([$initial]);
 
             throw $failure;
@@ -136,7 +138,7 @@ final readonly class ElasticsearchDealSearchIndex implements DealSearchIndex, Se
     {
         try {
             $this->delete($names);
-        } catch (\Throwable) {
+        } catch (Throwable) {
         }
     }
 

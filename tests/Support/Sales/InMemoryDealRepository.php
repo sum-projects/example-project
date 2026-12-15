@@ -6,6 +6,7 @@ use App\Sales\Domain\Deal;
 use App\Sales\Domain\DealId;
 use App\Sales\Domain\DealRepository;
 use App\Sales\Domain\Failure\DealNotFound;
+use Override;
 
 final class InMemoryDealRepository implements DealRepository
 {
@@ -17,19 +18,19 @@ final class InMemoryDealRepository implements DealRepository
         array_walk($deals, $this->save(...));
     }
 
-    #[\Override]
+    #[Override]
     public function get(DealId $id): Deal
     {
         return clone ($this->deals[$id->value] ?? throw DealNotFound::withId($id));
     }
 
-    #[\Override]
+    #[Override]
     public function save(Deal $deal): void
     {
         $this->deals[$deal->id->value] = clone $deal;
     }
 
-    #[\Override]
+    #[Override]
     public function exists(DealId $id): bool
     {
         return isset($this->deals[$id->value]);

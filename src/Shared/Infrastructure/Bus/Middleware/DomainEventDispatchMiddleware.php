@@ -7,6 +7,9 @@ use App\Shared\Infrastructure\Bus\CommandTransaction;
 use App\Shared\Infrastructure\Bus\ManagedAggregates;
 use App\Shared\Infrastructure\Bus\MoreThanOneAggregateChanged;
 use Doctrine\Persistence\ManagerRegistry;
+use LogicException;
+use Override;
+use SplObjectStorage;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
@@ -23,12 +26,12 @@ final readonly class DomainEventDispatchMiddleware implements MiddlewareInterfac
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
         $envelope = $stack->next()->handle($envelope, $stack);
 
-        $changed = new \SplObjectStorage();
+        $changed = new SplObjectStorage();
 
         for ($pass = 1;; ++$pass) {
             $aggregates = $this->aggregates->all();
@@ -55,7 +58,7 @@ final readonly class DomainEventDispatchMiddleware implements MiddlewareInterfac
             }
 
             if ($pass > self::MAX_PASSES) {
-                throw new \LogicException(\sprintf('The events of one command still caused new events after %d passes.', self::MAX_PASSES));
+                throw new LogicException(\sprintf('The events of one command still caused new events after %d passes.', self::MAX_PASSES));
             }
 
             foreach ($events as $event) {

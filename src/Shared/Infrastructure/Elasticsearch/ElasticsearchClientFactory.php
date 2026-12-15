@@ -7,7 +7,9 @@ use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\ClientBuilder;
 use Elastic\Transport\NodePool\Selector\RoundRobin;
 use Elastic\Transport\NodePool\SimpleNodePool;
+use InvalidArgumentException;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use SensitiveParameter;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
 
@@ -17,10 +19,10 @@ final readonly class ElasticsearchClientFactory
     {
     }
 
-    public function create(#[\SensitiveParameter] string $url, string $caFile, float $timeoutSeconds): Client
+    public function create(#[SensitiveParameter] string $url, string $caFile, float $timeoutSeconds): Client
     {
         if ('' === $caFile) {
-            throw new \InvalidArgumentException('ELASTICSEARCH_CA_FILE must name the certificate authority the cluster is verified against.');
+            throw new InvalidArgumentException('ELASTICSEARCH_CA_FILE must name the certificate authority the cluster is verified against.');
         }
 
         $psr17 = new Psr17Factory();

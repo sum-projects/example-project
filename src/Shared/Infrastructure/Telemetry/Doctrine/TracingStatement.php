@@ -5,6 +5,7 @@ namespace App\Shared\Infrastructure\Telemetry\Doctrine;
 use Doctrine\DBAL\Driver\Middleware\AbstractStatementMiddleware;
 use Doctrine\DBAL\Driver\Result;
 use Doctrine\DBAL\Driver\Statement;
+use Override;
 
 final class TracingStatement extends AbstractStatementMiddleware
 {
@@ -16,7 +17,7 @@ final class TracingStatement extends AbstractStatementMiddleware
         parent::__construct($wrappedStatement);
     }
 
-    #[\Override]
+    #[Override]
     public function execute(): Result
     {
         return $this->tracer->trace($this->sql, fn (): Result => parent::execute());

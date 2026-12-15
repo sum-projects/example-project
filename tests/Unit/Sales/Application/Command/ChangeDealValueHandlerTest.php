@@ -18,6 +18,7 @@ use App\Shared\Domain\Money;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Sales\DealMother;
 use App\Tests\Support\Sales\InMemoryDealRepository;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,9 +37,9 @@ final class ChangeDealValueHandlerTest extends TestCase
         $deal = $deals->get(DealId::fromString(DealMother::ID));
         self::assertEquals(new Money(275000, Currency::EUR), $deal->value);
         self::assertSame(DealStage::Negotiation, $deal->stage);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $deal->updatedAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $deal->updatedAt);
         self::assertEquals(
-            [new DealValueChanged($deal->id, new Money(275000, Currency::EUR), new \DateTimeImmutable(self::NOW))],
+            [new DealValueChanged($deal->id, new Money(275000, Currency::EUR), new DateTimeImmutable(self::NOW))],
             $deal->releaseEvents(),
         );
         self::assertEquals(DealMother::inNegotiation(self::OTHER_ID), $deals->get(DealId::fromString(self::OTHER_ID)));

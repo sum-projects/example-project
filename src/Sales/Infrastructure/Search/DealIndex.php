@@ -3,6 +3,7 @@
 namespace App\Sales\Infrastructure\Search;
 
 use App\Sales\Application\Projection\DealDocument;
+use DateTimeImmutable;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class DealIndex
@@ -24,7 +25,7 @@ final readonly class DealIndex
         return \sprintf('%s_v%d', $this->alias, self::MAPPING_VERSION);
     }
 
-    public function rebuiltName(\DateTimeImmutable $at): string
+    public function rebuiltName(DateTimeImmutable $at): string
     {
         return \sprintf('%s_v%d_%s', $this->alias, self::MAPPING_VERSION, $at->format('YmdHis'));
     }

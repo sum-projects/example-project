@@ -2,6 +2,8 @@
 
 namespace App\Sales\Infrastructure\ReadModel;
 
+use UnexpectedValueException;
+
 final readonly class DealColumns
 {
     public const string SELECT = <<<'SQL'
@@ -15,6 +17,6 @@ final readonly class DealColumns
 
     public static function text(mixed $value): string
     {
-        return \is_string($value) || \is_int($value) ? (string) $value : throw new \UnexpectedValueException('A column of a deal is not a scalar.');
+        return \is_string($value) || \is_int($value) ? (string) $value : throw new UnexpectedValueException('A column of a deal is not a scalar.');
     }
 }

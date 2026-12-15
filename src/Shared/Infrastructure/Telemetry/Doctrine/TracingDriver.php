@@ -5,6 +5,8 @@ namespace App\Shared\Infrastructure\Telemetry\Doctrine;
 use Doctrine\DBAL\Driver as DriverInterface;
 use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
+use Override;
+use SensitiveParameter;
 
 final class TracingDriver extends AbstractDriverMiddleware
 {
@@ -13,8 +15,8 @@ final class TracingDriver extends AbstractDriverMiddleware
         parent::__construct($wrappedDriver);
     }
 
-    #[\Override]
-    public function connect(#[\SensitiveParameter] array $params): Connection
+    #[Override]
+    public function connect(#[SensitiveParameter] array $params): Connection
     {
         return new TracingConnection(parent::connect($params), $this->tracer);
     }

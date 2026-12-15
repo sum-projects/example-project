@@ -2,6 +2,7 @@
 
 namespace App\Tests\Support;
 
+use LogicException;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\EventDispatcher\Debug\WrappedListener;
@@ -15,7 +16,7 @@ trait RunsConsoleCommands
      */
     protected function console(string $command, array $input = []): CommandTester
     {
-        $application = new Application(self::$kernel ?? throw new \LogicException('The kernel is not booted.'));
+        $application = new Application(self::$kernel ?? throw new LogicException('The kernel is not booted.'));
         $application->setAutoExit(false);
 
         $tester = new CommandTester($application->find($command));

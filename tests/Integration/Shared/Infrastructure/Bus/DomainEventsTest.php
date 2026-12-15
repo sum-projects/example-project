@@ -10,6 +10,7 @@ use App\Tests\Fixture\Domain\NoteWithoutHandler;
 use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
+use DateTimeImmutable;
 
 final class DomainEventsTest extends SharedKernelTestCase
 {
@@ -96,6 +97,6 @@ final class DomainEventsTest extends SharedKernelTestCase
     #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
     public function test_a_domain_event_without_a_handler_is_not_an_error(): void
     {
-        $this->events()->publish(new NoteWithoutHandler(new \DateTimeImmutable('2026-01-01')));
+        $this->events()->publish(new NoteWithoutHandler(new DateTimeImmutable('2026-01-01')));
     }
 }

@@ -9,6 +9,7 @@ use App\Shared\Infrastructure\Messaging\IntegrationEventTypes;
 use App\Shared\Infrastructure\Messaging\MessageIdStamp;
 use App\Shared\Infrastructure\Messaging\Transports;
 use Doctrine\DBAL\Connection;
+use Override;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
@@ -26,7 +27,7 @@ final readonly class MessengerEventBus implements EventBus
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function publish(object $event): void
     {
         if ($event instanceof DomainEvent) {

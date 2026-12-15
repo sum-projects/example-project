@@ -8,6 +8,8 @@ use App\Tests\Fixture\Query\NoteView;
 use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\MessagingTestCase;
 use App\Tests\Support\Sql;
+use IteratorAggregate;
+use ReflectionProperty;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\RejectRedeliveredMessageMiddleware;
 
@@ -81,8 +83,8 @@ final class RedeliveryTest extends MessagingTestCase
     private function messengerMiddlewareOf(string $busId): array
     {
         $bus = $this->service($busId);
-        $aggregate = new \ReflectionProperty($bus, 'middlewareAggregate')->getValue($bus);
-        self::assertInstanceOf(\IteratorAggregate::class, $aggregate);
+        $aggregate = new ReflectionProperty($bus, 'middlewareAggregate')->getValue($bus);
+        self::assertInstanceOf(IteratorAggregate::class, $aggregate);
 
         $classes = [];
         foreach ($aggregate->getIterator() as $each) {

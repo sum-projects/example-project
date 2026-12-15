@@ -8,6 +8,8 @@ use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Middleware;
 use Doctrine\DBAL\Driver\Middleware\AbstractConnectionMiddleware;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
+use Override;
+use SensitiveParameter;
 
 #[AsMiddleware]
 final readonly class FailingBeginMiddleware implements Middleware
@@ -16,7 +18,7 @@ final readonly class FailingBeginMiddleware implements Middleware
     {
     }
 
-    #[\Override]
+    #[Override]
     public function wrap(Driver $driver): Driver
     {
         $switch = $this->switch;
@@ -27,8 +29,8 @@ final readonly class FailingBeginMiddleware implements Middleware
                 parent::__construct($wrapped);
             }
 
-            #[\Override]
-            public function connect(#[\SensitiveParameter] array $params): Connection
+            #[Override]
+            public function connect(#[SensitiveParameter] array $params): Connection
             {
                 $switch = $this->switch;
 
@@ -38,7 +40,7 @@ final readonly class FailingBeginMiddleware implements Middleware
                         parent::__construct($wrapped);
                     }
 
-                    #[\Override]
+                    #[Override]
                     public function beginTransaction(): void
                     {
                         if ($this->switch->failures > 0) {

@@ -3,6 +3,7 @@
 namespace App\Tests\Unit\Tools\PHPStan;
 
 use App\Tools\PHPStan\ContractsCarryOnlyScalarsRule;
+use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 
@@ -15,7 +16,7 @@ final class ContractsCarryOnlyScalarsRuleTest extends RuleTestCase
 
     private const string ALLOWED = 'Contracts carry only scalars, identifiers as strings, and lists of them or of the Contracts DTOs of their own module.';
 
-    #[\Override]
+    #[Override]
     protected function getRule(): Rule
     {
         return new ContractsCarryOnlyScalarsRule();

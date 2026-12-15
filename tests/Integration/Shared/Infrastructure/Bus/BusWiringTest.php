@@ -9,6 +9,7 @@ use App\Tests\Fixture\Query\NoteView;
 use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
+use DateTimeImmutable;
 use Symfony\Component\Messenger\Exception\NoHandlerForMessageException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -42,7 +43,7 @@ final class BusWiringTest extends SharedKernelTestCase
 
     public function test_a_domain_event_handler_is_reached_through_the_event_bus(): void
     {
-        $this->events()->publish(new NoteWritten($this->uuid(), 'hello', new \DateTimeImmutable('2026-01-01')));
+        $this->events()->publish(new NoteWritten($this->uuid(), 'hello', new DateTimeImmutable('2026-01-01')));
 
         self::assertCount(1, FixtureSchema::audit($this->connection()));
     }
@@ -65,7 +66,7 @@ final class BusWiringTest extends SharedKernelTestCase
     {
         $this->expectException(NoHandlerForMessageException::class);
 
-        $this->commands()->dispatch(new NoteWritten($this->uuid(), 'hello', new \DateTimeImmutable('2026-01-01')));
+        $this->commands()->dispatch(new NoteWritten($this->uuid(), 'hello', new DateTimeImmutable('2026-01-01')));
     }
 
     public function test_a_command_dispatched_on_the_event_bus_of_the_workers_runs_no_handler(): void

@@ -9,10 +9,12 @@ use App\Shared\Infrastructure\Telemetry\SpanFailure;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\TracerInterface;
 use OpenTelemetry\Context\ContextInterface;
+use Override;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Throwable;
 
 final readonly class TracingMiddleware implements MiddlewareInterface
 {
@@ -28,7 +30,7 @@ final readonly class TracingMiddleware implements MiddlewareInterface
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
         $received = $envelope->last(ReceivedStamp::class)?->getTransportName();
@@ -65,7 +67,7 @@ final readonly class TracingMiddleware implements MiddlewareInterface
             }
 
             return $stack->next()->handle($envelope, $stack);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             SpanFailure::record($span, $exception);
 
             throw $exception;

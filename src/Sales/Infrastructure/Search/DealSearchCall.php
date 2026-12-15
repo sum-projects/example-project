@@ -2,10 +2,13 @@
 
 namespace App\Sales\Infrastructure\Search;
 
+use Closure;
 use Elastic\Elasticsearch\Exception\ClientResponseException;
 use Elastic\Elasticsearch\Exception\ServerResponseException;
 use Elastic\Elasticsearch\Response\Elasticsearch;
 use Elastic\Transport\Exception\NoNodeAvailableException;
+use LogicException;
+use Throwable;
 
 final readonly class DealSearchCall
 {
@@ -14,11 +17,11 @@ final readonly class DealSearchCall
     private const string MISSING_INDEX = 'index_not_found_exception';
 
     /**
-     * @param \Closure(): mixed $call
+     * @param Closure(): mixed $call
      *
      * @return array<mixed>
      */
-    public static function run(\Closure $call): array
+    public static function run(Closure $call): array
     {
         try {
             $response = $call();
@@ -31,13 +34,13 @@ final readonly class DealSearchCall
         }
 
         if (!$response instanceof Elasticsearch) {
-            throw new \LogicException('The Elasticsearch client answered asynchronously.');
+            throw new LogicException('The Elasticsearch client answered asynchronously.');
         }
 
         return $response->asArray();
     }
 
-    private static function refusal(ClientResponseException $e): \Throwable
+    private static function refusal(ClientResponseException $e): Throwable
     {
         $status = $e->getCode();
         $type = self::errorType($e);

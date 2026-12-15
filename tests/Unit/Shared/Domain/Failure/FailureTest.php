@@ -6,8 +6,12 @@ use App\Shared\Domain\Failure\Conflict;
 use App\Shared\Domain\Failure\Failure;
 use App\Shared\Domain\Failure\InvalidValue;
 use App\Shared\Domain\Failure\NotFound;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+use RuntimeException;
+use Throwable;
 
 final class FailureTest extends TestCase
 {
@@ -50,21 +54,21 @@ final class FailureTest extends TestCase
     #[DataProvider('malformedCodes')]
     public function test_a_failure_rejects_a_malformed_code(string $code): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
 
         TestFailure::because($code);
     }
 
     public function test_a_failure_rejects_an_empty_code(): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
 
-        new \ReflectionMethod(TestFailure::class, 'because')->invoke(null, '');
+        new ReflectionMethod(TestFailure::class, 'because')->invoke(null, '');
     }
 
     public function test_a_failure_exposes_its_code_message_and_previous_exception(): void
     {
-        $previous = new \RuntimeException('Cause.');
+        $previous = new RuntimeException('Cause.');
 
         $failure = TestFailure::because('lead-not-qualified', 'The lead is not qualified.', $previous);
 
@@ -104,7 +108,7 @@ final class TestFailure extends Failure
     /**
      * @param non-empty-string $code
      */
-    public static function because(string $code, string $message = 'Something failed.', ?\Throwable $previous = null): self
+    public static function because(string $code, string $message = 'Something failed.', ?Throwable $previous = null): self
     {
         return new self($code, $message, $previous);
     }

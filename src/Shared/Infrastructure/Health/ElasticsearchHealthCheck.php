@@ -6,6 +6,7 @@ use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\Exception\ElasticsearchException;
 use Elastic\Elasticsearch\Response\Elasticsearch;
 use Elastic\Transport\Exception\NoNodeAvailableException;
+use Override;
 use Psr\Log\LoggerInterface;
 
 final readonly class ElasticsearchHealthCheck implements HealthCheck
@@ -16,19 +17,19 @@ final readonly class ElasticsearchHealthCheck implements HealthCheck
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function name(): string
     {
         return 'elasticsearch';
     }
 
-    #[\Override]
+    #[Override]
     public function isRequired(): bool
     {
         return false;
     }
 
-    #[\Override]
+    #[Override]
     public function check(): HealthStatus
     {
         try {

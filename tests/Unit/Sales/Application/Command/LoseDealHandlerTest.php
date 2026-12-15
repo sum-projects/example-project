@@ -15,6 +15,7 @@ use App\Shared\Domain\Failure\Failure;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Sales\DealMother;
 use App\Tests\Support\Sales\InMemoryDealRepository;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,9 +34,9 @@ final class LoseDealHandlerTest extends TestCase
         $deal = $deals->get(DealId::fromString(DealMother::ID));
         self::assertSame(DealStage::Lost, $deal->stage);
         self::assertSame('Chose a competitor.', $deal->lossReason?->value);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $deal->closedAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $deal->closedAt);
         self::assertEquals(
-            [new DealLost($deal->id, new LossReason('Chose a competitor.'), new \DateTimeImmutable(self::NOW))],
+            [new DealLost($deal->id, new LossReason('Chose a competitor.'), new DateTimeImmutable(self::NOW))],
             $deal->releaseEvents(),
         );
         self::assertEquals(DealMother::inProposal(self::OTHER_ID), $deals->get(DealId::fromString(self::OTHER_ID)));

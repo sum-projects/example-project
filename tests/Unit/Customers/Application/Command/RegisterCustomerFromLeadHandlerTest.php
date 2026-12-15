@@ -15,6 +15,7 @@ use App\Shared\Domain\Failure\InvalidIdentifier;
 use App\Tests\Support\Customers\CustomerMother;
 use App\Tests\Support\Customers\InMemoryCustomerRepository;
 use App\Tests\Support\FixedClock;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,7 +41,7 @@ final class RegisterCustomerFromLeadHandlerTest extends TestCase
         self::assertSame('ada@example.com', $customer->email->value);
         self::assertSame('Example Ltd', $customer->companyName?->value);
         self::assertSame(CustomerStatus::Active, $customer->status);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $customer->createdAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $customer->createdAt);
         $events = $customer->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(CustomerRegistered::class, $events[0]);
@@ -65,7 +66,7 @@ final class RegisterCustomerFromLeadHandlerTest extends TestCase
 
         self::assertCount(1, $customers->all());
         $customer = $customers->get(CustomerId::fromString(CustomerMother::ID));
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $customer->createdAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $customer->createdAt);
         self::assertCount(1, $customer->releaseEvents());
     }
 

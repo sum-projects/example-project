@@ -2,7 +2,9 @@
 
 namespace App\Sales\Infrastructure\Search;
 
-final class DealIndexRebuildUnfinished extends \RuntimeException
+use RuntimeException;
+
+final class DealIndexRebuildUnfinished extends RuntimeException
 {
     /**
      * @param list<string> $indexes

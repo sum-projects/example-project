@@ -7,6 +7,7 @@ use App\Sales\Contracts\Query\DealList;
 use App\Sales\Contracts\Query\DealView;
 use App\Sales\Contracts\Query\ListDeals;
 use Doctrine\DBAL\Connection;
+use Override;
 
 final readonly class DbalDealReadModel implements DealReadModel
 {
@@ -14,7 +15,7 @@ final readonly class DbalDealReadModel implements DealReadModel
     {
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $dealId): ?DealView
     {
         $row = $this->connection->fetchAssociative(
@@ -25,7 +26,7 @@ final readonly class DbalDealReadModel implements DealReadModel
         return false === $row ? null : $this->view($row);
     }
 
-    #[\Override]
+    #[Override]
     public function list(ListDeals $query): DealList
     {
         $conditions = [];

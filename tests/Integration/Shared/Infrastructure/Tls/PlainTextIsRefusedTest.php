@@ -2,7 +2,9 @@
 
 namespace App\Tests\Integration\Shared\Infrastructure\Tls;
 
+use AMQPConnectionException;
 use App\Tests\Support\Tls\BackingServices;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Exception\InvalidArgumentException as CacheInvalidArgumentException;
@@ -15,7 +17,7 @@ final class PlainTextIsRefusedTest extends TestCase
     {
         $url = str_replace('sslmode=verify-full', 'sslmode=disable', BackingServices::url('DATABASE_URL'));
 
-        $this->expectException(\PDOException::class);
+        $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/no encryption|SSL/i');
 
         BackingServices::connectToDatabase($url);
@@ -25,7 +27,7 @@ final class PlainTextIsRefusedTest extends TestCase
     {
         $url = str_replace('amqps://', 'amqp://', BackingServices::url('RABBITMQ_URL'));
 
-        $this->expectException(\AMQPConnectionException::class);
+        $this->expectException(AMQPConnectionException::class);
 
         BackingServices::connectToBroker($url);
     }

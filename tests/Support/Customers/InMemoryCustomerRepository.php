@@ -6,6 +6,7 @@ use App\Customers\Domain\Customer;
 use App\Customers\Domain\CustomerId;
 use App\Customers\Domain\CustomerRepository;
 use App\Customers\Domain\Failure\CustomerNotFound;
+use Override;
 
 final class InMemoryCustomerRepository implements CustomerRepository
 {
@@ -17,19 +18,19 @@ final class InMemoryCustomerRepository implements CustomerRepository
         array_walk($customers, $this->save(...));
     }
 
-    #[\Override]
+    #[Override]
     public function get(CustomerId $id): Customer
     {
         return clone ($this->customers[$id->value] ?? throw CustomerNotFound::withId($id));
     }
 
-    #[\Override]
+    #[Override]
     public function save(Customer $customer): void
     {
         $this->customers[$customer->id->value] = clone $customer;
     }
 
-    #[\Override]
+    #[Override]
     public function exists(CustomerId $id): bool
     {
         return isset($this->customers[$id->value]);
