@@ -257,8 +257,24 @@ prod-check: ## Build the production image, check it holds no development default
 	test "$$authenticated" = 200 || { echo "prod-check: with a token of crm-tools, GET /api/v1/leads answered $$authenticated, not 200"; docker logs --tail 50 $(PROD_CONTAINER); exit 1; }; \
 	echo 'prod-check: GET /api/v1/leads answers 401 without a token and 200 with one'
 
-infection: ## Run mutation testing on Domain and Application
-	docker compose exec -e XDEBUG_MODE=coverage php vendor/bin/infection --threads=max --no-progress --show-mutations --with-uncovered
+# Each top-level directory of src with a Domain or an Application (every module and the shared kernel)
+# is mutated on its own and must reach the minimum score of infection.json5 by itself, so that a weak
+# module cannot hide behind a strong one. A unit without a single mutation fails too, as a whole run did.
+# Every unit runs, and the failing ones are named at the end.
+MUTATED_UNITS = $(sort $(patsubst src/%/,%,$(dir $(wildcard src/*/Domain src/*/Application))))
+
+infection: ## Run mutation testing on Domain and Application, with the minimum score for each module
+	@failed=''; \
+	for unit in $(MUTATED_UNITS); do \
+		echo "infection: $$unit"; \
+		docker compose exec php rm -f var/infection/$$unit.json; \
+		docker compose exec -e XDEBUG_MODE=coverage php vendor/bin/infection --threads=max --no-progress --show-mutations --with-uncovered \
+			--logger-text=var/infection/$$unit.log --logger-summary-json=var/infection/$$unit.json src/$$unit/ \
+		&& docker compose exec php php -r '$$summary = json_decode((string) @file_get_contents($$argv[1]), true); exit(($$summary["stats"]["totalMutantsCount"] ?? 0) > 0 ? 0 : 1);' var/infection/$$unit.json \
+		|| failed="$$failed $$unit"; \
+	done; \
+	test -z "$$failed" || { echo "infection: below the minimum score or failed:$$failed"; exit 1; }; \
+	echo 'infection: every unit reached the minimum score: $(MUTATED_UNITS)'
 
 audit: ## Audit Composer dependencies for known vulnerabilities
 	$(PHP) composer audit
