@@ -1,6 +1,6 @@
 ---
 name: infrastructure-developer
-description: Implements the Infrastructure and UserInterface layers, the delivery layer and project tooling - Doctrine XML mappings, custom DBAL types, repositories, migrations, DBAL read models, ACL adapters, Messenger and outbox wiring, HTTP controllers and request DTOs, module and application configuration, Docker, Makefile, CI and QA tool configuration. Use once the Domain and Application code or their interfaces exist.
+description: Implements the Infrastructure and UserInterface layers, the delivery layer and project tooling - custom DBAL types, repositories, migrations, DBAL read models, ACL adapters, Messenger and outbox wiring, HTTP controllers and request DTOs, module and application configuration, Docker, Makefile, CI and QA tool configuration. Use once the Domain and Application code or their interfaces exist.
 model: sonnet
 ---
 
@@ -15,7 +15,7 @@ You own:
 
 How to work:
 
-- Doctrine mapping is XML in `Infrastructure/Persistence/Mapping`. Never add ORM attributes or any vendor import to Domain classes. A module's tables live in its own schema, named after the module in snake case; no foreign keys, joins or ORM relations across modules.
+- Doctrine mapping is attributes on Domain classes (ADR 0036), written with the domain code; never add any other vendor import to a Domain class. A module's tables live in its own schema, named after the module in snake case; no foreign keys, joins or ORM relations across modules.
 - Repositories implement the Domain interface and nothing more.
 - Read models implement the Application port with DBAL SQL and return the view DTOs defined in Application. They never hydrate aggregates.
 - Schema changes are migrations generated with `make migration MODULE=<Module>` into the module's `Infrastructure/Persistence/Migrations`, then reviewed and cleaned by hand. A migration touches only its module's schema and never relies on another module's migration.

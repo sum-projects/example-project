@@ -7,6 +7,8 @@ use App\Leads\Contracts\Query\LeadList;
 use App\Leads\Contracts\Query\LeadView;
 use App\Leads\Contracts\Query\ListLeads;
 use Doctrine\DBAL\Connection;
+use Override;
+use UnexpectedValueException;
 
 final readonly class DbalLeadReadModel implements LeadReadModel
 {
@@ -23,7 +25,7 @@ final readonly class DbalLeadReadModel implements LeadReadModel
     {
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $leadId): ?LeadView
     {
         $row = $this->connection->fetchAssociative(
@@ -34,7 +36,7 @@ final readonly class DbalLeadReadModel implements LeadReadModel
         return false === $row ? null : $this->view($row);
     }
 
-    #[\Override]
+    #[Override]
     public function list(ListLeads $query): LeadList
     {
         $conditions = [];
@@ -91,6 +93,6 @@ final readonly class DbalLeadReadModel implements LeadReadModel
 
     private static function string(mixed $value): string
     {
-        return \is_string($value) || \is_int($value) ? (string) $value : throw new \UnexpectedValueException('A column of a lead is not a scalar.');
+        return \is_string($value) || \is_int($value) ? (string) $value : throw new UnexpectedValueException('A column of a lead is not a scalar.');
     }
 }

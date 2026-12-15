@@ -3,6 +3,7 @@
 namespace App\Shared\Infrastructure\Bus;
 
 use App\Shared\Application\CommandBus;
+use Override;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -16,7 +17,7 @@ final readonly class MessengerCommandBus implements CommandBus
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function dispatch(object $command): void
     {
         $this->dispatchOn($this->bus, $command);

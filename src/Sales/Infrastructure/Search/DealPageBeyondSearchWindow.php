@@ -2,7 +2,9 @@
 
 namespace App\Sales\Infrastructure\Search;
 
-final class DealPageBeyondSearchWindow extends \RuntimeException
+use RuntimeException;
+
+final class DealPageBeyondSearchWindow extends RuntimeException
 {
     public function __construct(public readonly int $from, public readonly int $total)
     {

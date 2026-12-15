@@ -3,10 +3,12 @@
 namespace App\Tests\Support\Database;
 
 use Doctrine\DBAL\Driver\Exception;
+use Override;
+use RuntimeException;
 
-final class RefusedBegin extends \RuntimeException implements Exception
+final class RefusedBegin extends RuntimeException implements Exception
 {
-    #[\Override]
+    #[Override]
     public function getSQLState(): ?string
     {
         return null;

@@ -16,7 +16,7 @@ You own:
 
 How to work:
 
-- Domain code is pure PHP. No Symfony, no Doctrine, no attributes, no imports from other modules.
+- Domain code is pure PHP. No Symfony, no imports from other modules, no attributes except the ORM's column-mapping attributes (ADR 0036): a persisted property carries its `#[ORM\Column]`, with the column type named by string.
 - `Application` and `Contracts` name no vendor code either. The one exception is validation constraints as attributes on commands and queries. Handlers join their bus by marker interface, not by `#[AsMessageHandler]`.
 - `Contracts` is the module's public API and holds no domain types: `final readonly` DTOs of scalars and identifiers as strings. A command or query goes there only when an entry point outside the module uses it; otherwise it stays in `Application`. Query results and facade DTOs are separate families.
 - Another module's integration event is handled in `Application/EventHandler`, idempotently. Another module's facade is never named in `Application`: define a port and leave the adapter in `Infrastructure/Acl` to the infrastructure developer.

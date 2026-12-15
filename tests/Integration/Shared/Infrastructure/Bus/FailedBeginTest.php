@@ -9,6 +9,7 @@ use App\Tests\Support\Database\BeginFailureSwitch;
 use App\Tests\Support\Database\RefusedBegin;
 use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\MessagingTestCase;
+use Throwable;
 
 final class FailedBeginTest extends MessagingTestCase
 {
@@ -24,7 +25,7 @@ final class FailedBeginTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNote($this->uuid(), 'hello'));
             self::fail('The command should have failed.');
-        } catch (\Throwable $failure) {
+        } catch (Throwable $failure) {
             self::assertTrue($this->hasInChain($failure), 'The refused BEGIN is not in the chain of the exception: '.$failure::class);
         }
     }
@@ -34,7 +35,7 @@ final class FailedBeginTest extends MessagingTestCase
         $this->theNextBeginFails();
         try {
             $this->commands()->dispatch(new WriteNote($this->uuid(), 'hello'));
-        } catch (\Throwable) {
+        } catch (Throwable) {
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));
@@ -50,7 +51,7 @@ final class FailedBeginTest extends MessagingTestCase
         try {
             $this->queries()->ask(new FindNote($this->uuid()), NoteView::class);
             self::fail('The query should have failed.');
-        } catch (\Throwable $failure) {
+        } catch (Throwable $failure) {
             self::assertTrue($this->hasInChain($failure), 'The refused BEGIN is not in the chain of the exception: '.$failure::class);
         }
     }
@@ -62,7 +63,7 @@ final class FailedBeginTest extends MessagingTestCase
         $this->theNextBeginFails();
         try {
             $this->queries()->ask(new FindNote($id), NoteView::class);
-        } catch (\Throwable) {
+        } catch (Throwable) {
         }
 
         $view = $this->queries()->ask(new FindNote($id), NoteView::class);
@@ -78,7 +79,7 @@ final class FailedBeginTest extends MessagingTestCase
         $switch->failures = 1;
     }
 
-    private function hasInChain(\Throwable $failure): bool
+    private function hasInChain(Throwable $failure): bool
     {
         for ($current = $failure; null !== $current; $current = $current->getPrevious()) {
             if ($current instanceof RefusedBegin) {

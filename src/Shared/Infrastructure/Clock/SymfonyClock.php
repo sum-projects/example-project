@@ -3,6 +3,8 @@
 namespace App\Shared\Infrastructure\Clock;
 
 use App\Shared\Domain\Clock;
+use DateTimeImmutable;
+use DateTimeZone;
 use Symfony\Component\Clock\ClockInterface;
 
 final readonly class SymfonyClock implements Clock
@@ -11,8 +13,8 @@ final readonly class SymfonyClock implements Clock
     {
     }
 
-    public function now(): \DateTimeImmutable
+    public function now(): DateTimeImmutable
     {
-        return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
+        return $this->clock->now()->setTimezone(new DateTimeZone('UTC'));
     }
 }

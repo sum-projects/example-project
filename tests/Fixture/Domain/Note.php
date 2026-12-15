@@ -3,6 +3,7 @@
 namespace App\Tests\Fixture\Domain;
 
 use App\Shared\Domain\AggregateRoot;
+use DateTimeImmutable;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
@@ -32,7 +33,7 @@ final class Note extends AggregateRoot
         $note = new self();
         $note->id = $id;
         $note->text = $text;
-        $note->record(new NoteWritten($id, $text, new \DateTimeImmutable('2026-01-01T00:00:00+00:00')));
+        $note->record(new NoteWritten($id, $text, new DateTimeImmutable('2026-01-01T00:00:00+00:00')));
 
         return $note;
     }
@@ -44,7 +45,7 @@ final class Note extends AggregateRoot
         }
 
         $this->text = $text;
-        $this->record(new NoteEdited($this->id, $text, new \DateTimeImmutable('2026-01-01T00:00:01+00:00')));
+        $this->record(new NoteEdited($this->id, $text, new DateTimeImmutable('2026-01-01T00:00:01+00:00')));
     }
 
     public function acknowledge(): void
@@ -54,6 +55,6 @@ final class Note extends AggregateRoot
 
     public function discard(): void
     {
-        $this->record(new NoteDiscarded($this->id, new \DateTimeImmutable('2026-01-01T00:00:02+00:00')));
+        $this->record(new NoteDiscarded($this->id, new DateTimeImmutable('2026-01-01T00:00:02+00:00')));
     }
 }

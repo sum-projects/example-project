@@ -2,6 +2,8 @@
 
 namespace App\Tests\Support\Process;
 
+use RuntimeException;
+
 final class ServerProcess
 {
     private readonly string $portFile;
@@ -18,14 +20,14 @@ final class ServerProcess
 
         $process = proc_open([\PHP_BINARY, __DIR__.'/server.php', $mode, $this->portFile, $this->logFile], [], $pipes);
         if (!\is_resource($process)) {
-            throw new \RuntimeException('The server process did not start.');
+            throw new RuntimeException('The server process did not start.');
         }
         $this->process = $process;
 
         $deadline = microtime(true) + 5;
         while (!is_file($this->portFile) || '' === file_get_contents($this->portFile)) {
             if (microtime(true) > $deadline) {
-                throw new \RuntimeException('The server process did not listen in time.');
+                throw new RuntimeException('The server process did not listen in time.');
             }
             usleep(10_000);
         }

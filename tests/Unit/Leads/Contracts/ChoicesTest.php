@@ -8,6 +8,7 @@ use App\Leads\Domain\LeadSource;
 use App\Leads\Domain\LeadStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\Component\Validator\Constraints\Choice;
 
 final class ChoicesTest extends TestCase
@@ -31,7 +32,7 @@ final class ChoicesTest extends TestCase
     #[DataProvider('choices')]
     public function test_the_choices_are_the_values_of_the_enum(string $message, string $property, array $values): void
     {
-        $attributes = new \ReflectionProperty($message, $property)->getAttributes(Choice::class);
+        $attributes = new ReflectionProperty($message, $property)->getAttributes(Choice::class);
         self::assertCount(1, $attributes);
 
         self::assertSame($values, $attributes[0]->newInstance()->choices);

@@ -2,6 +2,12 @@
 
 namespace App\Tests\Support\Structure;
 
+use FilesystemIterator;
+use PhpToken;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+
 final readonly class ModuleStructure
 {
     /**
@@ -44,9 +50,9 @@ final readonly class ModuleStructure
 
     public static function hasController(string $directory): bool
     {
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {
-            if ($file instanceof \SplFileInfo && 'php' === $file->getExtension() && self::declaresRoute((string) file_get_contents($file->getPathname()))) {
+            if ($file instanceof SplFileInfo && 'php' === $file->getExtension() && self::declaresRoute((string) file_get_contents($file->getPathname()))) {
                 return true;
             }
         }
@@ -59,7 +65,7 @@ final readonly class ModuleStructure
         $depth = 0;
         $expectsName = false;
 
-        foreach (\PhpToken::tokenize($code) as $token) {
+        foreach (PhpToken::tokenize($code) as $token) {
             if ($token->is(\T_ATTRIBUTE)) {
                 $depth = 1;
                 $expectsName = true;
@@ -94,7 +100,7 @@ final readonly class ModuleStructure
     public static function withoutComments(string $code): string
     {
         $kept = '';
-        foreach (\PhpToken::tokenize($code) as $token) {
+        foreach (PhpToken::tokenize($code) as $token) {
             if (!$token->is([\T_COMMENT, \T_DOC_COMMENT])) {
                 $kept .= $token->text;
             }

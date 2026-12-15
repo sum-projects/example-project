@@ -2,12 +2,14 @@
 
 namespace App\Tests\Support\Wiring;
 
+use TypeError;
+
 final readonly class RefusingEvent
 {
     public function __construct(public string $id)
     {
         if ('' === $id) {
-            throw new \TypeError('An id is never empty.');
+            throw new TypeError('An id is never empty.');
         }
     }
 }

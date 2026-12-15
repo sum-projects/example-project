@@ -3,8 +3,9 @@
 namespace App\Shared\Domain;
 
 use App\Shared\Domain\Failure\InvalidIdentifier;
+use Stringable;
 
-abstract readonly class Identifier implements \Stringable
+abstract readonly class Identifier implements Stringable
 {
     private const string UUID_V7_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D';
 

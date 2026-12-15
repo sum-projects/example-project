@@ -2,6 +2,7 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
+use Override;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
@@ -11,7 +12,7 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
 final readonly class UnhandledConsumedEventMiddleware implements MiddlewareInterface
 {
-    #[\Override]
+    #[Override]
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
         $handled = $stack->next()->handle($envelope, $stack);

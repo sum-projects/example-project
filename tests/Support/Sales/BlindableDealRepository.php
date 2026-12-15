@@ -5,6 +5,7 @@ namespace App\Tests\Support\Sales;
 use App\Sales\Domain\Deal;
 use App\Sales\Domain\DealId;
 use App\Sales\Domain\DealRepository;
+use Override;
 
 final class BlindableDealRepository implements DealRepository
 {
@@ -19,19 +20,19 @@ final class BlindableDealRepository implements DealRepository
         $this->blind = true;
     }
 
-    #[\Override]
+    #[Override]
     public function get(DealId $id): Deal
     {
         return $this->inner->get($id);
     }
 
-    #[\Override]
+    #[Override]
     public function save(Deal $deal): void
     {
         $this->inner->save($deal);
     }
 
-    #[\Override]
+    #[Override]
     public function exists(DealId $id): bool
     {
         return !$this->blind && $this->inner->exists($id);

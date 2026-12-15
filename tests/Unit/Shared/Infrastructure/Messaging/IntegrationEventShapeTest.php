@@ -12,8 +12,11 @@ use App\Tests\Support\Wiring\ExtraPublicPropertyEvent;
 use App\Tests\Support\Wiring\NotPromotedEvent;
 use App\Tests\Support\Wiring\NullableScalarsEvent;
 use App\Tests\Support\Wiring\UnionTypeEvent;
+use LogicException;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionParameter;
 
 final class IntegrationEventShapeTest extends TestCase
 {
@@ -39,7 +42,7 @@ final class IntegrationEventShapeTest extends TestCase
         try {
             $warmer->warmUp(sys_get_temp_dir());
             self::fail('The event should have been refused.');
-        } catch (\LogicException $failure) {
+        } catch (LogicException $failure) {
             self::assertStringContainsString('"tests.shape.v1" cannot cross the wire', $failure->getMessage());
             self::assertStringContainsString($reason, $failure->getMessage());
         }
@@ -51,7 +54,7 @@ final class IntegrationEventShapeTest extends TestCase
     #[DataProvider('eventsThatCannotCrossTheWire')]
     public function test_the_shape_names_the_class_it_refuses(string $class, string $reason): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains($reason);
 
         new IntegrationEventShape()->parametersOf($class);
@@ -68,7 +71,7 @@ final class IntegrationEventShapeTest extends TestCase
     {
         $parameters = new IntegrationEventShape()->parametersOf(NullableScalarsEvent::class);
 
-        self::assertSame(['text', 'count', 'ratio', 'flag'], array_map(static fn (\ReflectionParameter $parameter): string => $parameter->getName(), $parameters));
+        self::assertSame(['text', 'count', 'ratio', 'flag'], array_map(static fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters));
     }
 
     public function test_the_fixture_events_are_accepted(): void
@@ -91,7 +94,7 @@ final class IntegrationEventShapeTest extends TestCase
             {
             }
 
-            #[\Override]
+            #[Override]
             public function events(): array
             {
                 return ['tests.shape.v1' => $this->class];

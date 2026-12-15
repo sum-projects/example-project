@@ -5,6 +5,7 @@ namespace App\Tests\Support\Leads;
 use App\Leads\Domain\Lead;
 use App\Leads\Domain\UniqueLeadEmailSpecification;
 use App\Shared\Domain\Email;
+use Override;
 
 final readonly class InMemoryUniqueLeadEmailSpecification implements UniqueLeadEmailSpecification
 {
@@ -12,7 +13,7 @@ final readonly class InMemoryUniqueLeadEmailSpecification implements UniqueLeadE
     {
     }
 
-    #[\Override]
+    #[Override]
     public function isSatisfiedBy(Email $email): bool
     {
         return !array_any(

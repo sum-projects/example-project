@@ -6,6 +6,7 @@ use App\Leads\Application\Query\LeadReadModel;
 use App\Leads\Contracts\Query\LeadList;
 use App\Leads\Contracts\Query\LeadView;
 use App\Leads\Contracts\Query\ListLeads;
+use Override;
 
 final readonly class InMemoryLeadReadModel implements LeadReadModel
 {
@@ -17,13 +18,13 @@ final readonly class InMemoryLeadReadModel implements LeadReadModel
         $this->views = array_values($views);
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $leadId): ?LeadView
     {
         return array_find($this->views, static fn (LeadView $view): bool => $view->id === $leadId);
     }
 
-    #[\Override]
+    #[Override]
     public function list(ListLeads $query): LeadList
     {
         $matching = array_values(array_filter(

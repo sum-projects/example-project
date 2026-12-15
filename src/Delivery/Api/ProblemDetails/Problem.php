@@ -3,13 +3,15 @@
 namespace App\Delivery\Api\ProblemDetails;
 
 use App\Shared\Application\Failure\Violation;
+use JsonSerializable;
 use OpenApi\Attributes as OA;
+use Override;
 
 #[OA\Schema(
     description: 'An RFC 9457 problem details document.',
     required: ['type', 'title', 'status', 'instance'],
 )]
-final readonly class Problem implements \JsonSerializable
+final readonly class Problem implements JsonSerializable
 {
     /**
      * @param list<Violation>|null $violations
@@ -43,7 +45,7 @@ final readonly class Problem implements \JsonSerializable
     /**
      * @return array<string, mixed>
      */
-    #[\Override]
+    #[Override]
     public function jsonSerialize(): array
     {
         $document = ['type' => $this->type, 'title' => $this->title, 'status' => $this->status];

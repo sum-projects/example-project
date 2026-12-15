@@ -9,6 +9,7 @@ use App\Tests\Support\Process\ServerProcess;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SilentServer;
 use PHPUnit\Framework\TestCase;
+use Redis;
 
 final class RedisConnectionFactoryTest extends TestCase
 {
@@ -19,7 +20,7 @@ final class RedisConnectionFactoryTest extends TestCase
         $server = ServerProcess::redis();
 
         $connection = new RedisConnectionFactory()->create($this->url($server), lazy: true);
-        self::assertInstanceOf(\Redis::class, $connection);
+        self::assertInstanceOf(Redis::class, $connection);
         $connection->ping();
 
         $this->assertConnectedWithCredentialsToDatabaseThree($server);

@@ -4,13 +4,15 @@ namespace App\Tests\Unit\Shared\UserInterface\Http\Response;
 
 use App\Shared\UserInterface\Http\Response\JsonReply;
 use App\Tests\Support\JsonReplies;
+use JsonSerializable;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class JsonReplyRendererTest extends TestCase
 {
     public function test_the_response_takes_status_and_headers_from_the_reply(): void
     {
-        $response = JsonReplies::renderer()->render(JsonReply::created(new \stdClass(), '/leads/1'));
+        $response = JsonReplies::renderer()->render(JsonReply::created(new stdClass(), '/leads/1'));
 
         self::assertSame(201, $response->getStatusCode());
         self::assertSame('/leads/1', $response->headers->get('Location'));
@@ -19,7 +21,7 @@ final class JsonReplyRendererTest extends TestCase
 
     public function test_a_problem_response_is_problem_json(): void
     {
-        $response = JsonReplies::renderer()->render(JsonReply::problem(new \stdClass(), 404));
+        $response = JsonReplies::renderer()->render(JsonReply::problem(new stdClass(), 404));
 
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
@@ -99,7 +101,7 @@ final class JsonReplyRendererTest extends TestCase
 
     public function test_a_json_serializable_body_renders_its_own_shape(): void
     {
-        $body = new class implements \JsonSerializable {
+        $body = new class implements JsonSerializable {
             /**
              * @return array<string, bool>
              */

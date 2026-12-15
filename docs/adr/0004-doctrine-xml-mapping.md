@@ -1,6 +1,6 @@
 # 0004. Doctrine XML mapping
 
-Status: Accepted (2026-11-14)
+Status: Accepted (2026-11-14). Superseded by [0036](0036-doctrine-mapping-attributes-on-domain-classes.md).
 
 ## Context
 

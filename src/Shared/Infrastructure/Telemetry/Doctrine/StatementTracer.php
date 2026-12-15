@@ -7,6 +7,7 @@ use App\Shared\Infrastructure\Telemetry\SpanFailure;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\TracerInterface;
 use OpenTelemetry\SemConv\Attributes\DbAttributes;
+use Throwable;
 
 final readonly class StatementTracer
 {
@@ -38,7 +39,7 @@ final readonly class StatementTracer
 
         try {
             return $operation();
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             SpanFailure::record($span, $exception);
 
             throw $exception;

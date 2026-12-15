@@ -2,9 +2,12 @@
 
 namespace App\Shared\Infrastructure\Bus;
 
-final class TransactionLost extends \RuntimeException
+use RuntimeException;
+use Throwable;
+
+final class TransactionLost extends RuntimeException
 {
-    public static function duringQuery(\Throwable $rollbackFailure): self
+    public static function duringQuery(Throwable $rollbackFailure): self
     {
         return new self('A query ended and its transaction could not be rolled back; the connection was lost and closed.', 0, $rollbackFailure);
     }

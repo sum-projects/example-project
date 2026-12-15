@@ -2,6 +2,7 @@
 
 namespace App\Delivery\Api\Resource;
 
+use Override;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
@@ -12,7 +13,7 @@ final readonly class ResourceIdValueResolver implements ValueResolverInterface
     /**
      * @return iterable<ResourceId>
      */
-    #[\Override]
+    #[Override]
     public function resolve(Request $request, ArgumentMetadata $argument): iterable
     {
         if (ResourceId::class !== $argument->getType()) {

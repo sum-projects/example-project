@@ -6,6 +6,8 @@ use App\Sales\Contracts\Query\DealList;
 use App\Sales\Contracts\Query\DealView;
 use App\Sales\Contracts\Query\ListDeals;
 use Elastic\Elasticsearch\Client;
+use stdClass;
+use UnexpectedValueException;
 
 final readonly class ElasticsearchDealListing
 {
@@ -72,7 +74,7 @@ final readonly class ElasticsearchDealListing
         ], static fn (?string $value): bool => null !== $value);
 
         if ([] === $terms) {
-            return ['match_all' => new \stdClass()];
+            return ['match_all' => new stdClass()];
         }
 
         return ['bool' => ['filter' => array_map(
@@ -121,11 +123,11 @@ final readonly class ElasticsearchDealListing
 
     private static function text(mixed $value): string
     {
-        return \is_string($value) ? $value : throw new \UnexpectedValueException('A field of a deal document is not a string.');
+        return \is_string($value) ? $value : throw new UnexpectedValueException('A field of a deal document is not a string.');
     }
 
     private static function integer(mixed $value): int
     {
-        return \is_int($value) ? $value : throw new \UnexpectedValueException('A field of a deal document is not an integer.');
+        return \is_int($value) ? $value : throw new UnexpectedValueException('A field of a deal document is not an integer.');
     }
 }

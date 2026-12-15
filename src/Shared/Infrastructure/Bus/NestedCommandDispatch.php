@@ -2,7 +2,9 @@
 
 namespace App\Shared\Infrastructure\Bus;
 
-final class NestedCommandDispatch extends \LogicException
+use LogicException;
+
+final class NestedCommandDispatch extends LogicException
 {
     public static function of(object $command): self
     {

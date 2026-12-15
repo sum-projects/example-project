@@ -5,6 +5,7 @@ namespace App\Tests\Support\Telemetry;
 use OpenTelemetry\SDK\Common\Future\CancellationInterface;
 use OpenTelemetry\SDK\Common\Future\FutureInterface;
 use OpenTelemetry\SDK\Trace\SpanExporterInterface;
+use Override;
 
 final readonly class OrderRecordingExporter implements SpanExporterInterface
 {
@@ -12,7 +13,7 @@ final readonly class OrderRecordingExporter implements SpanExporterInterface
     {
     }
 
-    #[\Override]
+    #[Override]
     public function export(iterable $batch, ?CancellationInterface $cancellation = null): FutureInterface
     {
         $this->spans->order[] = 'export';
@@ -20,13 +21,13 @@ final readonly class OrderRecordingExporter implements SpanExporterInterface
         return $this->spans->exporter->export($batch, $cancellation);
     }
 
-    #[\Override]
+    #[Override]
     public function shutdown(?CancellationInterface $cancellation = null): bool
     {
         return true;
     }
 
-    #[\Override]
+    #[Override]
     public function forceFlush(?CancellationInterface $cancellation = null): bool
     {
         return true;

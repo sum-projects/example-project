@@ -3,7 +3,9 @@
 namespace App\Shared\Infrastructure\Bus;
 
 use Doctrine\DBAL\Connection;
+use Override;
 use Symfony\Contracts\Service\ResetInterface;
+use Throwable;
 
 final class CommandTransaction implements ResetInterface
 {
@@ -18,7 +20,7 @@ final class CommandTransaction implements ResetInterface
     {
         try {
             $this->connection->beginTransaction();
-        } catch (\Throwable $failure) {
+        } catch (Throwable $failure) {
             $this->connection->close();
 
             throw $failure;
@@ -47,7 +49,7 @@ final class CommandTransaction implements ResetInterface
         $this->level = 0;
     }
 
-    #[\Override]
+    #[Override]
     public function reset(): void
     {
         $this->end();

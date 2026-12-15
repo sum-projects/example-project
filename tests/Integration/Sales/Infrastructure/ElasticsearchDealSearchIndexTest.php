@@ -16,6 +16,7 @@ use App\Tests\Support\Sales\InMemoryDealDocuments;
 use App\Tests\Support\Sales\TheDealsIndex;
 use App\Tests\Support\SharedKernelTestCase;
 use Elastic\Elasticsearch\Exception\ClientResponseException;
+use Override;
 
 final class ElasticsearchDealSearchIndexTest extends SharedKernelTestCase
 {
@@ -207,7 +208,7 @@ final class ElasticsearchDealSearchIndexTest extends SharedKernelTestCase
             {
             }
 
-            #[\Override]
+            #[Override]
             public function all(): iterable
             {
                 ++$this->reads;
@@ -222,7 +223,7 @@ final class ElasticsearchDealSearchIndexTest extends SharedKernelTestCase
                 yield DealDocumentMother::inProposal();
             }
 
-            #[\Override]
+            #[Override]
             public function find(string $dealId): ?DealDocument
             {
                 return null;

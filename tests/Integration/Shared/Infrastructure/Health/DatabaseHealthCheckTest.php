@@ -11,6 +11,7 @@ use Doctrine\DBAL\Tools\DsnParser;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
+use Stringable;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class DatabaseHealthCheckTest extends KernelTestCase
@@ -46,7 +47,7 @@ final class DatabaseHealthCheckTest extends KernelTestCase
             /** @var list<array{level: mixed, context: array<mixed>}> */
             public array $records = [];
 
-            public function log($level, string|\Stringable $message, array $context = []): void
+            public function log($level, string|Stringable $message, array $context = []): void
             {
                 $this->records[] = ['level' => $level, 'context' => $context];
             }

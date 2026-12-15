@@ -5,6 +5,7 @@ namespace App;
 use App\Shared\Infrastructure\Bus\DependencyInjection\BusWiring;
 use App\Shared\Infrastructure\Elasticsearch\DependencyInjection\SearchWiring;
 use App\Shared\Infrastructure\Messaging\DependencyInjection\MessagingWiring;
+use Override;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
@@ -21,7 +22,7 @@ final class Kernel extends BaseKernel
         return ['prod', 'dev', 'test'];
     }
 
-    #[\Override]
+    #[Override]
     protected function build(ContainerBuilder $container): void
     {
         BusWiring::register($container);

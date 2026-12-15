@@ -2,6 +2,8 @@
 
 namespace App\Tests\Support;
 
+use AMQPEnvelope;
+
 final readonly class ReceivedMessage
 {
     public string $body;
@@ -15,7 +17,7 @@ final readonly class ReceivedMessage
     public string $type;
     public string $appId;
 
-    public function __construct(\AMQPEnvelope $envelope)
+    public function __construct(AMQPEnvelope $envelope)
     {
         $this->body = $envelope->getBody();
         $this->routingKey = $envelope->getRoutingKey();

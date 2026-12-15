@@ -4,6 +4,7 @@ namespace App\Tests\Support\Leads;
 
 use App\Leads\Domain\UniqueLeadEmailSpecification;
 use App\Shared\Domain\Email;
+use Override;
 
 final class BlindableUniqueLeadEmailSpecification implements UniqueLeadEmailSpecification
 {
@@ -18,7 +19,7 @@ final class BlindableUniqueLeadEmailSpecification implements UniqueLeadEmailSpec
         $this->blind = true;
     }
 
-    #[\Override]
+    #[Override]
     public function isSatisfiedBy(Email $email): bool
     {
         return $this->blind || $this->inner->isSatisfiedBy($email);

@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
+use Throwable;
 
 final readonly class ProblemFactory
 {
@@ -23,7 +24,7 @@ final readonly class ProblemFactory
     /**
      * @param array<string, string> $requestNameByProperty
      */
-    public function create(\Throwable $throwable, string $instance, array $requestNameByProperty = []): Problem
+    public function create(Throwable $throwable, string $instance, array $requestNameByProperty = []): Problem
     {
         if ($throwable instanceof ValidationFailed) {
             return $this->validationFailed($instance, array_map(

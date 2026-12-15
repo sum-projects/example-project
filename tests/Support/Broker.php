@@ -2,7 +2,15 @@
 
 namespace App\Tests\Support;
 
+use AMQPChannel;
+use AMQPChannelException;
+use AMQPConnection;
+use AMQPEnvelope;
+use AMQPExchange;
+use AMQPQueue;
+use AMQPQueueException;
 use App\Shared\Infrastructure\Messaging\BrokerUrl;
+use LogicException;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -10,8 +18,8 @@ final class Broker
 {
     public const string VHOST = 'app_test';
 
-    private readonly \AMQPConnection $connection;
-    private \AMQPChannel $channel;
+    private readonly AMQPConnection $connection;
+    private AMQPChannel $channel;
     private readonly string $managementUrl;
     private readonly string $caFile;
 
@@ -22,16 +30,16 @@ final class Broker
     {
         $url ??= $_SERVER['RABBITMQ_URL'] ?? null;
         if (!\is_string($url)) {
-            throw new \LogicException('RABBITMQ_URL is not defined.');
+            throw new LogicException('RABBITMQ_URL is not defined.');
         }
 
         $broker = BrokerUrl::parse($url);
         $this->managementUrl = \sprintf('https://%s:15671/api', $broker->host());
-        $this->caFile = $broker->caFile() ?? throw new \LogicException('RABBITMQ_URL names no certificate authority.');
+        $this->caFile = $broker->caFile() ?? throw new LogicException('RABBITMQ_URL names no certificate authority.');
         $this->credentials = $this->loginOf($url);
-        $this->connection = new \AMQPConnection(['vhost' => self::VHOST, 'connect_timeout' => 3.0, 'read_timeout' => 5.0, 'write_timeout' => 5.0] + $broker->connectionCredentials(5.0));
+        $this->connection = new AMQPConnection(['vhost' => self::VHOST, 'connect_timeout' => 3.0, 'read_timeout' => 5.0, 'write_timeout' => 5.0] + $broker->connectionCredentials(5.0));
         $this->connection->connect();
-        $this->channel = new \AMQPChannel($this->connection);
+        $this->channel = new AMQPChannel($this->connection);
     }
 
     public function __destruct()
@@ -45,8 +53,8 @@ final class Broker
     {
         try {
             $this->queue($queue)->purge();
-        } catch (\AMQPQueueException|\AMQPChannelException) {
-            $this->channel = new \AMQPChannel($this->connection);
+        } catch (AMQPQueueException|AMQPChannelException) {
+            $this->channel = new AMQPChannel($this->connection);
         }
     }
 
@@ -57,7 +65,7 @@ final class Broker
 
         do {
             $envelope = $declared->get(\AMQP_NOPARAM);
-            if ($envelope instanceof \AMQPEnvelope) {
+            if ($envelope instanceof AMQPEnvelope) {
                 $declared->ack($this->tagOf($envelope));
 
                 return new ReceivedMessage($envelope);
@@ -75,7 +83,7 @@ final class Broker
         $declared = $this->queue($queue);
 
         do {
-            if ($declared->get(\AMQP_NOPARAM) instanceof \AMQPEnvelope) {
+            if ($declared->get(\AMQP_NOPARAM) instanceof AMQPEnvelope) {
                 return true;
             }
 
@@ -122,7 +130,7 @@ final class Broker
 
     public function declareClassicQueue(string $name): void
     {
-        $queue = new \AMQPQueue($this->channel);
+        $queue = new AMQPQueue($this->channel);
         $queue->setName($name);
         $queue->setFlags(\AMQP_DURABLE);
         $queue->declareQueue();
@@ -159,7 +167,7 @@ final class Broker
     {
         $declared = $this->queue($queue);
         $envelope = $declared->get(\AMQP_NOPARAM);
-        if ($envelope instanceof \AMQPEnvelope) {
+        if ($envelope instanceof AMQPEnvelope) {
             $declared->nack($this->tagOf($envelope), \AMQP_REQUEUE);
 
             return false;
@@ -173,7 +181,7 @@ final class Broker
      */
     public function publish(string $routingKey, string $body, array $headers): void
     {
-        $exchange = new \AMQPExchange($this->channel);
+        $exchange = new AMQPExchange($this->channel);
         $exchange->setName('crm.events');
         $exchange->publish($body, $routingKey, \AMQP_NOPARAM, ['headers' => $headers, 'content_type' => 'application/json', 'delivery_mode' => 2]);
     }
@@ -190,7 +198,7 @@ final class Broker
     {
         $parts = parse_url($url);
         if (false === $parts) {
-            throw new \LogicException('RABBITMQ_URL is not a URL.');
+            throw new LogicException('RABBITMQ_URL is not a URL.');
         }
 
         return [rawurldecode($parts['user'] ?? 'guest'), rawurldecode($parts['pass'] ?? 'guest')];
@@ -200,21 +208,21 @@ final class Broker
     {
         try {
             return $this->queue($name)->declareQueue();
-        } catch (\AMQPQueueException|\AMQPChannelException) {
-            $this->channel = new \AMQPChannel($this->connection);
+        } catch (AMQPQueueException|AMQPChannelException) {
+            $this->channel = new AMQPChannel($this->connection);
 
             return 0;
         }
     }
 
-    private function tagOf(\AMQPEnvelope $envelope): int
+    private function tagOf(AMQPEnvelope $envelope): int
     {
-        return $envelope->getDeliveryTag() ?? throw new \LogicException('The broker gave no delivery tag.');
+        return $envelope->getDeliveryTag() ?? throw new LogicException('The broker gave no delivery tag.');
     }
 
-    private function queue(string $name): \AMQPQueue
+    private function queue(string $name): AMQPQueue
     {
-        $queue = new \AMQPQueue($this->channel);
+        $queue = new AMQPQueue($this->channel);
         $queue->setName($name);
         $queue->setFlags(\AMQP_PASSIVE);
         $queue->declareQueue();

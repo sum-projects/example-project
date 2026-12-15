@@ -3,6 +3,7 @@
 namespace App\Shared\Application\Failure;
 
 use App\Shared\Domain\Failure\InvalidValue;
+use LogicException;
 
 final class ValidationFailed extends InvalidValue
 {
@@ -22,7 +23,7 @@ final class ValidationFailed extends InvalidValue
     public static function withViolations(array $violations): self
     {
         if ([] === $violations) {
-            throw new \LogicException('A validation failure needs at least one violation.');
+            throw new LogicException('A validation failure needs at least one violation.');
         }
 
         return new self($violations);

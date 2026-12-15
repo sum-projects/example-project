@@ -9,6 +9,7 @@ use App\Tests\Fixture\Query\NoteView;
 use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\MessagingTestCase;
 use App\Tests\Support\Sql;
+use RuntimeException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
@@ -88,7 +89,7 @@ final class FailedMessageKeeperTest extends MessagingTestCase
         $failed->send(new Envelope($event, [
             new RedeliveryStamp(3),
             new SentToFailureTransportStamp($transport),
-            ErrorDetailsStamp::create(new \RuntimeException('It failed before.')),
+            ErrorDetailsStamp::create(new RuntimeException('It failed before.')),
         ]));
     }
 

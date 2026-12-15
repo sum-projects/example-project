@@ -6,6 +6,7 @@ use App\Shared\Infrastructure\Messaging\MessageIdStamp;
 use App\Tests\Fixture\Event\NoteWrittenIntegrationEvent;
 use App\Tests\Support\MessagingTestCase;
 use App\Tests\Support\Sql;
+use RuntimeException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
@@ -71,7 +72,7 @@ final class FailedMessageRetryTest extends MessagingTestCase
             new MessageIdStamp('0194f3a0-0000-7000-8000-000000000000'),
             new RedeliveryStamp(3),
             new SentToFailureTransportStamp('outbox'),
-            ErrorDetailsStamp::create(new \RuntimeException('The relay failed.')),
+            ErrorDetailsStamp::create(new RuntimeException('The relay failed.')),
         ]));
 
         $rows = $this->failedRows();

@@ -3,10 +3,11 @@
 namespace App\Delivery\Api\OpenApi;
 
 use App\Delivery\Api\ProblemDetails\Problem;
+use Attribute;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 
-#[\Attribute(\Attribute::TARGET_METHOD)]
+#[Attribute(Attribute::TARGET_METHOD)]
 final class UnauthorizedResponse extends OA\Response
 {
     public function __construct()

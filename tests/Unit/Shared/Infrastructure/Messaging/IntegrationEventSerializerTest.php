@@ -12,12 +12,14 @@ use App\Tests\Fixture\Event\NoteStatsPublished;
 use App\Tests\Fixture\Event\NoteWrittenIntegrationEvent;
 use App\Tests\Fixture\Event\UnregisteredEvent;
 use App\Tests\Support\Wiring\RefusingEvent;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use TypeError;
 
 final class IntegrationEventSerializerTest extends TestCase
 {
@@ -237,7 +239,7 @@ final class IntegrationEventSerializerTest extends TestCase
             $serializer->decode(['body' => '{"id":""}', 'headers' => ['type' => 'tests.refusing.v1']]);
             self::fail('The message cannot be decoded.');
         } catch (MessageDecodingFailedException $failure) {
-            self::assertInstanceOf(\TypeError::class, $failure->getPrevious());
+            self::assertInstanceOf(TypeError::class, $failure->getPrevious());
         }
     }
 
@@ -327,7 +329,7 @@ final class IntegrationEventSerializerTest extends TestCase
             {
             }
 
-            #[\Override]
+            #[Override]
             public function events(): array
             {
                 return [$this->name => $this->class];

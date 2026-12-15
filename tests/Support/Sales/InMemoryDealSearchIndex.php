@@ -5,6 +5,7 @@ namespace App\Tests\Support\Sales;
 use App\Sales\Application\Projection\DealDocument;
 use App\Sales\Application\Projection\DealDocuments;
 use App\Sales\Application\Projection\DealSearchIndex;
+use Override;
 
 final class InMemoryDealSearchIndex implements DealSearchIndex
 {
@@ -16,7 +17,7 @@ final class InMemoryDealSearchIndex implements DealSearchIndex
         array_walk($documents, $this->put(...));
     }
 
-    #[\Override]
+    #[Override]
     public function put(DealDocument $document): void
     {
         $held = $this->documents[$document->id] ?? null;
@@ -28,7 +29,7 @@ final class InMemoryDealSearchIndex implements DealSearchIndex
         $this->documents[$document->id] = $document;
     }
 
-    #[\Override]
+    #[Override]
     public function rebuild(DealDocuments $source, bool $discardUnfinished): int
     {
         $rebuilt = new self();

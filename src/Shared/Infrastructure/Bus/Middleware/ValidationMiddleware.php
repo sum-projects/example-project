@@ -4,6 +4,7 @@ namespace App\Shared\Infrastructure\Bus\Middleware;
 
 use App\Shared\Application\Failure\ValidationFailed;
 use App\Shared\Application\Failure\Violation;
+use Override;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
@@ -15,7 +16,7 @@ final readonly class ValidationMiddleware implements MiddlewareInterface
     {
     }
 
-    #[\Override]
+    #[Override]
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
         $violations = [];

@@ -7,7 +7,7 @@ doctrine:
     orm:
         mappings:
             Leads:
-                type: xml
+                type: attribute
                 is_bundle: false
-                dir: '%kernel.project_dir%/src/Leads/Infrastructure/Persistence/Mapping'
+                dir: '%kernel.project_dir%/src/Leads/Domain'
                 prefix: App\Leads\Domain

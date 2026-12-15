@@ -10,6 +10,7 @@ use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\DBAL\Types\Exception\InvalidType;
 use Doctrine\DBAL\Types\Exception\ValueNotConvertible;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Throwable;
 
 final class EmailTypeTest extends PersistenceTypeTestCase
 {
@@ -91,7 +92,7 @@ final class EmailTypeTest extends PersistenceTypeTestCase
         try {
             $this->read();
             self::fail('The value should not have been convertible.');
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             self::assertInstanceOf(ValueNotConvertible::class, $exception);
             for ($e = $exception; null !== $e; $e = $e->getPrevious()) {
                 self::assertStringNotContainsString('secret', $e->getMessage());

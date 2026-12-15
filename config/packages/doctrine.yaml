@@ -6,13 +6,19 @@ doctrine:
         options:
             !php/const PDO::ATTR_TIMEOUT: 3
         profiling_collect_backtrace: '%kernel.debug%'
+        # Read a jsonb column back as DBAL's jsonb type. Left to the default, DBAL reads it as json
+        # with the platform option "jsonb", which it deprecates itself.
+        mapping_types:
+            jsonb: jsonb
     orm:
-        validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore
+        # Builds the schema through DBAL's schema editor; the older path is deprecated in ORM 3.8
+        # and removed in 4.0.
+        use_schema_editor_api: true
         identity_generation_preferences:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
-        # No mapping is registered here. Each module registers its XML mapping directory
-        # (src/<Module>/Infrastructure/Persistence/Mapping) in its own
+        # No mapping is registered here. Each module registers its Domain directory, whose
+        # aggregates carry their mapping as attributes (ADR 0036), in its own
         # src/<Module>/config/packages/doctrine.yaml when it gets an aggregate.
         auto_mapping: false
 

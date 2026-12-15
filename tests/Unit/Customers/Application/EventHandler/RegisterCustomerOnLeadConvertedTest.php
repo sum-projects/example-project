@@ -14,6 +14,7 @@ use App\Tests\Support\Customers\CustomerMother;
 use App\Tests\Support\Customers\InMemoryCustomerRepository;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\RecordingCommandBus;
+use Override;
 use PHPUnit\Framework\TestCase;
 
 final class RegisterCustomerOnLeadConvertedTest extends TestCase
@@ -83,7 +84,7 @@ final class RegisterCustomerOnLeadConvertedTest extends TestCase
             {
             }
 
-            #[\Override]
+            #[Override]
             public function dispatch(object $command): void
             {
                 \assert($command instanceof RegisterCustomerFromLead);

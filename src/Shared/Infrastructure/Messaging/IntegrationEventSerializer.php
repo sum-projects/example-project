@@ -2,11 +2,17 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
+use JsonException;
+use Override;
+use ReflectionNamedType;
+use ReflectionParameter;
+use stdClass;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Throwable;
 
 final readonly class IntegrationEventSerializer implements SerializerInterface
 {
@@ -22,7 +28,7 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function encode(Envelope $envelope): array
     {
         $message = $envelope->getMessage();
@@ -77,14 +83,14 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
     /**
      * @param array<string, mixed> $encodedEnvelope
      */
-    #[\Override]
+    #[Override]
     public function decode(array $encodedEnvelope): Envelope
     {
         try {
             return $this->read($encodedEnvelope);
         } catch (MessageDecodingFailedException $e) {
             throw $e;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             throw new MessageDecodingFailedException($e->getMessage(), 0, $e);
         }
     }
@@ -153,11 +159,11 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
     {
         try {
             $data = json_decode($body, false, 512, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException $e) {
+        } catch (JsonException $e) {
             throw new MessageDecodingFailedException(\sprintf('The body of "%s" is not valid JSON: %s', $name, $e->getMessage()), 0, $e);
         }
 
-        if (!$data instanceof \stdClass) {
+        if (!$data instanceof stdClass) {
             throw new MessageDecodingFailedException(\sprintf('The body of "%s" is not a JSON object.', $name));
         }
 
@@ -174,10 +180,10 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
         return new $class(...$arguments);
     }
 
-    private function coerce(\ReflectionParameter $parameter, string $name, mixed $value): int|float|string|bool|null
+    private function coerce(ReflectionParameter $parameter, string $name, mixed $value): int|float|string|bool|null
     {
         $type = $parameter->getType();
-        \assert($type instanceof \ReflectionNamedType);
+        \assert($type instanceof ReflectionNamedType);
 
         if (null === $value) {
             return $type->allowsNull() ? null : throw $this->illTyped($parameter, $name, $type, $value);
@@ -195,7 +201,7 @@ final readonly class IntegrationEventSerializer implements SerializerInterface
         };
     }
 
-    private function illTyped(\ReflectionParameter $parameter, string $name, \ReflectionNamedType $type, mixed $value): MessageDecodingFailedException
+    private function illTyped(ReflectionParameter $parameter, string $name, ReflectionNamedType $type, mixed $value): MessageDecodingFailedException
     {
         return new MessageDecodingFailedException(\sprintf('Property "%s" of "%s" must be %s, %s given.', $parameter->getName(), $name, $type->getName(), get_debug_type($value)));
     }

@@ -20,6 +20,7 @@ use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 use App\Tests\Support\RecordingEventBus;
 use App\Tests\Support\Sales\DealMother;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +34,7 @@ final class RequestDealProjectionTest extends TestCase
     public static function provideEveryChangeOfADeal(): iterable
     {
         $dealId = DealId::fromString(DealMother::ID);
-        $occurredAt = new \DateTimeImmutable(DealMother::CLOSED_AT);
+        $occurredAt = new DateTimeImmutable(DealMother::CLOSED_AT);
 
         yield 'opened' => [new DealOpened(
             $dealId,
@@ -64,7 +65,7 @@ final class RequestDealProjectionTest extends TestCase
     {
         $events = new RecordingEventBus();
 
-        new RequestDealProjection($events)(new DealWon(DealId::fromString(self::OTHER_DEAL_ID), new \DateTimeImmutable(DealMother::CLOSED_AT)));
+        new RequestDealProjection($events)(new DealWon(DealId::fromString(self::OTHER_DEAL_ID), new DateTimeImmutable(DealMother::CLOSED_AT)));
 
         self::assertEquals([new DealProjectionDue(self::OTHER_DEAL_ID)], $events->published);
     }

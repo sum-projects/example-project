@@ -2,9 +2,10 @@
 
 namespace App\Delivery\Api\OpenApi;
 
+use Attribute;
 use OpenApi\Attributes as OA;
 
-#[\Attribute(\Attribute::TARGET_METHOD)]
+#[Attribute(Attribute::TARGET_METHOD)]
 final class ResourceIdInPath extends OA\PathParameter
 {
     public function __construct(string $resource)

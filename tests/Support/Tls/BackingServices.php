@@ -2,12 +2,17 @@
 
 namespace App\Tests\Support\Tls;
 
+use AMQPConnection;
 use App\Shared\Infrastructure\Elasticsearch\ElasticsearchClientFactory;
 use App\Shared\Infrastructure\Messaging\BrokerUrl;
 use App\Shared\Infrastructure\Redis\RedisConnectionFactory;
 use App\Shared\Infrastructure\Telemetry\HttpClient\TracingHttpClientFactory;
+use LogicException;
 use OpenTelemetry\API\Trace\NoopTracerProvider;
+use PDO;
+use Redis;
 use Symfony\Component\HttpClient\HttpClient;
+use Throwable;
 
 final class BackingServices
 {
@@ -15,7 +20,7 @@ final class BackingServices
     {
         $url = $_SERVER[$variable] ?? null;
         if (!\is_string($url) || '' === $url) {
-            throw new \LogicException(\sprintf('%s is not defined.', $variable));
+            throw new LogicException(\sprintf('%s is not defined.', $variable));
         }
 
         return $url;
@@ -28,12 +33,12 @@ final class BackingServices
 
     public static function withHost(string $url, string $host): string
     {
-        return preg_replace('~@[^:/?]+~', '@'.$host, $url, 1) ?? throw new \LogicException('The URL has no host.');
+        return preg_replace('~@[^:/?]+~', '@'.$host, $url, 1) ?? throw new LogicException('The URL has no host.');
     }
 
     public static function withPassword(string $url, string $password): string
     {
-        return preg_replace('~//([^:/@]+):[^@]*@~', '//$1:'.$password.'@', $url, 1) ?? throw new \LogicException('The URL has no password.');
+        return preg_replace('~//([^:/@]+):[^@]*@~', '//$1:'.$password.'@', $url, 1) ?? throw new LogicException('The URL has no password.');
     }
 
     public static function withAuthority(string $url, string $caFile): string
@@ -45,7 +50,7 @@ final class BackingServices
     {
         $address = gethostbyname($service);
         if ($address === $service) {
-            throw new \LogicException(\sprintf('The host %s does not resolve.', $service));
+            throw new LogicException(\sprintf('The host %s does not resolve.', $service));
         }
 
         return $address;
@@ -55,7 +60,7 @@ final class BackingServices
     {
         $parts = parse_url($url);
         if (false === $parts || !isset($parts['host'], $parts['user'], $parts['path'])) {
-            throw new \LogicException('The database URL is incomplete.');
+            throw new LogicException('The database URL is incomplete.');
         }
         parse_str($parts['query'] ?? '', $query);
 
@@ -66,13 +71,13 @@ final class BackingServices
             }
         }
 
-        $pdo = new \PDO($dsn, rawurldecode($parts['user']), rawurldecode($parts['pass'] ?? ''), [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => 3]);
+        $pdo = new PDO($dsn, rawurldecode($parts['user']), rawurldecode($parts['pass'] ?? ''), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 3]);
         $pdo->query('SELECT 1');
     }
 
     public static function connectToBroker(string $url): void
     {
-        $connection = new \AMQPConnection(BrokerUrl::parse($url)->connectionCredentials(3.0));
+        $connection = new AMQPConnection(BrokerUrl::parse($url)->connectionCredentials(3.0));
         $connection->connect();
         $connection->disconnect();
     }
@@ -80,8 +85,8 @@ final class BackingServices
     public static function pingCache(string $url): void
     {
         $redis = new RedisConnectionFactory()->create($url);
-        if (!$redis instanceof \Redis) {
-            throw new \LogicException('The URL does not describe a single Redis server.');
+        if (!$redis instanceof Redis) {
+            throw new LogicException('The URL does not describe a single Redis server.');
         }
 
         try {
@@ -102,7 +107,7 @@ final class BackingServices
     {
         try {
             self::askSearch($url, $caFile);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             $messages = [];
             for ($current = $exception; null !== $current; $current = $current->getPrevious()) {
                 $messages[] = $current::class.': '.$current->getMessage();
@@ -111,7 +116,7 @@ final class BackingServices
             return implode("\n", $messages);
         }
 
-        throw new \LogicException('The request to Elasticsearch succeeded.');
+        throw new LogicException('The request to Elasticsearch succeeded.');
     }
 
     public static function refusedConnectionCode(string $host, int $port): ?int
@@ -145,10 +150,10 @@ final class BackingServices
     {
         try {
             self::askIdentityProvider($url, $caFile);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             return $exception::class.': '.$exception->getMessage();
         }
 
-        throw new \LogicException('The request to the identity provider succeeded.');
+        throw new LogicException('The request to the identity provider succeeded.');
     }
 }

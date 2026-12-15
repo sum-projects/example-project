@@ -2,7 +2,9 @@
 
 namespace App\Tests\Support;
 
+use Override;
 use Psr\Log\AbstractLogger;
+use Stringable;
 
 final class RecordingLogger extends AbstractLogger
 {
@@ -12,8 +14,8 @@ final class RecordingLogger extends AbstractLogger
     /**
      * @param mixed[] $context
      */
-    #[\Override]
-    public function log($level, string|\Stringable $message, array $context = []): void
+    #[Override]
+    public function log($level, string|Stringable $message, array $context = []): void
     {
         $this->records[] = ['level' => $level, 'message' => (string) $message, 'context' => $context];
     }

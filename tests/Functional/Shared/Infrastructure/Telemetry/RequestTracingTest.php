@@ -10,6 +10,7 @@ use App\Tests\Support\Telemetry\RecordedSpans;
 use App\Tests\Support\Telemetry\SpanRecorder;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
+use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -86,7 +87,7 @@ final class RequestTracingTest extends WebTestCase
     {
         $recorder = SpanRecorder::create();
         $client = $this->clientWhoseOnlyRouteIsTheGivenController($recorder, static function (): never {
-            throw new \RuntimeException('The controller failed.');
+            throw new RuntimeException('The controller failed.');
         });
 
         $client->request('GET', '/traced');
@@ -96,7 +97,7 @@ final class RequestTracingTest extends WebTestCase
         self::assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
         self::assertSame(500, $span->getAttributes()->get('http.response.status_code'));
         self::assertSame('exception', $span->getEvents()[0]->getName());
-        self::assertSame(\RuntimeException::class, $span->getEvents()[0]->getAttributes()->get('exception.type'));
+        self::assertSame(RuntimeException::class, $span->getEvents()[0]->getAttributes()->get('exception.type'));
         self::assertStringNotContainsString('The controller failed.', RecordedSpans::everythingIn($span));
         self::assertNull(ActiveSpan::context());
     }

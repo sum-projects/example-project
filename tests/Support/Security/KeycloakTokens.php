@@ -2,6 +2,7 @@
 
 namespace App\Tests\Support\Security;
 
+use LogicException;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -30,7 +31,7 @@ final class KeycloakTokens
 
         $token = self::client()->request('POST', self::discoveryUrl().'protocol/openid-connect/token', ['body' => $form])->toArray()['access_token'] ?? null;
 
-        return \is_string($token) ? $token : throw new \LogicException('Keycloak issued no access token.');
+        return \is_string($token) ? $token : throw new LogicException('Keycloak issued no access token.');
     }
 
     /**
@@ -73,7 +74,7 @@ final class KeycloakTokens
     {
         $value = $_SERVER[$name] ?? null;
         if (!\is_string($value) || '' === $value) {
-            throw new \LogicException(\sprintf('%s is not defined.', $name));
+            throw new LogicException(\sprintf('%s is not defined.', $name));
         }
 
         return $value;

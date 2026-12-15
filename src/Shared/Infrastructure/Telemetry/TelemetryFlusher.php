@@ -8,6 +8,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
+use Throwable;
 
 final readonly class TelemetryFlusher
 {
@@ -28,7 +29,7 @@ final readonly class TelemetryFlusher
 
         try {
             $this->tracerProvider->forceFlush();
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             $this->logger->warning('Exporting the spans failed.', ['exception' => $exception]);
         }
     }

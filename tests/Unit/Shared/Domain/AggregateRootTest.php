@@ -4,6 +4,7 @@ namespace App\Tests\Unit\Shared\Domain;
 
 use App\Shared\Domain\AggregateRoot;
 use App\Shared\Domain\DomainEvent;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class AggregateRootTest extends TestCase
@@ -57,7 +58,7 @@ final class AggregateRootTest extends TestCase
 
     private static function event(string $occurredAt): DomainEvent
     {
-        return new SomethingHappened(new \DateTimeImmutable($occurredAt));
+        return new SomethingHappened(new DateTimeImmutable($occurredAt));
     }
 }
 
@@ -71,7 +72,7 @@ final class RecordingAggregate extends AggregateRoot
 
 final readonly class SomethingHappened implements DomainEvent
 {
-    public function __construct(public \DateTimeImmutable $occurredAt)
+    public function __construct(public DateTimeImmutable $occurredAt)
     {
     }
 }

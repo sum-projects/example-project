@@ -7,7 +7,7 @@ doctrine:
     orm:
         mappings:
             Customers:
-                type: xml
+                type: attribute
                 is_bundle: false
-                dir: '%kernel.project_dir%/src/Customers/Infrastructure/Persistence/Mapping'
+                dir: '%kernel.project_dir%/src/Customers/Domain'
                 prefix: App\Customers\Domain

@@ -10,6 +10,7 @@ use App\Leads\Domain\LeadId;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Leads\InMemoryLeadRepository;
 use App\Tests\Support\Leads\LeadMother;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class AssignLeadOwnerHandlerTest extends TestCase
@@ -29,7 +30,7 @@ final class AssignLeadOwnerHandlerTest extends TestCase
 
         $lead = $leads->get(LeadId::fromString(LeadMother::ID));
         self::assertSame(LeadMother::OWNER_ID, $lead->ownerId?->value);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $lead->updatedAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $lead->updatedAt);
         $events = $lead->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(LeadOwnerAssigned::class, $events[0]);

@@ -8,6 +8,9 @@ use App\Shared\Application\QueryHandler;
 use App\Shared\Domain\DomainEvent;
 use App\Shared\Infrastructure\Bus\UniqueIndexFailures;
 use App\Shared\Infrastructure\Messaging\Transports;
+use LogicException;
+use Override;
+use ReflectionNamedType;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -34,7 +37,7 @@ final readonly class BusWiring implements CompilerPassInterface
         $container->addCompilerPass(new self(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 10);
     }
 
-    #[\Override]
+    #[Override]
     public function process(ContainerBuilder $container): void
     {
         $handlerOf = [];
@@ -53,14 +56,14 @@ final readonly class BusWiring implements CompilerPassInterface
             foreach ($tags as $tag) {
                 $bus = \is_array($tag) ? ($tag['bus'] ?? null) : null;
                 if (!\is_string($bus)) {
-                    throw new \LogicException(\sprintf('The tag "%s" of "%s" names no bus.', self::TAG, $id));
+                    throw new LogicException(\sprintf('The tag "%s" of "%s" names no bus.', self::TAG, $id));
                 }
 
                 $attributes = ['bus' => $bus];
 
                 if (self::BUSES[EventHandler::class] !== $bus) {
                     if (isset($handlerOf[$bus][$message])) {
-                        throw new \LogicException(\sprintf('%s is handled twice on %s, by "%s" and by "%s"; a command or a query has exactly one handler.', $message, $bus, $handlerOf[$bus][$message], $id));
+                        throw new LogicException(\sprintf('%s is handled twice on %s, by "%s" and by "%s"; a command or a query has exactly one handler.', $message, $bus, $handlerOf[$bus][$message], $id));
                     }
 
                     $handlerOf[$bus][$message] = $id;
@@ -69,7 +72,7 @@ final readonly class BusWiring implements CompilerPassInterface
                 if (self::BUSES[EventHandler::class] === $bus && !is_a($message, DomainEvent::class, true)) {
                     $transport = $this->transportOf($id, $class);
                     if (!$container->hasDefinition('messenger.transport.'.$transport)) {
-                        throw new \LogicException(\sprintf('The handler "%s" of %s hears the transport "%s", which is not declared. Declare it as framework.messenger.transports.%s in src/%s/config/packages/messenger.yaml (queue crm.%s, bound to the names of the events it handles).', $id, $message, $transport, $transport, explode('\\', $class)[1], $transport));
+                        throw new LogicException(\sprintf('The handler "%s" of %s hears the transport "%s", which is not declared. Declare it as framework.messenger.transports.%s in src/%s/config/packages/messenger.yaml (queue crm.%s, bound to the names of the events it handles).', $id, $message, $transport, $transport, explode('\\', $class)[1], $transport));
                     }
 
                     $attributes['from_transport'] = $transport;
@@ -121,13 +124,13 @@ final readonly class BusWiring implements CompilerPassInterface
     {
         $reflection = $container->getReflectionClass($class);
         if (null === $reflection || !$reflection->hasMethod('__invoke')) {
-            throw new \LogicException(\sprintf('The handler "%s" must be invokable: a message handler class has an __invoke() method.', $id));
+            throw new LogicException(\sprintf('The handler "%s" must be invokable: a message handler class has an __invoke() method.', $id));
         }
 
         $parameters = $reflection->getMethod('__invoke')->getParameters();
         $type = 1 === \count($parameters) ? $parameters[0]->getType() : null;
-        if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
-            throw new \LogicException(\sprintf('The handler "%s" must take its message as the only argument of __invoke(), typed with the message class.', $id));
+        if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
+            throw new LogicException(\sprintf('The handler "%s" must take its message as the only argument of __invoke(), typed with the message class.', $id));
         }
 
         /** @var class-string $message */
@@ -140,7 +143,7 @@ final readonly class BusWiring implements CompilerPassInterface
     {
         $segments = explode('\\', $class);
         if (\count($segments) < 3 || 'App' !== $segments[0]) {
-            throw new \LogicException(\sprintf('The handler "%s" of an integration event must live in a module of App\\, whose name is the name of its queue.', $id));
+            throw new LogicException(\sprintf('The handler "%s" of an integration event must live in a module of App\\, whose name is the name of its queue.', $id));
         }
 
         return strtolower((string) preg_replace('/(?<=[a-z0-9])(?=[A-Z])/', '_', $segments[1]));

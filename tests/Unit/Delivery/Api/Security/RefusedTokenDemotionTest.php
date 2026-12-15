@@ -3,9 +3,11 @@
 namespace App\Tests\Unit\Delivery\Api\Security;
 
 use App\Delivery\Api\Security\RefusedTokenDemotion;
+use DateTimeImmutable;
 use Monolog\Level;
 use Monolog\LogRecord;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class RefusedTokenDemotionTest extends TestCase
 {
@@ -14,7 +16,7 @@ final class RefusedTokenDemotionTest extends TestCase
         $record = (new RefusedTokenDemotion())($this->record(RefusedTokenDemotion::REFUSED_TOKEN_MESSAGE));
 
         self::assertSame(Level::Debug, $record->level);
-        self::assertSame(['error' => 'The token has expired.', 'exception' => \RuntimeException::class], $record->context);
+        self::assertSame(['error' => 'The token has expired.', 'exception' => RuntimeException::class], $record->context);
     }
 
     public function test_a_failure_to_fetch_the_providers_keys_stays_an_error_with_its_trace(): void
@@ -29,11 +31,11 @@ final class RefusedTokenDemotionTest extends TestCase
     private function record(string $message): LogRecord
     {
         return new LogRecord(
-            datetime: new \DateTimeImmutable('2026-12-15 12:00:00'),
+            datetime: new DateTimeImmutable('2026-12-15 12:00:00'),
             channel: 'app',
             level: Level::Error,
             message: $message,
-            context: ['error' => 'The token has expired.', 'exception' => \RuntimeException::class, 'trace' => '#0 {main}'],
+            context: ['error' => 'The token has expired.', 'exception' => RuntimeException::class, 'trace' => '#0 {main}'],
         );
     }
 }

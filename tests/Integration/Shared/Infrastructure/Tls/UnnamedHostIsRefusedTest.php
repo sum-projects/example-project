@@ -2,7 +2,9 @@
 
 namespace App\Tests\Integration\Shared\Infrastructure\Tls;
 
+use AMQPConnectionException;
 use App\Tests\Support\Tls\BackingServices;
+use PDOException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Exception\InvalidArgumentException as CacheInvalidArgumentException;
 
@@ -12,7 +14,7 @@ final class UnnamedHostIsRefusedTest extends TestCase
     {
         $url = BackingServices::withHost(BackingServices::url('DATABASE_URL'), BackingServices::addressOf('database'));
 
-        $this->expectException(\PDOException::class);
+        $this->expectException(PDOException::class);
         $this->expectExceptionMessageMatches('/server certificate|does not match|certificate verify/i');
 
         BackingServices::connectToDatabase($url);
@@ -22,7 +24,7 @@ final class UnnamedHostIsRefusedTest extends TestCase
     {
         $url = BackingServices::withHost(BackingServices::url('RABBITMQ_URL'), BackingServices::addressOf('rabbitmq'));
 
-        $this->expectException(\AMQPConnectionException::class);
+        $this->expectException(AMQPConnectionException::class);
 
         BackingServices::connectToBroker($url);
     }

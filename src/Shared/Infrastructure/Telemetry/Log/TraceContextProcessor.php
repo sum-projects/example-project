@@ -5,10 +5,11 @@ namespace App\Shared\Infrastructure\Telemetry\Log;
 use App\Shared\Infrastructure\Telemetry\ActiveSpan;
 use Monolog\LogRecord;
 use Monolog\Processor\ProcessorInterface;
+use Override;
 
 final readonly class TraceContextProcessor implements ProcessorInterface
 {
-    #[\Override]
+    #[Override]
     public function __invoke(LogRecord $record): LogRecord
     {
         $context = ActiveSpan::context();

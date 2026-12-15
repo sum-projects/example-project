@@ -3,6 +3,7 @@
 namespace App\Tests\Integration\Shared\Infrastructure\Cache;
 
 use App\Shared\Infrastructure\Redis\RedisConnectionFactory;
+use Redis;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 
@@ -10,7 +11,7 @@ final class AppCachePoolTest extends KernelTestCase
 {
     private const string KEY = 'tests_cache_app_pool';
 
-    private ?\Redis $redis = null;
+    private ?Redis $redis = null;
 
     protected function tearDown(): void
     {
@@ -81,13 +82,13 @@ final class AppCachePoolTest extends KernelTestCase
         return $found;
     }
 
-    private function redis(): \Redis
+    private function redis(): Redis
     {
         if (null === $this->redis) {
             $url = $_SERVER['REDIS_URL'] ?? null;
             self::assertIsString($url);
             $redis = new RedisConnectionFactory()->create($url);
-            self::assertInstanceOf(\Redis::class, $redis);
+            self::assertInstanceOf(Redis::class, $redis);
             $this->redis = $redis;
         }
 

@@ -19,6 +19,7 @@ use App\Tests\Support\Leads\LeadMother;
 use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
 use App\Tests\Support\Sql;
+use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class DoctrineLeadRepositoryTest extends SharedKernelTestCase
@@ -144,7 +145,7 @@ final class DoctrineLeadRepositoryTest extends SharedKernelTestCase
         $this->store($lead);
 
         self::assertSame('2026-11-14 08:00:00', $this->connection()->fetchOne("SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') FROM leads.lead"));
-        self::assertSame('2026-11-14T08:00:00Z', $this->repository()->get($lead->id)->createdAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'));
+        self::assertSame('2026-11-14T08:00:00Z', $this->repository()->get($lead->id)->createdAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'));
     }
 
     private function rows(): int

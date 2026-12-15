@@ -2,12 +2,14 @@
 
 namespace App\Tools\PHPStan;
 
+use Override;
 use PhpParser\Node;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\InClassNode;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use Throwable;
 
 /**
  * @implements Rule<InClassNode>
@@ -18,7 +20,7 @@ final readonly class InnerLayerClassesAreReadonlyRule implements Rule
     private const string CHANNEL_DTO = '/^App\\\\Delivery\\\\[A-Za-z0-9]+\\\\[A-Za-z0-9]+\\\\(Request|Response)\\\\/';
     private const string AGGREGATE_ROOT = \App\Shared\Domain\AggregateRoot::class;
 
-    #[\Override]
+    #[Override]
     public function getNodeType(): string
     {
         return InClassNode::class;
@@ -27,7 +29,7 @@ final readonly class InnerLayerClassesAreReadonlyRule implements Rule
     /**
      * @return list<IdentifierRuleError>
      */
-    #[\Override]
+    #[Override]
     public function processNode(Node $node, Scope $scope): array
     {
         $class = $node->getClassReflection();
@@ -41,7 +43,7 @@ final readonly class InnerLayerClassesAreReadonlyRule implements Rule
             return [];
         }
 
-        if (self::AGGREGATE_ROOT === $name || $class->isSubclassOf(self::AGGREGATE_ROOT) || $class->implementsInterface(\Throwable::class)) {
+        if (self::AGGREGATE_ROOT === $name || $class->isSubclassOf(self::AGGREGATE_ROOT) || $class->implementsInterface(Throwable::class)) {
             return [];
         }
 

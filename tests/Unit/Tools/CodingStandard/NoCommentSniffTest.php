@@ -3,6 +3,7 @@
 namespace App\Tests\Unit\Tools\CodingStandard;
 
 use App\Tools\CodingStandard\NoCommentSniff;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -20,7 +21,7 @@ final class NoCommentSniffTest extends TestCase
      */
     private static array $sourcesByFixture = [];
 
-    #[\Override]
+    #[Override]
     public static function setUpBeforeClass(): void
     {
         self::$directory = sys_get_temp_dir().'/no-comment-sniff-'.bin2hex(random_bytes(4));
@@ -33,7 +34,7 @@ final class NoCommentSniffTest extends TestCase
         self::$sourcesByFixture = self::check();
     }
 
-    #[\Override]
+    #[Override]
     public static function tearDownAfterClass(): void
     {
         new Filesystem()->remove(self::$directory);

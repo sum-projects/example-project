@@ -5,6 +5,8 @@ namespace App\Shared\Infrastructure\Bus;
 use App\Shared\Domain\AggregateRoot;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
+use LogicException;
+use Override;
 
 final readonly class DoctrineManagedAggregates implements ManagedAggregates
 {
@@ -12,7 +14,7 @@ final readonly class DoctrineManagedAggregates implements ManagedAggregates
     {
     }
 
-    #[\Override]
+    #[Override]
     public function all(): array
     {
         $unitOfWork = $this->currentEntityManager()->getUnitOfWork();
@@ -31,7 +33,7 @@ final readonly class DoctrineManagedAggregates implements ManagedAggregates
     {
         $manager = $this->registry->getManager();
         if (!$manager instanceof EntityManagerInterface) {
-            throw new \LogicException(\sprintf('The default manager is a %s, not an entity manager.', get_debug_type($manager)));
+            throw new LogicException(\sprintf('The default manager is a %s, not an entity manager.', get_debug_type($manager)));
         }
 
         return $manager;

@@ -3,8 +3,12 @@
 namespace App\Tests\Integration;
 
 use App\Tests\Support\Structure\ModuleStructure;
+use FilesystemIterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
 final class ModuleConfigurationTest extends TestCase
 {
@@ -23,9 +27,9 @@ final class ModuleConfigurationTest extends TestCase
         self::assertDirectoryExists($config);
 
         $skipped = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($config, \FilesystemIterator::SKIP_DOTS));
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($config, FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {
-            self::assertInstanceOf(\SplFileInfo::class, $file);
+            self::assertInstanceOf(SplFileInfo::class, $file);
             $relative = substr($file->getPathname(), \strlen($config) + 1);
             if (1 !== preg_match(self::IMPORTED, $relative)) {
                 $skipped[] = $relative;

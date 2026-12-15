@@ -8,8 +8,10 @@ use App\Tests\Support\Elasticsearch\ScriptedHttpClient;
 use App\Tests\Support\Tls\BackingServices;
 use Elastic\Elasticsearch\Client;
 use Elastic\Transport\Exception\NoNodeAvailableException;
+use InvalidArgumentException;
 use OpenTelemetry\API\Trace\NoopTracerProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 final class ElasticsearchClientFactoryTest extends TestCase
 {
@@ -43,7 +45,7 @@ final class ElasticsearchClientFactoryTest extends TestCase
 
     public function test_a_client_without_a_certificate_authority_is_refused(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
 
         new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create('https://elasticsearch.invalid:9200', '', 1.0);
     }
@@ -52,7 +54,7 @@ final class ElasticsearchClientFactoryTest extends TestCase
     {
         $client = new ElasticsearchClientFactory(new TracingHttpClientFactory(new NoopTracerProvider()->getTracer('tests')))->create('https://elasticsearch.invalid:9200', BackingServices::authorityFile(), 1.0);
         $transport = $client->getTransport();
-        new \ReflectionProperty($transport, 'client')->setValue($transport, $http);
+        new ReflectionProperty($transport, 'client')->setValue($transport, $http);
 
         return $client;
     }

@@ -11,6 +11,7 @@ use App\Leads\Domain\LeadStatus;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Leads\InMemoryLeadRepository;
 use App\Tests\Support\Leads\LeadMother;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class ConvertLeadHandlerTest extends TestCase
@@ -30,7 +31,7 @@ final class ConvertLeadHandlerTest extends TestCase
 
         $lead = $leads->get(LeadId::fromString(LeadMother::ID));
         self::assertSame(LeadStatus::Converted, $lead->status);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $lead->updatedAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $lead->updatedAt);
         $events = $lead->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(LeadConverted::class, $events[0]);

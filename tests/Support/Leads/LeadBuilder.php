@@ -16,6 +16,7 @@ use App\Shared\Domain\Email;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 use App\Tests\Support\FixedClock;
+use DateTimeImmutable;
 use Symfony\Component\Uid\Uuid;
 
 final class LeadBuilder
@@ -126,7 +127,7 @@ final class LeadBuilder
 
     public function build(): Lead
     {
-        $at = new \DateTimeImmutable($this->capturedAt);
+        $at = new DateTimeImmutable($this->capturedAt);
         $step = static fn (int $hours): FixedClock => new FixedClock($at->modify(\sprintf('+%d hours', $hours))->format(\DATE_ATOM));
 
         $lead = Lead::capture(

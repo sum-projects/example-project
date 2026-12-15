@@ -2,6 +2,7 @@
 
 namespace App\Tests\Support\Telemetry;
 
+use LogicException;
 use OpenTelemetry\SDK\Trace\SpanDataInterface;
 use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
 
@@ -40,7 +41,7 @@ final class RecordedSpans
             }
         }
 
-        throw new \LogicException(\sprintf('No span named "%s"; there are: %s.', $name, implode(', ', array_map(static fn (SpanDataInterface $span): string => $span->getName(), $this->all()))));
+        throw new LogicException(\sprintf('No span named "%s"; there are: %s.', $name, implode(', ', array_map(static fn (SpanDataInterface $span): string => $span->getName(), $this->all()))));
     }
 
     /**

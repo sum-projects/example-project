@@ -8,6 +8,7 @@ use App\Sales\Domain\DealTitle;
 use App\Sales\Domain\LeadId;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
+use DateTimeImmutable;
 
 final readonly class DealOpened implements DealEvent
 {
@@ -18,7 +19,7 @@ final readonly class DealOpened implements DealEvent
         public DealTitle $title,
         public Money $value,
         public SalesRepId $ownerId,
-        public \DateTimeImmutable $occurredAt,
+        public DateTimeImmutable $occurredAt,
     ) {
     }
 }

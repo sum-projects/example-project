@@ -12,7 +12,10 @@ use App\Tests\Fixture\Persistence\NoteUniqueIndexes;
 use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
+use Closure;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use LogicException;
+use Throwable;
 
 final class UniqueIndexViolationTest extends SharedKernelTestCase
 {
@@ -83,7 +86,7 @@ final class UniqueIndexViolationTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNote($id, 'second'));
             self::fail('The primary key should have been violated.');
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             self::assertInstanceOf(UniqueConstraintViolationException::class, $exception);
         }
 
@@ -92,7 +95,7 @@ final class UniqueIndexViolationTest extends SharedKernelTestCase
 
     public function test_a_name_registered_twice_is_refused(): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->expectExceptionMessageIsOrContains(NoteUniqueIndexes::NOTE_TEXT);
 
         new UniqueIndexes([new NoteUniqueIndexes(), new NoteUniqueIndexes()]);
@@ -134,9 +137,9 @@ final class UniqueIndexViolationTest extends SharedKernelTestCase
     }
 
     /**
-     * @param \Closure(): void $violating
+     * @param Closure(): void $violating
      */
-    private function failureOf(\Closure $violating): Failure
+    private function failureOf(Closure $violating): Failure
     {
         try {
             $violating();
@@ -148,9 +151,9 @@ final class UniqueIndexViolationTest extends SharedKernelTestCase
     }
 
     /**
-     * @param \Closure(): void $violating
+     * @param Closure(): void $violating
      */
-    private function violation(\Closure $violating): UniqueConstraintViolationException
+    private function violation(Closure $violating): UniqueConstraintViolationException
     {
         $this->connection()->beginTransaction();
         try {

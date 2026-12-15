@@ -2,6 +2,7 @@
 
 namespace App\Shared\Infrastructure\Messaging;
 
+use InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 final readonly class IntegrationEventTypes
@@ -25,15 +26,15 @@ final readonly class IntegrationEventTypes
         foreach ($maps as $map) {
             foreach ($map->events() as $name => $class) {
                 if (1 !== preg_match(self::NAME_PATTERN, $name)) {
-                    throw new \InvalidArgumentException(\sprintf('"%s" is not a valid integration event name; expected <module>.<event>.v<version> in lower-case snake case (event of %s, registered by %s).', $name, $class, $map::class));
+                    throw new InvalidArgumentException(\sprintf('"%s" is not a valid integration event name; expected <module>.<event>.v<version> in lower-case snake case (event of %s, registered by %s).', $name, $class, $map::class));
                 }
 
                 if (isset($classByName[$name])) {
-                    throw new \InvalidArgumentException(\sprintf('The integration event name "%s" is registered twice: for %s and for %s.', $name, $classByName[$name], $class));
+                    throw new InvalidArgumentException(\sprintf('The integration event name "%s" is registered twice: for %s and for %s.', $name, $classByName[$name], $class));
                 }
 
                 if (isset($nameByClass[$class])) {
-                    throw new \InvalidArgumentException(\sprintf('%s is registered under two names: "%s" and "%s".', $class, $nameByClass[$class], $name));
+                    throw new InvalidArgumentException(\sprintf('%s is registered under two names: "%s" and "%s".', $class, $nameByClass[$class], $name));
                 }
 
                 $classByName[$name] = $class;
@@ -68,7 +69,7 @@ final readonly class IntegrationEventTypes
      */
     public function nameOf(string $class): string
     {
-        return $this->nameByClass[$class] ?? throw new \InvalidArgumentException(\sprintf('%s is not a registered integration event.', $class));
+        return $this->nameByClass[$class] ?? throw new InvalidArgumentException(\sprintf('%s is not a registered integration event.', $class));
     }
 
     /**
@@ -76,6 +77,6 @@ final readonly class IntegrationEventTypes
      */
     public function classOf(string $name): string
     {
-        return $this->classByName[$name] ?? throw new \InvalidArgumentException(\sprintf('"%s" is not a registered integration event name.', $name));
+        return $this->classByName[$name] ?? throw new InvalidArgumentException(\sprintf('"%s" is not a registered integration event name.', $name));
     }
 }

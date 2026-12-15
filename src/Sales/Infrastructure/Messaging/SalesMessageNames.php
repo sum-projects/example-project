@@ -4,10 +4,11 @@ namespace App\Sales\Infrastructure\Messaging;
 
 use App\Sales\Application\Projection\DealProjectionDue;
 use App\Shared\Infrastructure\Messaging\IntegrationEventMap;
+use Override;
 
 final readonly class SalesMessageNames implements IntegrationEventMap
 {
-    #[\Override]
+    #[Override]
     public function events(): array
     {
         return [

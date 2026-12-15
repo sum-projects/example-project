@@ -3,6 +3,7 @@
 namespace App\Tests\Unit\Tools\PHPStan;
 
 use App\Tools\PHPStan\InnerLayerClassesAreReadonlyRule;
+use Override;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 
@@ -15,7 +16,7 @@ final class InnerLayerClassesAreReadonlyRuleTest extends RuleTestCase
 
     private const string REASON = 'In Domain, Application, Contracts and a channel\'s Request and Response, only an aggregate and an exception may be mutable.';
 
-    #[\Override]
+    #[Override]
     protected function getRule(): Rule
     {
         return new InnerLayerClassesAreReadonlyRule();

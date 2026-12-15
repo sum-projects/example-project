@@ -2,7 +2,9 @@
 
 namespace App\Tests\Support\Elasticsearch;
 
+use LogicException;
 use Nyholm\Psr7\Response;
+use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -36,11 +38,11 @@ final class ScriptedHttpClient implements ClientInterface
         );
     }
 
-    #[\Override]
+    #[Override]
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
         ++$this->requestsSent;
-        $answer = array_shift($this->script) ?? throw new \LogicException('The script of the stub is exhausted.');
+        $answer = array_shift($this->script) ?? throw new LogicException('The script of the stub is exhausted.');
 
         return 'refused' === $answer ? throw new ConnectionRefused($request) : $answer;
     }

@@ -2,7 +2,9 @@
 
 namespace App\Shared\Infrastructure\Bus;
 
-final class MoreThanOneAggregateChanged extends \LogicException
+use LogicException;
+
+final class MoreThanOneAggregateChanged extends LogicException
 {
     /**
      * @param list<class-string> $aggregates

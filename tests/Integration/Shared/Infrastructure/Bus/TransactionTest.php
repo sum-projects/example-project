@@ -15,6 +15,8 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\After;
+use RuntimeException;
+use Throwable;
 
 final class TransactionTest extends SharedKernelTestCase
 {
@@ -40,7 +42,7 @@ final class TransactionTest extends SharedKernelTestCase
     {
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->connection()));
@@ -51,8 +53,8 @@ final class TransactionTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
             self::fail('The handler should have failed.');
-        } catch (\Throwable $exception) {
-            self::assertSame(\RuntimeException::class, $exception::class);
+        } catch (Throwable $exception) {
+            self::assertSame(RuntimeException::class, $exception::class);
             self::assertSame('The handler failed after saving.', $exception->getMessage());
         }
     }
@@ -62,8 +64,8 @@ final class TransactionTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new WriteAndEditNote($this->uuid(), 'hello', NoteEdited::FAIL_IN_HANDLER));
             self::fail('The event handler should have failed.');
-        } catch (\Throwable $exception) {
-            self::assertSame(\RuntimeException::class, $exception::class);
+        } catch (Throwable $exception) {
+            self::assertSame(RuntimeException::class, $exception::class);
             self::assertSame('A domain event handler failed.', $exception->getMessage());
         }
 
@@ -77,7 +79,7 @@ final class TransactionTest extends SharedKernelTestCase
 
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         self::assertSame($level, $this->connection()->getTransactionNestingLevel());
@@ -94,7 +96,7 @@ final class TransactionTest extends SharedKernelTestCase
     {
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         self::assertSame([], $this->identityMap());
@@ -104,7 +106,7 @@ final class TransactionTest extends SharedKernelTestCase
     {
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'again'));
@@ -152,7 +154,7 @@ final class TransactionTest extends SharedKernelTestCase
 
         try {
             $this->commands()->dispatch(new WriteNoteAndFail($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->otherConnection()));

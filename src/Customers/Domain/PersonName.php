@@ -3,15 +3,19 @@
 namespace App\Customers\Domain;
 
 use App\Customers\Domain\Failure\InvalidPersonName;
+use Doctrine\ORM\Mapping as ORM;
 
+#[ORM\Embeddable]
 final readonly class PersonName
 {
     private const int MAX_LENGTH = 100;
 
     private const string ANY_CONTROL_CHARACTER = '/\p{Cc}/u';
 
+    #[ORM\Column(type: 'string', length: 100)]
     public string $firstName;
 
+    #[ORM\Column(type: 'string', length: 100)]
     public string $lastName;
 
     public function __construct(string $firstName, string $lastName)

@@ -4,6 +4,8 @@ namespace App\Tests\Support\Logging;
 
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\TestHandler;
+use Stringable;
+use Throwable;
 
 final class CapturedLogs extends TestHandler
 {
@@ -30,7 +32,7 @@ final class CapturedLogs extends TestHandler
 
     private function describe(mixed $value): string
     {
-        if ($value instanceof \Throwable) {
+        if ($value instanceof Throwable) {
             return $this->describeException($value);
         }
 
@@ -38,14 +40,14 @@ final class CapturedLogs extends TestHandler
             return implode("\n", array_map($this->describe(...), $value));
         }
 
-        if ($value instanceof \Stringable) {
+        if ($value instanceof Stringable) {
             return (string) $value;
         }
 
         return \is_scalar($value) ? (string) $value : '';
     }
 
-    private function describeException(\Throwable $exception): string
+    private function describeException(Throwable $exception): string
     {
         $text = $exception->getMessage()."\n".$exception->getTraceAsString()."\n";
         foreach ($exception->getTrace() as $frame) {

@@ -9,6 +9,7 @@ use App\Tests\Support\RollsBackTransaction;
 use App\Tests\Support\SharedKernelTestCase;
 use App\Tests\Support\Sql;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Throwable;
 
 final class NonFiniteFloatTest extends SharedKernelTestCase
 {
@@ -37,7 +38,7 @@ final class NonFiniteFloatTest extends SharedKernelTestCase
         try {
             $this->commands()->dispatch(new PublishNoteStats($this->uuid(), $ratio));
             self::fail('The command should have failed.');
-        } catch (\Throwable) {
+        } catch (Throwable) {
         }
 
         self::assertSame(0, FixtureSchema::noteCount($this->connection()));
@@ -55,7 +56,7 @@ final class NonFiniteFloatTest extends SharedKernelTestCase
     {
         try {
             $this->commands()->dispatch(new PublishNoteStats($this->uuid(), \NAN));
-        } catch (\Throwable) {
+        } catch (Throwable) {
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));

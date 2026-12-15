@@ -11,6 +11,7 @@ use App\Leads\Domain\LeadStatus;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Leads\InMemoryLeadRepository;
 use App\Tests\Support\Leads\LeadMother;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class MarkLeadContactedHandlerTest extends TestCase
@@ -30,7 +31,7 @@ final class MarkLeadContactedHandlerTest extends TestCase
 
         $lead = $leads->get(LeadId::fromString(LeadMother::ID));
         self::assertSame(LeadStatus::Contacted, $lead->status);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $lead->updatedAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $lead->updatedAt);
         $events = $lead->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(LeadContacted::class, $events[0]);

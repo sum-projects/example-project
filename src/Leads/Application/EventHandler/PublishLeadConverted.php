@@ -6,6 +6,7 @@ use App\Leads\Contracts\Event\LeadConvertedV1;
 use App\Leads\Domain\Event\LeadConverted;
 use App\Shared\Application\EventBus;
 use App\Shared\Application\EventHandler;
+use DateTimeZone;
 
 final readonly class PublishLeadConverted implements EventHandler
 {
@@ -28,7 +29,7 @@ final readonly class PublishLeadConverted implements EventHandler
             ownerId: $event->ownerId->value,
             estimatedValueAmount: $event->estimatedValue->amount,
             estimatedValueCurrency: $event->estimatedValue->currency->value,
-            occurredAt: $event->occurredAt->setTimezone(new \DateTimeZone('UTC'))->format(self::ISO_8601_IN_UTC_TO_THE_SECOND),
+            occurredAt: $event->occurredAt->setTimezone(new DateTimeZone('UTC'))->format(self::ISO_8601_IN_UTC_TO_THE_SECOND),
         ));
     }
 }

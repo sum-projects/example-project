@@ -2,6 +2,7 @@
 
 namespace App\Tests\Integration\Shared\Infrastructure\Tls;
 
+use AMQPException;
 use App\Shared\Infrastructure\Redis\RedisConnectionFactory;
 use App\Tests\Support\Tls\BackingServices;
 use App\Tests\Support\Tls\ThrowawayAuthority;
@@ -58,7 +59,7 @@ final class ApplicationConnectionsAreVerifiedTest extends KernelTestCase
         $unrelated = ThrowawayAuthority::create();
         $dsn = BackingServices::withAuthority(BackingServices::url('RABBITMQ_URL'), $unrelated->certificateFile());
 
-        $this->expectException(\AMQPException::class);
+        $this->expectException(AMQPException::class);
 
         TransportConnection::fromDsn($dsn)->channel();
     }
@@ -67,7 +68,7 @@ final class ApplicationConnectionsAreVerifiedTest extends KernelTestCase
     {
         $dsn = BackingServices::withHost(BackingServices::url('RABBITMQ_URL'), BackingServices::addressOf('rabbitmq'));
 
-        $this->expectException(\AMQPException::class);
+        $this->expectException(AMQPException::class);
 
         TransportConnection::fromDsn($dsn)->channel();
     }

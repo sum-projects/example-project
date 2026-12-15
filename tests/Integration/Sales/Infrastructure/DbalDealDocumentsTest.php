@@ -12,6 +12,7 @@ use App\Tests\Support\Sales\DealBuilder;
 use App\Tests\Support\Sales\DealDocumentMother;
 use App\Tests\Support\Sales\DealMother;
 use App\Tests\Support\SharedKernelTestCase;
+use Closure;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -128,9 +129,9 @@ final class DbalDealDocumentsTest extends SharedKernelTestCase
     }
 
     /**
-     * @param \Closure(Deal): mixed $change
+     * @param Closure(Deal): mixed $change
      */
-    private function change(\Closure $change): void
+    private function change(Closure $change): void
     {
         $manager = $this->entities();
         $deal = new DoctrineDealRepository($manager, $this->connection())->get(DealMother::inDiscovery()->id);

@@ -2,7 +2,9 @@
 
 namespace App\Shared\Domain;
 
+use DateTimeImmutable;
+
 interface DomainEvent
 {
-    public \DateTimeImmutable $occurredAt { get; }
+    public DateTimeImmutable $occurredAt { get; }
 }

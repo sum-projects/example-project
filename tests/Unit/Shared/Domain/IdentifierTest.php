@@ -5,8 +5,10 @@ namespace App\Tests\Unit\Shared\Domain;
 use App\Shared\Domain\Failure\InvalidIdentifier;
 use App\Shared\Domain\Identifier;
 use App\Shared\Domain\SalesRepId;
+use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 
 final class IdentifierTest extends TestCase
 {
@@ -102,7 +104,7 @@ final class IdentifierTest extends TestCase
     #[DataProvider('rulesAKindMayReplace')]
     public function test_a_kind_of_identifier_may_replace_a_rule_it_inherits(string $rule): void
     {
-        $method = new \ReflectionMethod(Identifier::class, $rule);
+        $method = new ReflectionMethod(Identifier::class, $rule);
 
         self::assertTrue($method->isProtected());
         self::assertFalse($method->isFinal());
@@ -131,9 +133,9 @@ final class IdentifierTest extends TestCase
     }
 
     /**
-     * @param \Closure(): Identifier $build
+     * @param Closure(): Identifier $build
      */
-    private static function refusalOf(\Closure $build): InvalidIdentifier
+    private static function refusalOf(Closure $build): InvalidIdentifier
     {
         try {
             $build();

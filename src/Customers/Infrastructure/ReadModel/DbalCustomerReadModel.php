@@ -7,6 +7,8 @@ use App\Customers\Contracts\Query\CustomerList;
 use App\Customers\Contracts\Query\CustomerView;
 use App\Customers\Contracts\Query\ListCustomers;
 use Doctrine\DBAL\Connection;
+use Override;
+use UnexpectedValueException;
 
 final readonly class DbalCustomerReadModel implements CustomerReadModel
 {
@@ -20,7 +22,7 @@ final readonly class DbalCustomerReadModel implements CustomerReadModel
     {
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $customerId): ?CustomerView
     {
         $row = $this->connection->fetchAssociative(
@@ -31,7 +33,7 @@ final readonly class DbalCustomerReadModel implements CustomerReadModel
         return false === $row ? null : $this->view($row);
     }
 
-    #[\Override]
+    #[Override]
     public function list(ListCustomers $query): CustomerList
     {
         $where = '';
@@ -72,6 +74,6 @@ final readonly class DbalCustomerReadModel implements CustomerReadModel
 
     private static function string(mixed $value): string
     {
-        return \is_string($value) || \is_int($value) ? (string) $value : throw new \UnexpectedValueException('A column of a customer is not a scalar.');
+        return \is_string($value) || \is_int($value) ? (string) $value : throw new UnexpectedValueException('A column of a customer is not a scalar.');
     }
 }

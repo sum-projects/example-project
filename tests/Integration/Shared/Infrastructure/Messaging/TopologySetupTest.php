@@ -5,6 +5,7 @@ namespace App\Tests\Integration\Shared\Infrastructure\Messaging;
 use App\Tests\Fixture\Command\WriteNote;
 use App\Tests\Support\Broker;
 use App\Tests\Support\MessagingTestCase;
+use RuntimeException;
 
 final class TopologySetupTest extends MessagingTestCase
 {
@@ -55,7 +56,7 @@ final class TopologySetupTest extends MessagingTestCase
         try {
             $this->console('shared:messaging:setup');
             self::fail('The declaration of crm.tests should have been refused.');
-        } catch (\RuntimeException $failure) {
+        } catch (RuntimeException $failure) {
             self::assertStringContainsString('tests (', $failure->getMessage());
             self::assertStringNotContainsString('events (', $failure->getMessage());
             self::assertStringNotContainsString('failed', $failure->getMessage());
@@ -74,7 +75,7 @@ final class TopologySetupTest extends MessagingTestCase
         $broker->declareClassicQueue('crm.tests');
         try {
             $this->console('shared:messaging:setup');
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
         $broker->delete('queues', 'crm.tests');
         $this->rebootKernel();

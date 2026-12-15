@@ -5,6 +5,7 @@ namespace App\Sales\Infrastructure\ReadModel;
 use App\Sales\Application\Projection\DealDocument;
 use App\Sales\Application\Projection\DealDocuments;
 use Doctrine\DBAL\Connection;
+use Override;
 
 final readonly class DbalDealDocuments implements DealDocuments
 {
@@ -14,7 +15,7 @@ final readonly class DbalDealDocuments implements DealDocuments
     {
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $dealId): ?DealDocument
     {
         $row = $this->connection->fetchAssociative(
@@ -25,7 +26,7 @@ final readonly class DbalDealDocuments implements DealDocuments
         return false === $row ? null : $this->document($row);
     }
 
-    #[\Override]
+    #[Override]
     public function all(): iterable
     {
         $lastId = null;

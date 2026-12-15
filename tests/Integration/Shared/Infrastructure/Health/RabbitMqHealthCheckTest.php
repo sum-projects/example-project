@@ -2,6 +2,7 @@
 
 namespace App\Tests\Integration\Shared\Infrastructure\Health;
 
+use AMQPException;
 use App\Shared\Infrastructure\Health\HealthStatus;
 use App\Shared\Infrastructure\Health\RabbitMqHealthCheck;
 use App\Tests\Support\Logging\ReadsApplicationLogs;
@@ -10,6 +11,7 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SilentServer;
 use App\Tests\Support\Tls\BackingServices;
 use App\Tests\Support\Tls\ThrowawayAuthority;
+use ErrorException;
 use Psr\Log\LogLevel;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -91,7 +93,7 @@ final class RabbitMqHealthCheckTest extends KernelTestCase
 
         self::assertCount(1, $logger->records);
         self::assertSame(LogLevel::WARNING, $logger->records[0]['level']);
-        self::assertInstanceOf(\AMQPException::class, $logger->records[0]['context']['exception'] ?? null);
+        self::assertInstanceOf(AMQPException::class, $logger->records[0]['context']['exception'] ?? null);
     }
 
     public function test_rabbitmq_is_unhealthy_when_its_certificate_is_not_signed_by_the_authority_the_url_names(): void
@@ -162,7 +164,7 @@ final class RabbitMqHealthCheckTest extends KernelTestCase
                 return false;
             }
 
-            throw new \ErrorException($message, 0, $number, $file, $line);
+            throw new ErrorException($message, 0, $number, $file, $line);
         });
     }
 }

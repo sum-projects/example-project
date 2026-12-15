@@ -3,6 +3,7 @@
 namespace App\Tests\Unit\Shared\Infrastructure\Messaging;
 
 use App\Shared\Infrastructure\Messaging\BrokerUrl;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -127,7 +128,7 @@ final class BrokerUrlTest extends TestCase
     #[DataProvider('invalidUrls')]
     public function test_a_url_that_is_not_an_amqp_url_with_a_host_is_refused(string $url): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
 
         BrokerUrl::parse($url);
     }

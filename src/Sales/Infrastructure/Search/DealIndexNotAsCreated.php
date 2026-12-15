@@ -2,7 +2,9 @@
 
 namespace App\Sales\Infrastructure\Search;
 
-final class DealIndexNotAsCreated extends \RuntimeException
+use RuntimeException;
+
+final class DealIndexNotAsCreated extends RuntimeException
 {
     public function __construct(string $index)
     {

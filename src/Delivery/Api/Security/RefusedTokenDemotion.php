@@ -6,13 +6,14 @@ use Monolog\Attribute\AsMonologProcessor;
 use Monolog\Level;
 use Monolog\LogRecord;
 use Monolog\Processor\ProcessorInterface;
+use Override;
 
 #[AsMonologProcessor]
 final readonly class RefusedTokenDemotion implements ProcessorInterface
 {
     public const string REFUSED_TOKEN_MESSAGE = 'An error occurred while decoding and validating the token.';
 
-    #[\Override]
+    #[Override]
     public function __invoke(LogRecord $record): LogRecord
     {
         if (self::REFUSED_TOKEN_MESSAGE !== $record->message) {

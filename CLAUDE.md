@@ -70,7 +70,7 @@ This is a digest. The binding text, the reasoning and the defaults are in [docs/
 - **B5** Boundaries are checked by Deptrac in CI, not by convention.
 - **C1** Other modules use only the facade and the events; outside the owning module, commands and queries in `Contracts` are for the delivery layer alone.
 - **C2** No domain types in `Contracts`: `readonly` DTOs of scalars and identifiers.
-- **D1** `Domain` has zero dependencies on the framework, the ORM or infrastructure.
+- **D1** `Domain` has zero dependencies on the framework, the ORM or infrastructure, except the ORM's column-mapping attributes (ADR 0036).
 - **Q1** A query never changes state.
 - **E2** to **E7** Of a module, the delivery layer sees only the commands and queries in `Contracts`; it holds no business logic; dispatches at most one command per endpoint; composes reads only by identifier and in batches; leaves cross-module lists to a read model in one module; and maps contract DTOs to the channel's response itself.
 - **I3** An integration event is stored in the same transaction as the aggregate change (outbox). **I4** Consumers are idempotent and tolerate out-of-order messages. **I5** No transaction spans several modules.

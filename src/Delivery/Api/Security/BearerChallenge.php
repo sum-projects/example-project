@@ -5,6 +5,7 @@ namespace App\Delivery\Api\Security;
 use App\Delivery\Api\ProblemDetails\ProblemFactory;
 use App\Shared\UserInterface\Http\Response\JsonReply;
 use App\Shared\UserInterface\Http\Response\JsonReplyRenderer;
+use Override;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,13 +28,13 @@ final readonly class BearerChallenge implements AuthenticationEntryPointInterfac
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
         return $this->challenge($request, self::NO_TOKEN_DETAIL, self::REALM_CHALLENGE);
     }
 
-    #[\Override]
+    #[Override]
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
     {
         $this->logger->info('A request was refused for its access token.', [

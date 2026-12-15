@@ -2,7 +2,9 @@
 
 namespace App\Sales\Infrastructure\Search;
 
-final class DealDocumentRefused extends \RuntimeException
+use RuntimeException;
+
+final class DealDocumentRefused extends RuntimeException
 {
     public function __construct(public readonly int $status, public readonly string $errorType)
     {

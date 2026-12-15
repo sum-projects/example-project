@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Tools\PHPStan;
 
+use Closure;
 use PHPUnit\Framework\Attributes\After;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -14,7 +15,7 @@ trait WritesSources
      */
     private array $sourceFilesByClass = [];
 
-    private ?\Closure $sourceAutoloader = null;
+    private ?Closure $sourceAutoloader = null;
 
     private function source(string $name, string $body): string
     {

@@ -2,6 +2,7 @@
 
 namespace App\Tests\Support\Logging;
 
+use LogicException;
 use Psr\Log\LoggerInterface;
 
 trait ReadsApplicationLogs
@@ -18,7 +19,7 @@ trait ReadsApplicationLogs
     {
         $logger = $this->applicationService('logger');
 
-        return $logger instanceof LoggerInterface ? $logger : throw new \LogicException('The container has no logger.');
+        return $logger instanceof LoggerInterface ? $logger : throw new LogicException('The container has no logger.');
     }
 
     private function applicationService(string $id): object

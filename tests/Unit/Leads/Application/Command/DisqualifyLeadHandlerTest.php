@@ -11,6 +11,7 @@ use App\Leads\Domain\LeadStatus;
 use App\Tests\Support\FixedClock;
 use App\Tests\Support\Leads\InMemoryLeadRepository;
 use App\Tests\Support\Leads\LeadMother;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class DisqualifyLeadHandlerTest extends TestCase
@@ -31,7 +32,7 @@ final class DisqualifyLeadHandlerTest extends TestCase
         $lead = $leads->get(LeadId::fromString(LeadMother::ID));
         self::assertSame(LeadStatus::Disqualified, $lead->status);
         self::assertSame('Chose a competitor.', $lead->disqualificationReason?->value);
-        self::assertEquals(new \DateTimeImmutable(self::NOW), $lead->updatedAt);
+        self::assertEquals(new DateTimeImmutable(self::NOW), $lead->updatedAt);
         $events = $lead->releaseEvents();
         self::assertCount(1, $events);
         self::assertInstanceOf(LeadDisqualified::class, $events[0]);

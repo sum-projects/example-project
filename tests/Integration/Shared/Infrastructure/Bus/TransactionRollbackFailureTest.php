@@ -8,6 +8,8 @@ use App\Tests\Support\FixtureSchema;
 use App\Tests\Support\Logging\CapturedLogs;
 use App\Tests\Support\MessagingTestCase;
 use Monolog\Level;
+use RuntimeException;
+use Throwable;
 
 final class TransactionRollbackFailureTest extends MessagingTestCase
 {
@@ -21,8 +23,8 @@ final class TransactionRollbackFailureTest extends MessagingTestCase
         try {
             $this->commands()->dispatch(new WriteNoteAndLoseConnection($this->uuid(), 'hello'));
             self::fail('The command should have failed.');
-        } catch (\Throwable $failure) {
-            self::assertSame(\RuntimeException::class, $failure::class);
+        } catch (Throwable $failure) {
+            self::assertSame(RuntimeException::class, $failure::class);
             self::assertSame('The command failed after the connection was lost.', $failure->getMessage());
         }
     }
@@ -31,7 +33,7 @@ final class TransactionRollbackFailureTest extends MessagingTestCase
     {
         try {
             $this->commands()->dispatch(new WriteNoteAndLoseConnection($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         $errors = array_values(array_filter(
@@ -39,14 +41,14 @@ final class TransactionRollbackFailureTest extends MessagingTestCase
             static fn ($record): bool => $record->level->value >= Level::Error->value && str_contains($record->message, 'rollback'),
         ));
         self::assertCount(1, $errors);
-        self::assertInstanceOf(\Throwable::class, $errors[0]->context['exception'] ?? null);
+        self::assertInstanceOf(Throwable::class, $errors[0]->context['exception'] ?? null);
     }
 
     public function test_the_next_command_works(): void
     {
         try {
             $this->commands()->dispatch(new WriteNoteAndLoseConnection($this->uuid(), 'hello'));
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
         }
 
         $this->commands()->dispatch(new WriteNote($this->uuid(), 'after'));

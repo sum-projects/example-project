@@ -7,6 +7,7 @@ use App\Sales\Contracts\Query\DealList;
 use App\Sales\Contracts\Query\DealView;
 use App\Sales\Contracts\Query\ListDeals;
 use App\Sales\Infrastructure\ReadModel\DbalDealReadModel;
+use Override;
 use Psr\Log\LoggerInterface;
 
 final readonly class SearchFirstDealReadModel implements DealReadModel
@@ -18,13 +19,13 @@ final readonly class SearchFirstDealReadModel implements DealReadModel
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function find(string $dealId): ?DealView
     {
         return $this->database->find($dealId);
     }
 
-    #[\Override]
+    #[Override]
     public function list(ListDeals $query): DealList
     {
         try {

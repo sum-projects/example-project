@@ -10,7 +10,7 @@ paths:
 Digest for these paths. The binding text is `docs/03-architecture.md` ("Persistence", "Module configuration", "Communication between modules") and `docs/05-infrastructure.md`.
 
 - No business rules here. An adapter that needs a rule is missing a port or a domain method: report it instead of adding the rule.
-- Doctrine mapping is XML in `Persistence/Mapping` (ADR 0004). Never put ORM attributes on a Domain class.
+- Doctrine mapping is attributes on the Domain classes (ADR 0036); a module registers its `Domain` directory with the `attribute` driver. Custom DBAL types stay in `Persistence/Type`.
 - **B2, invariant.** No foreign key, join or ORM association that reaches another module's tables; identifiers only.
 - **B3, B4.** The module's tables live in its own schema, named after the module in snake case. Its migrations live in `Persistence/Migrations`, touch only that schema, and never rely on another module's migration. Generate one with `make migration MODULE=<Module>`, then review it by hand; add the `DROP SCHEMA` that the generated `down()` of a first migration lacks.
 - A repository implements the Domain port and nothing more, and never flushes: the command pipeline writes and collects the events. A read model implements the Application read port with DBAL and returns DTOs; it never hydrates an aggregate.

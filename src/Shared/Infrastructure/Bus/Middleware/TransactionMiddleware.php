@@ -11,12 +11,14 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
 use Doctrine\Persistence\ManagerRegistry;
+use Override;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Contracts\Service\ResetInterface;
+use Throwable;
 
 final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
 {
@@ -31,7 +33,7 @@ final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
         if ($this->handlingCommand) {
@@ -53,7 +55,7 @@ final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
                 $this->connection->commit();
 
                 return $envelope;
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $this->rollBackTo($level);
 
                 if ($this->lostRace($e)) {
@@ -73,7 +75,7 @@ final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
         }
     }
 
-    #[\Override]
+    #[Override]
     public function reset(): void
     {
         $this->handlingCommand = false;
@@ -85,25 +87,25 @@ final class TransactionMiddleware implements MiddlewareInterface, ResetInterface
             while ($this->connection->getTransactionNestingLevel() > $level) {
                 $this->connection->rollBack();
             }
-        } catch (\Throwable $rollbackFailure) {
+        } catch (Throwable $rollbackFailure) {
             $this->logger->error('The rollback of a command failed; the connection was closed.', ['exception' => $rollbackFailure]);
             $this->connection->close();
         }
     }
 
-    private function lostRace(\Throwable $e): bool
+    private function lostRace(Throwable $e): bool
     {
         return $this->unwrapped($e) instanceof OptimisticLockException;
     }
 
-    private function uniqueViolation(\Throwable $e): ?UniqueConstraintViolationException
+    private function uniqueViolation(Throwable $e): ?UniqueConstraintViolationException
     {
         $e = $this->unwrapped($e);
 
         return $e instanceof UniqueConstraintViolationException ? $e : null;
     }
 
-    private function unwrapped(\Throwable $e): \Throwable
+    private function unwrapped(Throwable $e): Throwable
     {
         return $e instanceof HandlerFailedException ? array_first($e->getWrappedExceptions()) ?? $e : $e;
     }

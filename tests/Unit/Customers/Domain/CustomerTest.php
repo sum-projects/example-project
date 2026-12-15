@@ -14,6 +14,7 @@ use App\Customers\Domain\PersonName;
 use App\Shared\Domain\Email;
 use App\Tests\Support\Customers\CustomerMother;
 use App\Tests\Support\FixedClock;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 final class CustomerTest extends TestCase
@@ -71,7 +72,7 @@ final class CustomerTest extends TestCase
 
         self::assertSame(CustomerStatus::Archived, $customer->status);
         self::assertEquals(self::now(), $customer->updatedAt);
-        self::assertEquals(new \DateTimeImmutable(CustomerMother::REGISTERED_AT), $customer->createdAt);
+        self::assertEquals(new DateTimeImmutable(CustomerMother::REGISTERED_AT), $customer->createdAt);
         self::assertEquals([new CustomerArchived($customer->id, self::now())], $customer->releaseEvents());
     }
 
@@ -98,7 +99,7 @@ final class CustomerTest extends TestCase
             self::assertSame('customer-already-archived', $failure->failureCode);
             self::assertSame('An archived customer cannot be archived again.', $failure->getMessage());
             self::assertEquals($before, $customer);
-            self::assertEquals(new \DateTimeImmutable(CustomerMother::ARCHIVED_AT), $customer->updatedAt);
+            self::assertEquals(new DateTimeImmutable(CustomerMother::ARCHIVED_AT), $customer->updatedAt);
             self::assertSame([], $customer->releaseEvents());
 
             return;
@@ -112,8 +113,8 @@ final class CustomerTest extends TestCase
         return new FixedClock(self::NOW);
     }
 
-    private static function now(): \DateTimeImmutable
+    private static function now(): DateTimeImmutable
     {
-        return new \DateTimeImmutable(self::NOW);
+        return new DateTimeImmutable(self::NOW);
     }
 }

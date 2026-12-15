@@ -3,6 +3,7 @@
 namespace App\Shared\Infrastructure\Messaging;
 
 use App\Shared\Infrastructure\Telemetry\Bus\PublishTracer;
+use Override;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpStamp;
 use Symfony\Component\Messenger\Envelope;
@@ -27,7 +28,7 @@ final readonly class OutboxRelayMiddleware implements MiddlewareInterface
     ) {
     }
 
-    #[\Override]
+    #[Override]
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
         if (Transports::OUTBOX !== $envelope->last(ReceivedStamp::class)?->getTransportName()) {

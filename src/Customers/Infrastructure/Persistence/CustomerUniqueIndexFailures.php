@@ -4,10 +4,11 @@ namespace App\Customers\Infrastructure\Persistence;
 
 use App\Customers\Domain\Failure\CustomerAlreadyRegistered;
 use App\Shared\Infrastructure\Bus\UniqueIndexFailures;
+use Override;
 
 final readonly class CustomerUniqueIndexFailures implements UniqueIndexFailures
 {
-    #[\Override]
+    #[Override]
     public function failures(): array
     {
         return [

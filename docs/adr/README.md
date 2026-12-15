@@ -5,7 +5,7 @@
 | [0001](0001-modular-monolith-with-hexagonal-layers.md) | Modular monolith with hexagonal layers | Accepted; superseded in part by 0006 and 0007 |
 | [0002](0002-cqrs-on-symfony-messenger.md) | CQRS on Symfony Messenger with a shared database | Accepted |
 | [0003](0003-transactional-outbox-for-integration-events.md) | Transactional outbox for integration events | Accepted; premise refined by 0007, delivery refined by 0012 |
-| [0004](0004-doctrine-xml-mapping.md) | Doctrine XML mapping | Accepted |
+| [0004](0004-doctrine-xml-mapping.md) | Doctrine XML mapping | Superseded by 0036 |
 | [0005](0005-application-generated-uuid-v7.md) | Application-generated UUID v7 identifiers | Accepted |
 | [0006](0006-delivery-layer-for-client-facing-channels.md) | Delivery layer for client-facing channels | Accepted |
 | [0007](0007-contracts-as-the-public-api-of-a-module.md) | Contracts as the public API of a module | Accepted |
@@ -26,7 +26,7 @@
 | [0022](0022-request-mapping-and-problem-details-in-the-api-channel.md) | Request mapping and problem details in the Api channel | Accepted |
 | [0023](0023-code-explains-itself-without-comments.md) | Code explains itself, without comments | Accepted |
 | [0024](0024-ecs-runs-the-coding-standard.md) | ECS runs the coding standard | Accepted; the `readonly` part of D2 checked by PHPStan since 0035 |
-| [0025](0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md) | OpenAPI from attributes, enforced by the channel's tests and by fuzzing | Accepted; the fuzzer verifies TLS by 0033; a bearer security scheme and an authenticated fuzzer by 0034 |
+| [0025](0025-openapi-from-attributes-enforced-by-tests-and-fuzzing.md) | OpenAPI from attributes, enforced by the channel's tests and by fuzzing | Accepted; the fuzzer verifies TLS by 0033; a bearer security scheme and an authenticated fuzzer by 0034; the classic attributes stay by 0037 |
 | [0026](0026-json-replies-through-the-shared-kernel.md) | JSON replies of every HTTP entry point through the shared kernel | Accepted; changes the dependency rules under L2 with the user's approval |
 | [0027](0027-uuid-factory-port.md) | A UuidFactory port for identifiers | Accepted; names the generator of 0005 |
 | [0028](0028-each-context-owns-the-value-objects-of-its-language.md) | Each context owns the value objects of its language | Accepted |
@@ -37,6 +37,8 @@
 | [0033](0033-credentials-and-tls-for-the-backing-services.md) | Credentials and TLS for the backing services, in development too | Accepted; replaces in part 0014 and 0025; extended to Keycloak by 0034 |
 | [0034](0034-stateless-authentication-with-an-oidc-resource-server.md) | Stateless authentication of the Api channel as an OIDC resource server, with Keycloak in the stack | Accepted; replaces in part 0019 |
 | [0035](0035-phpstan-rules-for-contracts-and-readonly-classes.md) | PHPStan rules for the contracts and for readonly classes | Accepted |
+| [0036](0036-doctrine-mapping-attributes-on-domain-classes.md) | Doctrine mapping attributes on domain classes | Accepted; supersedes 0004 |
+| [0037](0037-classic-openapi-attributes-until-nelmio-reads-spec.md) | Classic OpenAPI attributes until Nelmio reads the spec attributes | Accepted |
 
 ## When to write one
 

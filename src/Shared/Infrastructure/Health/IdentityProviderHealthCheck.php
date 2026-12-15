@@ -2,6 +2,7 @@
 
 namespace App\Shared\Infrastructure\Health;
 
+use Override;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -27,19 +28,19 @@ final readonly class IdentityProviderHealthCheck implements HealthCheck
         ]);
     }
 
-    #[\Override]
+    #[Override]
     public function name(): string
     {
         return 'identity_provider';
     }
 
-    #[\Override]
+    #[Override]
     public function isRequired(): bool
     {
         return false;
     }
 
-    #[\Override]
+    #[Override]
     public function check(): HealthStatus
     {
         try {
