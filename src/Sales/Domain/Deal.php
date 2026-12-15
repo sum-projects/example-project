@@ -17,26 +17,46 @@ use App\Shared\Domain\Clock;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 use DateTimeImmutable;
+use Doctrine\ORM\Mapping as ORM;
 
+#[ORM\Entity]
+#[ORM\Table(name: 'deal', schema: 'sales')]
+#[ORM\Index(name: 'deal_created_at_id_idx', columns: ['created_at', 'id'])]
+#[ORM\Index(name: 'deal_customer_id_idx', columns: ['customer_id'])]
+#[ORM\Index(name: 'deal_owner_id_idx', columns: ['owner_id'])]
 final class Deal extends AggregateRoot
 {
+    #[ORM\Column(type: 'string', length: 20, enumType: DealStage::class)]
     public private(set) DealStage $stage = DealStage::Discovery;
 
+    #[ORM\Column(type: 'sales_loss_reason', nullable: true)]
     public private(set) ?LossReason $lossReason = null;
 
+    #[ORM\Column(type: 'datetimetz_immutable')]
     public private(set) DateTimeImmutable $updatedAt;
 
+    #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
     public private(set) ?DateTimeImmutable $closedAt = null;
 
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer')]
     public private(set) int $version = 1;
 
     private function __construct(
+        #[ORM\Id]
+        #[ORM\Column(type: 'sales_deal_id')]
         public private(set) DealId $id,
+        #[ORM\Column(type: 'sales_customer_id')]
         public private(set) CustomerId $customerId,
+        #[ORM\Column(type: 'sales_lead_id')]
         public private(set) LeadId $leadId,
+        #[ORM\Column(type: 'sales_deal_title')]
         public private(set) DealTitle $title,
+        #[ORM\Column(type: 'money')]
         public private(set) Money $value,
+        #[ORM\Column(type: 'sales_rep_id')]
         public private(set) SalesRepId $ownerId,
+        #[ORM\Column(type: 'datetimetz_immutable')]
         public private(set) DateTimeImmutable $createdAt,
     ) {
         $this->updatedAt = $createdAt;

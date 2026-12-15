@@ -120,11 +120,14 @@ final class ModulePersistenceTest extends SharedKernelTestCase
     public function test_every_mapped_table_of_a_directory_is_in_the_schema_named_after_it(string $name): void
     {
         $metadata = $this->metadata();
-        $mappingFiles = ModuleStructure::files(\dirname(__DIR__, 2).'/src/'.$name.'/Infrastructure/Persistence/Mapping/*.xml');
+        $mappedEntityFiles = array_filter(
+            ModuleStructure::files(\dirname(__DIR__, 2).'/src/'.$name.'/Domain/*.php'),
+            static fn (string $file): bool => str_contains((string) file_get_contents($file), '#[ORM\\Entity]'),
+        );
 
-        if ([] !== $mappingFiles) {
+        if ([] !== $mappedEntityFiles) {
             $own = array_filter($metadata, static fn (ClassMetadata $entity): bool => $name === ModuleStructure::directoryOfClass($entity->getName()));
-            self::assertNotSame([], $own, \sprintf('%s has mapping files and the ORM maps no entity of it.', $name));
+            self::assertNotSame([], $own, \sprintf('%s declares an entity and the ORM maps no entity of it.', $name));
         }
 
         self::assertSame([], ModulePersistence::tablesOutsideTheSchemaOf($name, $metadata));

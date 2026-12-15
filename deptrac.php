@@ -27,7 +27,8 @@ return static function (ContainerConfigurator $container): void {
     $vendor = ['Vendor', 'ValidatorConstraints'];
     // The clients of the backing services (ADR 0018). Only a module's Infrastructure outside Acl
     // and Shared\Infrastructure may name them; every other layer goes through a port or an adapter.
-    $clients = ['Doctrine', 'Elasticsearch', 'Redis', 'RabbitMq', 'Messenger'];
+    $clients = ['Doctrine', 'OrmMapping', 'Elasticsearch', 'Redis', 'RabbitMq', 'Messenger'];
+    $ormMapping = "#^Doctrine{$sep}ORM{$sep}Mapping{$sep}(Entity|Table|Index|UniqueConstraint|Id|Column|Embeddable|Embedded|Version)$#";
 
     $layers = [
         $layer('SharedDomain', $in('App', 'Shared', 'Domain')),
@@ -59,7 +60,18 @@ return static function (ContainerConfigurator $container): void {
         // are claimed by name, because Deptrac treats an extension's classes as PHP itself and PHP's
         // classes belong to no layer. The Symfony classes that store in the database through PDO or
         // DBAL without being in a Doctrine namespace are listed one by one.
-        $layer('Doctrine', "#^(Doctrine|Symfony{$sep}Bridge{$sep}Doctrine|Pdo){$sep}|^(PDO|PDOStatement|PDOException|PDORow)$|^Symfony{$sep}Component{$sep}Cache{$sep}Adapter{$sep}(PdoAdapter|DoctrineDbalAdapter)$|^Symfony{$sep}Component{$sep}HttpFoundation{$sep}Session{$sep}Storage{$sep}Handler{$sep}PdoSessionHandler$#"),
+        // The ORM's mapping attributes are carved out of it: the one part of a vendor that a
+        // module's Domain may name (D1, ADR 0036). Only the attributes a column mapping needs are
+        // listed; associations stay out, as B2 bars them between modules.
+        [
+            'name' => 'Doctrine',
+            'collectors' => [[
+                'type' => 'bool',
+                'must' => [$classes("#^(Doctrine|Symfony{$sep}Bridge{$sep}Doctrine|Pdo){$sep}|^(PDO|PDOStatement|PDOException|PDORow)$|^Symfony{$sep}Component{$sep}Cache{$sep}Adapter{$sep}(PdoAdapter|DoctrineDbalAdapter)$|^Symfony{$sep}Component{$sep}HttpFoundation{$sep}Session{$sep}Storage{$sep}Handler{$sep}PdoSessionHandler$#")],
+                'must_not' => [$classes($ormMapping)],
+            ]],
+        ],
+        $layer('OrmMapping', $ormMapping),
         // The client and its transport, and the log handlers that write to an index.
         $layer('Elasticsearch', "#^Elastic{$sep}|^Monolog{$sep}Handler{$sep}(ElasticsearchHandler|ElasticaHandler)$|^Symfony{$sep}Bridge{$sep}Monolog{$sep}Handler{$sep}ElasticsearchLogstashHandler$#"),
         // ext-redis, every class of a Symfony component whose name starts with Redis (the cache
@@ -128,7 +140,7 @@ return static function (ContainerConfigurator $container): void {
         $rules[$module.'ContractsUseCase'] = ['ValidatorConstraints'];
         $rules[$module.'ContractsEvent'] = [];
         $rules[$module.'ContractsFacade'] = [];
-        $rules[$module.'Domain'] = ['SharedDomain'];
+        $rules[$module.'Domain'] = ['SharedDomain', 'OrmMapping'];
         $rules[$module.'Application'] = $application;
         $rules[$module.'ApplicationEventHandler'] = [
             ...$application,

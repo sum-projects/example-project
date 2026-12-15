@@ -7,12 +7,11 @@ doctrine:
             !php/const PDO::ATTR_TIMEOUT: 3
         profiling_collect_backtrace: '%kernel.debug%'
     orm:
-        validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore
         identity_generation_preferences:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
-        # No mapping is registered here. Each module registers its XML mapping directory
-        # (src/<Module>/Infrastructure/Persistence/Mapping) in its own
+        # No mapping is registered here. Each module registers its Domain directory, whose
+        # aggregates carry their mapping as attributes (ADR 0036), in its own
         # src/<Module>/config/packages/doctrine.yaml when it gets an aggregate.
         auto_mapping: false
 

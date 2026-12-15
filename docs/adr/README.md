@@ -5,7 +5,7 @@
 | [0001](0001-modular-monolith-with-hexagonal-layers.md) | Modular monolith with hexagonal layers | Accepted; superseded in part by 0006 and 0007 |
 | [0002](0002-cqrs-on-symfony-messenger.md) | CQRS on Symfony Messenger with a shared database | Accepted |
 | [0003](0003-transactional-outbox-for-integration-events.md) | Transactional outbox for integration events | Accepted; premise refined by 0007, delivery refined by 0012 |
-| [0004](0004-doctrine-xml-mapping.md) | Doctrine XML mapping | Accepted |
+| [0004](0004-doctrine-xml-mapping.md) | Doctrine XML mapping | Superseded by 0036 |
 | [0005](0005-application-generated-uuid-v7.md) | Application-generated UUID v7 identifiers | Accepted |
 | [0006](0006-delivery-layer-for-client-facing-channels.md) | Delivery layer for client-facing channels | Accepted |
 | [0007](0007-contracts-as-the-public-api-of-a-module.md) | Contracts as the public API of a module | Accepted |
@@ -37,6 +37,7 @@
 | [0033](0033-credentials-and-tls-for-the-backing-services.md) | Credentials and TLS for the backing services, in development too | Accepted; replaces in part 0014 and 0025; extended to Keycloak by 0034 |
 | [0034](0034-stateless-authentication-with-an-oidc-resource-server.md) | Stateless authentication of the Api channel as an OIDC resource server, with Keycloak in the stack | Accepted; replaces in part 0019 |
 | [0035](0035-phpstan-rules-for-contracts-and-readonly-classes.md) | PHPStan rules for the contracts and for readonly classes | Accepted |
+| [0036](0036-doctrine-mapping-attributes-on-domain-classes.md) | Doctrine mapping attributes on domain classes | Accepted; supersedes 0004 |
 
 ## When to write one
 

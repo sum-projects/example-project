@@ -32,7 +32,7 @@ src/
       EventHandler/          reactions to domain events, to other modules' integration events and to the module's private messages
       Projection/            optional: the private message, the document and the ports of a projection (Q7, I8)
     Infrastructure/
-      Persistence/           Doctrine repositories, Mapping/ (XML), Migrations/, Type/ (custom DBAL types), the failures of unique indexes
+      Persistence/           Doctrine repositories, Migrations/, Type/ (custom DBAL types), the failures of unique indexes
       ReadModel/             DBAL implementations of the read ports
       Search/                optional: Elasticsearch implementations of a projection's ports and of the read port it serves
       Messaging/             the names of the integration events and private messages the module publishes
@@ -82,7 +82,7 @@ The namespace root is `App\`. `Shared` and `Delivery` are reserved names; every 
 | Code in | May depend on | Must not contain |
 | --- | --- | --- |
 | `Contracts` | PHP itself; validation constraints as attributes on commands and queries | Domain types, behaviour |
-| `Domain` | `Shared\Domain`, PHP itself | Framework or ORM classes, attributes, I/O |
+| `Domain` | `Shared\Domain`, PHP itself, the column-mapping attributes of the ORM (D1, ADR 0036) | Framework or other ORM classes, other attributes, I/O |
 | `Application` | own `Domain` and `Contracts`; `Shared\Domain`, `Shared\Application`; validation constraints | HTTP, SQL, Doctrine, Messenger, another module |
 | `Application\EventHandler` | the same, and other modules' `Contracts\Event` | Another module's facade |
 | `Infrastructure` | own `Domain`, `Application` and `Contracts`; `Shared\Domain`, `Shared\Application`, `Shared\Infrastructure`; vendor libraries, backing-service clients included | Business rules |
@@ -144,7 +144,7 @@ C4 lets the channel-facing and the module-facing contract change independently, 
 
 | Rule | Status | |
 | --- | --- | --- |
-| D1 | Invariant | Zero dependencies on the framework, the ORM or infrastructure. |
+| D1 | Invariant | Zero dependencies on the framework, the ORM or infrastructure. One exception: the mapping attributes of the ORM, which map an aggregate and its embeddables on the class itself ([ADR 0036](adr/0036-doctrine-mapping-attributes-on-domain-classes.md)). |
 | D2 | Default | `final` classes, `readonly` value objects, enums for closed sets, named constructors. State changes only through methods that express business intent; no setters. |
 | D3 | Default | Small aggregates that enforce their invariants inside. One aggregate refers to another by identifier. |
 | D4 | Default | The identifier is a value object, a UUID v7 generated before persistence ([ADR 0005](adr/0005-application-generated-uuid-v7.md)). |
@@ -409,7 +409,7 @@ The names of the exchanges and queues, the retry settings and the worker process
 
 ## Persistence
 
-- PostgreSQL with Doctrine ORM for aggregates. Mapping is XML in `Infrastructure/Persistence/Mapping`, so Domain classes carry no ORM metadata ([ADR 0004](adr/0004-doctrine-xml-mapping.md)).
+- PostgreSQL with Doctrine ORM for aggregates. Mapping is by the attributes of `Doctrine\ORM\Mapping` on the Domain classes, the only vendor code a Domain class may name; Deptrac allows the column-mapping attributes alone, no association ([ADR 0036](adr/0036-doctrine-mapping-attributes-on-domain-classes.md)).
 - Value objects map as embeddables or custom DBAL types. The types of the shared kernel's value objects, and the base class for identifiers, live in `Shared/Infrastructure/Persistence/Type`. `Money` is one `jsonb` column, because Doctrine cannot read an embeddable as `null` ([ADR 0021](adr/0021-money-in-one-jsonb-column.md)). The name of a DBAL type is global, so a module's own types carry its name as a prefix (`leads_company_name`); only the types of the shared kernel have none.
 - A module's tables live in its own schema, named after the module in snake case (`leads.lead`, `sales.deal`). Tables that belong to no module are owned by `Shared` on the same terms: the outbox and the failed messages live in the schema `shared` and are created by migrations in `Shared/Infrastructure/Persistence/Migrations`.
 - A module's migrations live in `Infrastructure/Persistence/Migrations`, in that namespace, and touch only its own schema. A migration never relies on another module's migration having run: across modules the order of execution is alphabetical by namespace, not chronological.

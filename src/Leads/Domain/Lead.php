@@ -21,27 +21,47 @@ use App\Shared\Domain\Email;
 use App\Shared\Domain\Money;
 use App\Shared\Domain\SalesRepId;
 use DateTimeImmutable;
+use Doctrine\ORM\Mapping as ORM;
 
+#[ORM\Entity]
+#[ORM\Table(name: 'lead', schema: 'leads')]
+#[ORM\Index(name: 'lead_created_at_id_idx', columns: ['created_at', 'id'])]
+#[ORM\Index(name: 'lead_owner_id_idx', columns: ['owner_id'])]
+#[ORM\UniqueConstraint(name: 'lead_active_email_uniq', columns: ['email'], options: ['where' => "(((status)::text <> 'converted'::text) AND ((status)::text <> 'disqualified'::text))"])]
 final class Lead extends AggregateRoot
 {
+    #[ORM\Column(type: 'string', length: 20, enumType: LeadStatus::class)]
     public private(set) LeadStatus $status = LeadStatus::New;
 
+    #[ORM\Column(type: 'sales_rep_id', nullable: true)]
     public private(set) ?SalesRepId $ownerId = null;
 
+    #[ORM\Column(type: 'money', nullable: true)]
     public private(set) ?Money $estimatedValue = null;
 
+    #[ORM\Column(type: 'leads_disqualification_reason', nullable: true)]
     public private(set) ?DisqualificationReason $disqualificationReason = null;
 
+    #[ORM\Column(type: 'datetimetz_immutable')]
     public private(set) DateTimeImmutable $updatedAt;
 
+    #[ORM\Version]
+    #[ORM\Column(type: 'integer')]
     public private(set) int $version = 1;
 
     private function __construct(
+        #[ORM\Id]
+        #[ORM\Column(type: 'leads_lead_id')]
         public private(set) LeadId $id,
+        #[ORM\Embedded(class: PersonName::class, columnPrefix: false)]
         public private(set) PersonName $name,
+        #[ORM\Column(type: 'email')]
         public private(set) Email $email,
+        #[ORM\Column(type: 'leads_company_name', nullable: true)]
         public private(set) ?CompanyName $companyName,
+        #[ORM\Column(type: 'string', length: 20, enumType: LeadSource::class)]
         public private(set) LeadSource $source,
+        #[ORM\Column(type: 'datetimetz_immutable')]
         public private(set) DateTimeImmutable $createdAt,
     ) {
         $this->updatedAt = $createdAt;
