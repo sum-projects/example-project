@@ -74,7 +74,7 @@ final class TestTokens
      */
     public static function signedByAnotherKey(array $claims, string $keyId = self::KEY_ID): string
     {
-        $stranger = JWKFactory::createECKey('P-256', ['use' => 'sig', 'alg' => 'ES256', 'kid' => $keyId]);
+        $stranger = new JWKFactory()->ec('P-256', ['use' => 'sig', 'alg' => 'ES256', 'kid' => $keyId]);
 
         return self::signWithEs256($claims, $stranger, $keyId);
     }
@@ -122,7 +122,7 @@ final class TestTokens
 
     private static function key(): JWK
     {
-        return self::$key ??= JWKFactory::createECKey('P-256', ['use' => 'sig', 'alg' => 'ES256', 'kid' => self::KEY_ID]);
+        return self::$key ??= new JWKFactory()->ec('P-256', ['use' => 'sig', 'alg' => 'ES256', 'kid' => self::KEY_ID]);
     }
 
     /**
@@ -131,7 +131,6 @@ final class TestTokens
     private static function signWithEs256(array $claims, JWK $key, string $keyId): string
     {
         $jws = new JWSBuilder(new AlgorithmManager([new ES256()]))
-            ->create()
             ->withPayload(json_encode($claims, \JSON_THROW_ON_ERROR))
             ->addSignature($key, ['alg' => 'ES256', 'typ' => 'JWT', 'kid' => $keyId])
             ->build();

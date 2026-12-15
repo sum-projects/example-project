@@ -19,4 +19,9 @@ final class DealSearchUnavailable extends RuntimeException implements Recoverabl
     {
         return null;
     }
+
+    public function forceRetry(): bool
+    {
+        return true;
+    }
 }
